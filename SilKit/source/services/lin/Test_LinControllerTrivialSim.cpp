@@ -1047,6 +1047,16 @@ TEST_F(Test_LinControllerTrivialSim, removed_frame_header_handler_is_not_called)
     EXPECT_NO_THROW(slave1.RemoveFrameHeaderHandler(handlerId));
 }
 
+TEST_F(Test_LinControllerTrivialSim, send_dynamic_response_throws_if_not_dynamic)
+{
+    const auto frame = MakeFrame(17, LinChecksumModel::Enhanced, 4);
+
+    EXPECT_THROW(master.SendDynamicResponse(frame), SilKit::StateError);
+
+    master.Init(MakeControllerConfig(LinControllerMode::Master));
+    EXPECT_THROW(master.SendDynamicResponse(frame), SilKit::StateError);
+}
+
 ////////////
 // Tracing
 ////////////
