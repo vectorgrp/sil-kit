@@ -1047,6 +1047,8 @@ TEST_F(Test_LinControllerTrivialSim, removed_frame_header_handler_is_not_called)
     EXPECT_NO_THROW(slave1.RemoveFrameHeaderHandler(handlerId));
 }
 
+// SendDynamicResponse throws a StateError if the controller was not initialized using InitDynamic, including when it
+// was not initialized at all.
 TEST_F(Test_LinControllerTrivialSim, send_dynamic_response_throws_if_not_dynamic)
 {
     const auto frame = MakeFrame(17, LinChecksumModel::Enhanced, 4);
