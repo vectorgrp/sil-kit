@@ -332,16 +332,17 @@ void CheckGenerationIsolation(bool removeOldest)
     late.reset();
 
     using testing::ElementsAre;
-    EXPECT_THAT(removedReceived.messages, ElementsAre(ElementsAre(1)));
-    EXPECT_THAT(survivorReceived.messages, ElementsAre(ElementsAre(2), ElementsAre(3), ElementsAre(5)));
-    EXPECT_THAT(replacementReceived.messages, ElementsAre(ElementsAre(4)));
+    EXPECT_THAT(removedReceived.messages, ElementsAre(ElementsAre(uint8_t{1})));
+    EXPECT_THAT(survivorReceived.messages,
+                ElementsAre(ElementsAre(uint8_t{2}), ElementsAre(uint8_t{3}), ElementsAre(uint8_t{5})));
+    EXPECT_THAT(replacementReceived.messages, ElementsAre(ElementsAre(uint8_t{4})));
     if (removeOldest)
     {
-        EXPECT_THAT(lateReceived.messages, ElementsAre(ElementsAre(3), ElementsAre(5)));
+        EXPECT_THAT(lateReceived.messages, ElementsAre(ElementsAre(uint8_t{3}), ElementsAre(uint8_t{5})));
     }
     else
     {
-        EXPECT_THAT(lateReceived.messages, ElementsAre(ElementsAre(4)));
+        EXPECT_THAT(lateReceived.messages, ElementsAre(ElementsAre(uint8_t{4})));
     }
 
     for (const auto* logs : {&firstLogs, &secondLogs, &replacementLogs, &lateLogs})
