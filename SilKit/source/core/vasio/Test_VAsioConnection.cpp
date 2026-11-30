@@ -36,6 +36,8 @@
 #include "core/mock/participant/MockParticipant.hpp" // for DummyLogger
 #include "core/vasio/VAsioSerdes.hpp"
 #include "core/vasio/SerializedMessage.hpp"
+#include "core/vasio/io/MakeAsioIoContext.hpp"
+#include "core/vasio/io/mock/MockConnector.hpp"
 #include "util/Uri.hpp"
 #include "services/orchestration/TimeProvider.hpp"
 
@@ -185,6 +187,21 @@ protected:
     static auto PeerInfoOf(VAsioConnection& connection) -> VAsioPeerInfo
     {
         return connection.MakePeerInfo();
+    }
+
+    void ExpectLocalSocketConnects(const std::string& path)
+    {
+        SCOPED_TRACE(path);
+        VSilKit::MockConnectorListener listener;
+        auto ioContext = VSilKit::MakeAsioIoContext({});
+        ioContext->SetLogger(_dummyLogger);
+
+        auto connector = ioContext->MakeLocalConnector(path);
+        connector->SetListener(listener);
+        EXPECT_CALL(listener, OnAsyncConnectSuccess(_, _));
+        EXPECT_CALL(listener, OnAsyncConnectFailure(_)).Times(0);
+        connector->AsyncConnect(1s);
+        ioContext->Run();
     }
 
     void SetSimulationName(const std::string& simulationName)
@@ -404,12 +421,12 @@ TEST_F(Test_VAsioConnection, generated_local_socket_collision_preserves_the_exis
         const auto secondInfo = PeerInfoOf(other);
         ASSERT_EQ(secondInfo.acceptorUris.size(), 1u);
         EXPECT_NE(firstInfo.acceptorUris.front(), secondInfo.acceptorUris.front());
-        EXPECT_TRUE(std::filesystem::exists(firstPath));
-        EXPECT_TRUE(std::filesystem::exists(Uri::Parse(secondInfo.acceptorUris.front()).Path()));
+        ExpectLocalSocketConnects(firstPath);
+        ExpectLocalSocketConnects(Uri::Parse(secondInfo.acceptorUris.front()).Path());
     }
 
-    // Destroying the second listener must not remove the first listener's socket path.
-    EXPECT_TRUE(std::filesystem::exists(firstPath));
+    // Destroying the second listener must not stop new connections to the first.
+    ExpectLocalSocketConnects(firstPath);
 }
 
 TEST_F(Test_VAsioConnection, generated_local_socket_does_not_retry_unrelated_bind_errors)

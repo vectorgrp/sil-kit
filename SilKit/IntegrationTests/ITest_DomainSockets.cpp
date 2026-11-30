@@ -9,7 +9,6 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
-#include <filesystem>
 #include <future>
 #include <memory>
 #include <mutex>
@@ -289,7 +288,6 @@ void CheckGenerationIsolation(bool removeOldest)
     auto& survivor = removeOldest ? second : first;
     auto& removedReceived = removeOldest ? firstReceived : secondReceived;
     auto& survivorReceived = removeOldest ? secondReceived : firstReceived;
-    const auto& survivorPaths = removeOldest ? secondPaths : firstPaths;
 
     removed->Publish(1);
     survivor->Publish(2);
@@ -300,14 +298,19 @@ void CheckGenerationIsolation(bool removeOldest)
     removed.reset();
     EXPECT_EQ(survivor->publisherLifecycle->State(), SilKit::Services::Orchestration::ParticipantState::Running);
     EXPECT_EQ(survivor->subscriberLifecycle->State(), SilKit::Services::Orchestration::ParticipantState::Running);
-    for (const auto& path : survivorPaths)
-    {
-        EXPECT_TRUE(std::filesystem::exists(path)) << path;
-    }
-
     survivor->Publish(3);
     ASSERT_TRUE(survivorReceived.WaitFor(3));
+
+    const auto secondLogSize = removeOldest ? secondLogs.ReadAll().size() : 0u;
     auto late = SilKit::CreateParticipant(configFor(lateLogs), "LateSubscriber", registryUri);
+    if (removeOldest)
+    {
+        const auto log = secondLogs.ReadAll();
+        EXPECT_TRUE(std::any_of(secondPaths.begin(), secondPaths.end(), [&](const auto& path) {
+            return log.find("New connection from [local=local://" + path + ", remote=", secondLogSize)
+                   != std::string::npos;
+        })) << log;
+    }
     late->CreateDataSubscriber("LateSubscriber", survivor->spec,
                                [&lateReceived](auto*, const auto& event) { lateReceived.Add(event); });
 
