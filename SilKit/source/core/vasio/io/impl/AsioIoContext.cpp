@@ -6,6 +6,7 @@
 
 #include "core/vasio/io/impl/AsioAcceptor.hpp"
 #include "core/vasio/io/impl/AsioConnector.hpp"
+#include "core/vasio/io/impl/AsioLocalSocketGuard.hpp"
 #include "core/vasio/io/impl/AsioTimer.hpp"
 #include "core/vasio/io/impl/SetAsioSocketOptions.hpp"
 
@@ -14,6 +15,7 @@
 #include "core/vasio/io/util/TracingMacros.hpp"
 
 #include <atomic>
+#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <regex> // IsIPv4
@@ -217,13 +219,43 @@ auto AsioIoContext::MakeLocalAcceptor(const std::string& path) -> std::unique_pt
 {
     SILKIT_TRACE_METHOD_(_logger, "({})", path);
 
+    using AsioAcceptorType = asio::local::stream_protocol::acceptor;
+
+    // Remove socket files left behind by processes that were killed, before we add our own.
+    SweepStaleLocalSocketsOnce(_logger);
+
     asio::local::stream_protocol::endpoint endpoint{path};
-    asio::local::stream_protocol::acceptor acceptor{_asioIoContext->get_executor()};
 
-    OpenAcceptor(acceptor, endpoint, *_logger);
+    // Another process may sweep our socket file in the short window between bind and acquiring the guard. In that
+    // case, the file is gone (or about to be gone) and nobody can connect, so we simply bind again.
+    constexpr int maxAttempts = 3;
+    for (int attempt = 1;; ++attempt)
+    {
+        AsioAcceptorType acceptor{_asioIoContext->get_executor()};
+        OpenAcceptor(acceptor, endpoint, *_logger);
 
-    return std::make_unique<AsioAcceptor<decltype(acceptor)>>(_socketOptions, _asioIoContext, std::move(acceptor),
-                                                              *_logger);
+        auto guard = LocalSocketGuard::Acquire(path);
+        if (guard.has_value() || attempt == maxAttempts)
+        {
+            if (!guard.has_value() && _logger != nullptr)
+            {
+                _logger->MakeMessage(SilKit::Services::Logging::Level::Warn, SilKit::Services::Logging::Topic::Asio)
+                    .SetMessage("Unable to guard local-domain socket file {}, it may be removed by other processes",
+                                path)
+                    .Dispatch();
+            }
+
+            return std::make_unique<AsioAcceptor<AsioAcceptorType>>(_socketOptions, _asioIoContext, std::move(acceptor),
+                                                                    *_logger,
+                                                                    std::move(guard).value_or(LocalSocketGuard{}));
+        }
+
+        asio::error_code errorCode;
+        acceptor.close(errorCode);
+
+        std::error_code fsErrorCode;
+        std::filesystem::remove(path, fsErrorCode);
+    }
 }
 
 

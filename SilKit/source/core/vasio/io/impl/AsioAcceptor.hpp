@@ -9,6 +9,7 @@
 
 #include "core/vasio/io/impl/AsioCleanupEndpoint.hpp"
 #include "core/vasio/io/impl/AsioGenericRawByteStream.hpp"
+#include "core/vasio/io/impl/AsioLocalSocketGuard.hpp"
 #include "core/vasio/io/impl/AsioFormatEndpoint.hpp"
 #include "core/vasio/io/impl/SetAsioSocketOptions.hpp"
 
@@ -64,11 +65,14 @@ class AsioAcceptor final : public IAcceptor
 
     AsioEndpointType _localEndpoint;
 
+    LocalSocketGuard _localSocketGuard;
+
     SilKit::Services::Logging::ILoggerInternal* _logger{nullptr};
 
 public:
     AsioAcceptor(const AsioSocketOptions& socketOptions, std::shared_ptr<asio::io_context> asioIoContext,
-                 AsioAcceptorType acceptor, SilKit::Services::Logging::ILoggerInternal& logger);
+                 AsioAcceptorType acceptor, SilKit::Services::Logging::ILoggerInternal& logger,
+                 LocalSocketGuard localSocketGuard = {});
     ~AsioAcceptor() override;
 
 public: // IAcceptor
@@ -85,12 +89,14 @@ private:
 
 template <typename T>
 AsioAcceptor<T>::AsioAcceptor(const AsioSocketOptions& socketOptions, std::shared_ptr<asio::io_context> asioIoContext,
-                              AsioAcceptorType acceptor, SilKit::Services::Logging::ILoggerInternal& logger)
+                              AsioAcceptorType acceptor, SilKit::Services::Logging::ILoggerInternal& logger,
+                              LocalSocketGuard localSocketGuard)
     : _socketOptions{socketOptions}
     , _asioIoContext{std::move(asioIoContext)}
     , _acceptor{std::move(acceptor)}
     , _timeoutTimer{_acceptor.get_executor()}
     , _localEndpoint{_acceptor.local_endpoint()}
+    , _localSocketGuard{std::move(localSocketGuard)}
     , _logger{&logger}
 {
     SILKIT_TRACE_METHOD_(_logger, "(...)");
@@ -101,6 +107,8 @@ template <typename T>
 AsioAcceptor<T>::~AsioAcceptor()
 {
     SILKIT_TRACE_METHOD_(_logger, "()");
+    // the guard prevents deletion of the socket file, including by ourselves
+    _localSocketGuard.Release();
     CleanupEndpoint(_localEndpoint);
 }
 

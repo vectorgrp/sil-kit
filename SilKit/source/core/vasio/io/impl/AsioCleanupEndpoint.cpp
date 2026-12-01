@@ -18,7 +18,8 @@ void CleanupEndpoint(const asio::ip::tcp::endpoint&)
 
 void CleanupEndpoint(const asio::local::stream_protocol::endpoint& ep)
 {
-    std::filesystem::remove(ep.path());
+    std::error_code errorCode;
+    std::filesystem::remove(ep.path(), errorCode);
 }
 
 

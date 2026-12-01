@@ -28,6 +28,7 @@
 #include "util/StringHelpers.hpp"
 
 #include "core/vasio/ConnectPeer.hpp"
+#include "core/vasio/io/impl/AsioLocalSocketGuard.hpp"
 #include "core/vasio/io/util/IpAddress.hpp"
 #include "core/vasio/io/util/TracingMacros.hpp"
 
@@ -77,11 +78,9 @@ auto makeLocalEndpoint(const std::string& participantName, const SilKit::Core::P
     const auto unique_id =
         std::hash<std::string>{}(participantName + std::to_string(id) + uniqueValue + fs::current_path().string());
 
-    std::stringstream path;
-    path << fs::temp_directory_path().string() << fs::path::preferred_separator << bounded_name << std::hex << unique_id
-         << ".silkit";
+    const auto path = VSilKit::DefaultLocalSocketDirectory() / fmt::format("{}{:x}.silkit", bounded_name, unique_id);
 
-    result.path(path.str());
+    result.path(path.string());
     return result;
 }
 
@@ -402,7 +401,8 @@ void VAsioConnection::OpenLocalAcceptors(const std::vector<std::string>& accepto
                 .Dispatch();
 
             // file must not exist before we bind/listen on it
-            (void)fs::remove(uri.Path());
+            std::error_code errorCode;
+            fs::remove(uri.Path(), errorCode);
 
             try
             {
@@ -1245,7 +1245,8 @@ void VAsioConnection::AcceptLocalConnections(const std::string& uniqueId)
     auto localEndpoint = makeLocalEndpoint(_participantName, _participantId, uniqueId);
 
     // file must not exist before we bind/listen on it
-    (void)fs::remove(localEndpoint.path());
+    std::error_code errorCode;
+    fs::remove(localEndpoint.path(), errorCode);
 
     try
     {
