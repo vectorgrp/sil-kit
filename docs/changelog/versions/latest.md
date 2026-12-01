@@ -2,6 +2,9 @@
 
 ## Changed
 
+- The `/.well-known/sil-kit` prefix in registry URI paths is reserved for internal experimental use.
+- When domain sockets are enabled and no acceptor endpoints are configured, participants now generate a local socket
+  path per instance.
 - `SilKitVersionMacros.h` is now committed to the source tree instead of being generated at CMake configure time.
   It is the single source of truth for the version numbers; `SilKitVersion.cmake` reads them from it.
   `SilKit/ci/bump_version.py` bumps the version and rotates the changelog. See `docs/development/release.md`.
