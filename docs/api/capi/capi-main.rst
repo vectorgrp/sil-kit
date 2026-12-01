@@ -51,6 +51,8 @@ General API
 Participant API
 ---------------
 
+When supplying ``registryUri``, follow the :ref:`registry URI path reservation <sec:registry-uri-reservation>`.
+
 .. doxygenfunction:: SilKit_Participant_Create
 .. doxygenfunction:: SilKit_Participant_Destroy
 

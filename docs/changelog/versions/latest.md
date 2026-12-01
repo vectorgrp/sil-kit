@@ -2,6 +2,9 @@
 
 ## Changed
 
+- The `/.well-known/sil-kit` prefix in registry URI paths is reserved for internal experimental use.
+- When domain sockets are enabled and no acceptor endpoints are configured, participants now generate a local socket
+  path per instance.
 - Add Integration Test for Timestamp Behavior
 - The documentation now lists every third party dependency found in the source tree with its
   version and license on the Licenses page, followed by the full license text of each component

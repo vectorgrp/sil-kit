@@ -56,6 +56,11 @@ running on 'localhost' listening on port 8500. These values can be changed via t
        By default, the registry is expected to be running on 'localhost' with port 8500.
        The URI uses a scheme of 'silkit', i.e., ``silkit://localhost:8500``.
 
+       .. _sec:registry-uri-reservation:
+
+       The registry URI path ``/.well-known/sil-kit`` and its descendants are reserved for SIL Kit.
+       Do not use them for application-defined simulation names.
+
    * - ConnectAttempts
      - Number of connects to the registry a participant should attempt before giving up and signaling an error.
        By default, only a single connect is attempted.

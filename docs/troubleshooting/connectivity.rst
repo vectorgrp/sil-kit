@@ -33,6 +33,9 @@ Step-by-step Solution
      This takes precedence over the previously mentioned API call.
    * The log message ``Make sure that the SIL Kit Registry is up and running and is listening on the following URIs: <List of URIs>``
 
+   For an application-defined simulation, check that the connect URI does not use a
+   :ref:`reserved registry URI path <sec:registry-uri-reservation>`.
+
 #. Double check if the registry process is running and listens on the correct connect URI
    
    a. If you have started the registry yourself, check if the provided ``--listen-uri`` is correct.
