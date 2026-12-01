@@ -403,6 +403,30 @@ TEST_F(ITest_Abort, test_Abort_Pending_Async_Communication_Ready_Sync)
     RunSystemController(required, setup);
 
     systemControllerParticipant.AwaitCommunicationInitialized();
+
+    // The system controller reaching CommunicationInitialized does not imply that the other participants
+    // left ServicesCreated yet. Abort only once all of them are in CommunicationInitialized or ReadyToRun.
+    const auto allSyncParticipantsCommunicationInitialized = [&monitorParticipants, &syncParticipants]() {
+        const auto states = monitorParticipants.front().CopyMonitoredParticipantStates();
+        for (const auto& p : syncParticipants)
+        {
+            const auto it = states.find(p.name);
+            if (it == states.end()
+                || (it->second != ParticipantState::CommunicationInitialized
+                    && it->second != ParticipantState::ReadyToRun))
+            {
+                return false;
+            }
+        }
+        return true;
+    };
+    const auto deadline = std::chrono::steady_clock::now() + communicationTimeout;
+    while (!allSyncParticipantsCommunicationInitialized() && std::chrono::steady_clock::now() < deadline)
+    {
+        std::this_thread::sleep_for(1ms);
+    }
+    EXPECT_TRUE(allSyncParticipantsCommunicationInitialized());
+
     AbortSystemController();
 
     // Wait for coordinated to end
