@@ -215,22 +215,25 @@ protected:
     VAsioRegistry _registry;
 };
 
+constexpr char SessionSimName[]{".well-known/sil-kit/sessions/Sim"};
+
 TEST_F(Test_VAsioRegistrySimulations, session_rejects_legacy_participant_before_admission)
 {
     using namespace SilKit::Core;
 
-    FakeVAsioPeer peer{"A", "session/Sim"};
+    FakeVAsioPeer peer{"A", SessionSimName};
     EXPECT_CALL(_listener, OnParticipantConnected(testing::_, testing::_, testing::_)).Times(0);
     EXPECT_CALL(peer, SendSilKitMsg(testing::An<SerializedMessage>())).WillOnce([](SerializedMessage message) {
         ASSERT_EQ(message.GetRegistryKind(), RegistryMessageKind::ParticipantAnnouncementReply);
         const auto reply{message.Deserialize<ParticipantAnnouncementReply>()};
         EXPECT_EQ(reply.status, ParticipantAnnouncementReply::Status::Failed);
-        EXPECT_THAT(reply.diagnostic, testing::HasSubstr("'session/Sim' requires registry-sessions support"));
+        EXPECT_THAT(reply.diagnostic,
+                    testing::HasSubstr(std::string{"'"} + SessionSimName + "' requires registry-sessions support"));
         EXPECT_THAT(reply.diagnostic, testing::HasSubstr("participant 'A'"));
     });
 
-    VAsioRegistryTestAccess::Announce(_registry, &peer, "session/Sim", false);
-    EXPECT_FALSE(VAsioRegistryTestAccess::HasPlacement(_registry, "session/Sim"));
+    VAsioRegistryTestAccess::Announce(_registry, &peer, SessionSimName, false);
+    EXPECT_FALSE(VAsioRegistryTestAccess::HasPlacement(_registry, SessionSimName));
     EXPECT_FALSE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, &peer));
 }
 
@@ -238,7 +241,7 @@ TEST_F(Test_VAsioRegistrySimulations, registry_confirms_session_support_only_for
 {
     using namespace SilKit::Core;
 
-    FakeVAsioPeer sessionPeer{"A", "session/Sim"};
+    FakeVAsioPeer sessionPeer{"A", SessionSimName};
     FakeVAsioPeer legacyPeer{"A", "Sim"};
     const auto expectSuccessfulJoin = [](FakeVAsioPeer& peer, bool expectConfirmation) {
         EXPECT_CALL(peer, SendSilKitMsg(testing::An<SerializedMessage>()))
@@ -256,54 +259,54 @@ TEST_F(Test_VAsioRegistrySimulations, registry_confirms_session_support_only_for
     expectSuccessfulJoin(sessionPeer, true);
     expectSuccessfulJoin(legacyPeer, false);
 
-    VAsioRegistryTestAccess::Announce(_registry, &sessionPeer, "session/Sim");
+    VAsioRegistryTestAccess::Announce(_registry, &sessionPeer, SessionSimName);
     VAsioRegistryTestAccess::Announce(_registry, &legacyPeer, "Sim", false);
 }
 
 TEST_F(Test_VAsioRegistrySimulations, generation_creation_notifies_before_connection_and_not_for_lazy_lifecycle_state)
 {
-    FakeVAsioPeer a1{"A", "session/Sim"};
-    FakeVAsioPeer b{"B", "session/Sim"};
-    FakeVAsioPeer a2{"A", "session/Sim"};
+    FakeVAsioPeer a1{"A", SessionSimName};
+    FakeVAsioPeer b{"B", SessionSimName};
+    FakeVAsioPeer a2{"A", SessionSimName};
     testing::InSequence sequence;
-    EXPECT_CALL(_listener, OnGenerationCreated("session/Sim", 1));
-    EXPECT_CALL(_listener, OnParticipantConnected("session/Sim", "A", std::optional<uint64_t>{1}));
-    EXPECT_CALL(_listener, OnParticipantConnected("session/Sim", "B", std::optional<uint64_t>{1}));
-    EXPECT_CALL(_listener, OnGenerationCreated("session/Sim", 2));
-    EXPECT_CALL(_listener, OnParticipantConnected("session/Sim", "A", std::optional<uint64_t>{2}));
+    EXPECT_CALL(_listener, OnGenerationCreated(SessionSimName, 1));
+    EXPECT_CALL(_listener, OnParticipantConnected(SessionSimName, "A", std::optional<uint64_t>{1}));
+    EXPECT_CALL(_listener, OnParticipantConnected(SessionSimName, "B", std::optional<uint64_t>{1}));
+    EXPECT_CALL(_listener, OnGenerationCreated(SessionSimName, 2));
+    EXPECT_CALL(_listener, OnParticipantConnected(SessionSimName, "A", std::optional<uint64_t>{2}));
 
-    VAsioRegistryTestAccess::Announce(_registry, &a1, "session/Sim");
-    VAsioRegistryTestAccess::Announce(_registry, &b, "session/Sim");
+    VAsioRegistryTestAccess::Announce(_registry, &a1, SessionSimName);
+    VAsioRegistryTestAccess::Announce(_registry, &b, SessionSimName);
     VAsioRegistryTestAccess::SendStatus(_registry, &a1,
                                       SilKit::Services::Orchestration::ParticipantState::ServicesCreated);
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &b, {"A", "B"});
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &b, {"B", "A"});
-    VAsioRegistryTestAccess::Announce(_registry, &a2, "session/Sim");
+    VAsioRegistryTestAccess::Announce(_registry, &a2, SessionSimName);
 }
 
 TEST_F(Test_VAsioRegistrySimulations, generation_numbering_is_per_simulation_and_resets_only_after_all_peers_leave)
 {
-    FakeVAsioPeer a1{"A", "session/Sim1"};
-    FakeVAsioPeer a2{"A", "session/Sim1"};
-    FakeVAsioPeer other{"A", "session/Sim2"};
+    FakeVAsioPeer a1{"A", ".well-known/sil-kit/sessions/Sim1"};
+    FakeVAsioPeer a2{"A", ".well-known/sil-kit/sessions/Sim1"};
+    FakeVAsioPeer other{"A", ".well-known/sil-kit/sessions/Sim2"};
     testing::InSequence sequence;
-    EXPECT_CALL(_listener, OnGenerationCreated("session/Sim1", 1));
-    EXPECT_CALL(_listener, OnGenerationCreated("session/Sim2", 1));
-    EXPECT_CALL(_listener, OnGenerationCreated("session/Sim1", 2));
-    EXPECT_CALL(_listener, OnGenerationRemoved("session/Sim1", 2));
-    EXPECT_CALL(_listener, OnGenerationCreated("session/Sim1", 3));
-    EXPECT_CALL(_listener, OnGenerationRemoved("session/Sim1", 1));
-    EXPECT_CALL(_listener, OnGenerationRemoved("session/Sim1", 3));
-    EXPECT_CALL(_listener, OnGenerationCreated("session/Sim1", 1));
+    EXPECT_CALL(_listener, OnGenerationCreated(".well-known/sil-kit/sessions/Sim1", 1));
+    EXPECT_CALL(_listener, OnGenerationCreated(".well-known/sil-kit/sessions/Sim2", 1));
+    EXPECT_CALL(_listener, OnGenerationCreated(".well-known/sil-kit/sessions/Sim1", 2));
+    EXPECT_CALL(_listener, OnGenerationRemoved(".well-known/sil-kit/sessions/Sim1", 2));
+    EXPECT_CALL(_listener, OnGenerationCreated(".well-known/sil-kit/sessions/Sim1", 3));
+    EXPECT_CALL(_listener, OnGenerationRemoved(".well-known/sil-kit/sessions/Sim1", 1));
+    EXPECT_CALL(_listener, OnGenerationRemoved(".well-known/sil-kit/sessions/Sim1", 3));
+    EXPECT_CALL(_listener, OnGenerationCreated(".well-known/sil-kit/sessions/Sim1", 1));
 
-    VAsioRegistryTestAccess::Announce(_registry, &a1, "session/Sim1");
-    VAsioRegistryTestAccess::Announce(_registry, &other, "session/Sim2");
-    VAsioRegistryTestAccess::Announce(_registry, &a2, "session/Sim1");
+    VAsioRegistryTestAccess::Announce(_registry, &a1, ".well-known/sil-kit/sessions/Sim1");
+    VAsioRegistryTestAccess::Announce(_registry, &other, ".well-known/sil-kit/sessions/Sim2");
+    VAsioRegistryTestAccess::Announce(_registry, &a2, ".well-known/sil-kit/sessions/Sim1");
     VAsioRegistryTestAccess::Shutdown(_registry, &a2);
-    VAsioRegistryTestAccess::Announce(_registry, &a2, "session/Sim1");
+    VAsioRegistryTestAccess::Announce(_registry, &a2, ".well-known/sil-kit/sessions/Sim1");
     VAsioRegistryTestAccess::Shutdown(_registry, &a1);
     VAsioRegistryTestAccess::Shutdown(_registry, &a2);
-    VAsioRegistryTestAccess::Announce(_registry, &a1, "session/Sim1");
+    VAsioRegistryTestAccess::Announce(_registry, &a1, ".well-known/sil-kit/sessions/Sim1");
 }
 
 TEST_F(Test_VAsioRegistrySimulations, generation_state_changes_are_aggregate_per_generation_and_continue_after_start)
@@ -311,15 +314,15 @@ TEST_F(Test_VAsioRegistrySimulations, generation_state_changes_are_aggregate_per
     using ParticipantState = SilKit::Services::Orchestration::ParticipantState;
     using SystemState = SilKit::Services::Orchestration::SystemState;
 
-    FakeVAsioPeer a1{"A", "session/Sim"};
-    FakeVAsioPeer b1{"B", "session/Sim"};
-    FakeVAsioPeer controller1{"Controller", "session/Sim"};
-    FakeVAsioPeer a2{"A", "session/Sim"};
-    FakeVAsioPeer b2{"B", "session/Sim"};
-    FakeVAsioPeer controller2{"Controller", "session/Sim"};
+    FakeVAsioPeer a1{"A", SessionSimName};
+    FakeVAsioPeer b1{"B", SessionSimName};
+    FakeVAsioPeer controller1{"Controller", SessionSimName};
+    FakeVAsioPeer a2{"A", SessionSimName};
+    FakeVAsioPeer b2{"B", SessionSimName};
+    FakeVAsioPeer controller2{"Controller", SessionSimName};
     for (auto* peer : {&a1, &b1, &controller1, &a2, &b2, &controller2})
     {
-        VAsioRegistryTestAccess::Announce(_registry, peer, "session/Sim");
+        VAsioRegistryTestAccess::Announce(_registry, peer, SessionSimName);
     }
     for (auto* controller : {&controller1, &controller2})
     {
@@ -340,8 +343,8 @@ TEST_F(Test_VAsioRegistrySimulations, generation_state_changes_are_aggregate_per
     testing::InSequence sequence;
     for (const auto& statesAtStep : states)
     {
-        EXPECT_CALL(_listener, OnGenerationStateChanged("session/Sim", 1, statesAtStep.second));
-        EXPECT_CALL(_listener, OnGenerationStateChanged("session/Sim", 2, statesAtStep.second));
+        EXPECT_CALL(_listener, OnGenerationStateChanged(SessionSimName, 1, statesAtStep.second));
+        EXPECT_CALL(_listener, OnGenerationStateChanged(SessionSimName, 2, statesAtStep.second));
     }
     for (const auto& statesAtStep : states)
     {
@@ -358,10 +361,10 @@ TEST_F(Test_VAsioRegistrySimulations, generation_state_changes_on_accepted_workf
     using ParticipantState = SilKit::Services::Orchestration::ParticipantState;
     using SystemState = SilKit::Services::Orchestration::SystemState;
 
-    FakeVAsioPeer a{"A", "session/Sim"};
-    FakeVAsioPeer controller{"Controller", "session/Sim"};
-    VAsioRegistryTestAccess::Announce(_registry, &a, "session/Sim");
-    VAsioRegistryTestAccess::Announce(_registry, &controller, "session/Sim");
+    FakeVAsioPeer a{"A", SessionSimName};
+    FakeVAsioPeer controller{"Controller", SessionSimName};
+    VAsioRegistryTestAccess::Announce(_registry, &a, SessionSimName);
+    VAsioRegistryTestAccess::Announce(_registry, &controller, SessionSimName);
 
     EXPECT_CALL(_listener, OnGenerationStateChanged(testing::_, testing::_, testing::_)).Times(0);
     for (const auto state : {ParticipantState::ServicesCreated, ParticipantState::CommunicationInitializing,
@@ -372,7 +375,7 @@ TEST_F(Test_VAsioRegistrySimulations, generation_state_changes_on_accepted_workf
     }
     testing::Mock::VerifyAndClearExpectations(&_listener);
 
-    EXPECT_CALL(_listener, OnGenerationStateChanged("session/Sim", 1, SystemState::Running)).Times(1);
+    EXPECT_CALL(_listener, OnGenerationStateChanged(SessionSimName, 1, SystemState::Running)).Times(1);
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &controller, {"A"});
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &controller, {"A"});
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &controller, {"B"});
@@ -383,10 +386,10 @@ TEST_F(Test_VAsioRegistrySimulations, generation_departures_report_state_changes
     using ParticipantState = SilKit::Services::Orchestration::ParticipantState;
     using SystemState = SilKit::Services::Orchestration::SystemState;
 
-    FakeVAsioPeer a{"A", "session/Sim"};
-    FakeVAsioPeer controller{"Controller", "session/Sim"};
-    VAsioRegistryTestAccess::Announce(_registry, &a, "session/Sim");
-    VAsioRegistryTestAccess::Announce(_registry, &controller, "session/Sim");
+    FakeVAsioPeer a{"A", SessionSimName};
+    FakeVAsioPeer controller{"Controller", SessionSimName};
+    VAsioRegistryTestAccess::Announce(_registry, &a, SessionSimName);
+    VAsioRegistryTestAccess::Announce(_registry, &controller, SessionSimName);
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &controller, {"A"});
     for (const auto state : {ParticipantState::ServicesCreated, ParticipantState::CommunicationInitializing,
                              ParticipantState::CommunicationInitialized, ParticipantState::ReadyToRun,
@@ -397,10 +400,10 @@ TEST_F(Test_VAsioRegistrySimulations, generation_departures_report_state_changes
 
     EXPECT_CALL(_listener, OnGenerationStateChanged(testing::_, testing::_, testing::_)).Times(0);
     testing::InSequence sequence;
-    EXPECT_CALL(_listener, OnParticipantDisconnected("session/Sim", "A", std::optional<uint64_t>{1}));
-    EXPECT_CALL(_listener, OnGenerationStateChanged("session/Sim", 1, SystemState::Invalid));
-    EXPECT_CALL(_listener, OnParticipantDisconnected("session/Sim", "Controller", std::optional<uint64_t>{1}));
-    EXPECT_CALL(_listener, OnGenerationRemoved("session/Sim", 1));
+    EXPECT_CALL(_listener, OnParticipantDisconnected(SessionSimName, "A", std::optional<uint64_t>{1}));
+    EXPECT_CALL(_listener, OnGenerationStateChanged(SessionSimName, 1, SystemState::Invalid));
+    EXPECT_CALL(_listener, OnParticipantDisconnected(SessionSimName, "Controller", std::optional<uint64_t>{1}));
+    EXPECT_CALL(_listener, OnGenerationRemoved(SessionSimName, 1));
 
     VAsioRegistryTestAccess::Shutdown(_registry, &a);
     VAsioRegistryTestAccess::Shutdown(_registry, &a);
@@ -410,21 +413,21 @@ TEST_F(Test_VAsioRegistrySimulations, generation_departures_report_state_changes
 TEST_F(Test_VAsioRegistrySimulations, participant_events_keep_the_sending_peers_generation_when_names_overlap)
 {
     using ParticipantState = SilKit::Services::Orchestration::ParticipantState;
-    FakeVAsioPeer a1{"A", "session/Sim"};
-    FakeVAsioPeer a2{"A", "session/Sim"};
+    FakeVAsioPeer a1{"A", SessionSimName};
+    FakeVAsioPeer a2{"A", SessionSimName};
     testing::InSequence sequence;
-    EXPECT_CALL(_listener, OnParticipantConnected("session/Sim", "A", std::optional<uint64_t>{1}));
-    EXPECT_CALL(_listener, OnParticipantConnected("session/Sim", "A", std::optional<uint64_t>{2}));
-    EXPECT_CALL(_listener, OnParticipantStatusUpdate("session/Sim", "A", testing::_, std::optional<uint64_t>{2}));
-    EXPECT_CALL(_listener, OnParticipantStatusUpdate("session/Sim", "A", testing::_, std::optional<uint64_t>{1}));
-    EXPECT_CALL(_listener, OnRequiredParticipantsUpdate("session/Sim", "A", testing::_, std::optional<uint64_t>{1}));
-    EXPECT_CALL(_listener, OnRequiredParticipantsUpdate("session/Sim", "A", testing::_, std::optional<uint64_t>{2}));
-    EXPECT_CALL(_listener, OnParticipantDisconnected("session/Sim", "A", std::optional<uint64_t>{1}));
-    EXPECT_CALL(_listener, OnParticipantStatusUpdate("session/Sim", "A", testing::_, std::optional<uint64_t>{2}));
-    EXPECT_CALL(_listener, OnParticipantDisconnected("session/Sim", "A", std::optional<uint64_t>{2}));
+    EXPECT_CALL(_listener, OnParticipantConnected(SessionSimName, "A", std::optional<uint64_t>{1}));
+    EXPECT_CALL(_listener, OnParticipantConnected(SessionSimName, "A", std::optional<uint64_t>{2}));
+    EXPECT_CALL(_listener, OnParticipantStatusUpdate(SessionSimName, "A", testing::_, std::optional<uint64_t>{2}));
+    EXPECT_CALL(_listener, OnParticipantStatusUpdate(SessionSimName, "A", testing::_, std::optional<uint64_t>{1}));
+    EXPECT_CALL(_listener, OnRequiredParticipantsUpdate(SessionSimName, "A", testing::_, std::optional<uint64_t>{1}));
+    EXPECT_CALL(_listener, OnRequiredParticipantsUpdate(SessionSimName, "A", testing::_, std::optional<uint64_t>{2}));
+    EXPECT_CALL(_listener, OnParticipantDisconnected(SessionSimName, "A", std::optional<uint64_t>{1}));
+    EXPECT_CALL(_listener, OnParticipantStatusUpdate(SessionSimName, "A", testing::_, std::optional<uint64_t>{2}));
+    EXPECT_CALL(_listener, OnParticipantDisconnected(SessionSimName, "A", std::optional<uint64_t>{2}));
 
-    VAsioRegistryTestAccess::Announce(_registry, &a1, "session/Sim");
-    VAsioRegistryTestAccess::Announce(_registry, &a2, "session/Sim");
+    VAsioRegistryTestAccess::Announce(_registry, &a1, SessionSimName);
+    VAsioRegistryTestAccess::Announce(_registry, &a2, SessionSimName);
     VAsioRegistryTestAccess::SendStatus(_registry, &a2, ParticipantState::ServicesCreated);
     VAsioRegistryTestAccess::SendStatus(_registry, &a1, ParticipantState::ServicesCreated);
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &a1, {"A"});
@@ -472,11 +475,11 @@ TEST_F(Test_VAsioRegistrySimulations, announcing_a_peer_sends_the_known_particip
 
 TEST_F(Test_VAsioRegistrySimulations, peers_with_the_same_name_are_placed_into_different_generations)
 {
-    FakeVAsioPeer a1{"A", "session/Sim"};
-    FakeVAsioPeer a2{"A", "session/Sim"};
+    FakeVAsioPeer a1{"A", SessionSimName};
+    FakeVAsioPeer a2{"A", SessionSimName};
 
-    VAsioRegistryTestAccess::Announce(_registry, &a1, "session/Sim");
-    VAsioRegistryTestAccess::Announce(_registry, &a2, "session/Sim");
+    VAsioRegistryTestAccess::Announce(_registry, &a1, SessionSimName);
+    VAsioRegistryTestAccess::Announce(_registry, &a2, SessionSimName);
 
     EXPECT_EQ(a1.GetServiceDescriptor().GetGeneration(), 1u);
     EXPECT_EQ(a2.GetServiceDescriptor().GetGeneration(), 2u);
@@ -486,20 +489,20 @@ TEST_F(Test_VAsioRegistrySimulations, peers_with_the_same_name_are_placed_into_d
 
 TEST_F(Test_VAsioRegistrySimulations, participant_with_same_name_but_different_simulation_name_gets_its_own_generation)
 {
-    FakeVAsioPeer a1{"A", "session/Sim1"};
-    FakeVAsioPeer a2{"A", "session/Sim2"};
+    FakeVAsioPeer a1{"A", ".well-known/sil-kit/sessions/Sim1"};
+    FakeVAsioPeer a2{"A", ".well-known/sil-kit/sessions/Sim2"};
 
-    VAsioRegistryTestAccess::Announce(_registry, &a1, "session/Sim1");
+    VAsioRegistryTestAccess::Announce(_registry, &a1, ".well-known/sil-kit/sessions/Sim1");
     EXPECT_EQ(a1.GetServiceDescriptor().GetGeneration(), 1u);
 
-    VAsioRegistryTestAccess::Announce(_registry, &a2, "session/Sim2");
+    VAsioRegistryTestAccess::Announce(_registry, &a2, ".well-known/sil-kit/sessions/Sim2");
     EXPECT_EQ(a2.GetServiceDescriptor().GetGeneration(), 1u);
 
     VAsioRegistryTestAccess::Shutdown(_registry, &a1);
     EXPECT_FALSE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, &a1));
     EXPECT_TRUE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, &a2));
 
-    VAsioRegistryTestAccess::Announce(_registry, &a1, "session/Sim1");
+    VAsioRegistryTestAccess::Announce(_registry, &a1, ".well-known/sil-kit/sessions/Sim1");
     EXPECT_EQ(a1.GetServiceDescriptor().GetGeneration(), 1u);
 }
 
@@ -507,13 +510,13 @@ TEST_F(Test_VAsioRegistrySimulations, status_and_workflow_configuration_reach_th
 {
     using ParticipantState = SilKit::Services::Orchestration::ParticipantState;
 
-    FakeVAsioPeer a{"A", "session/Sim"};
-    FakeVAsioPeer b{"B", "session/Sim"};
-    FakeVAsioPeer controller{"Controller", "session/Sim"};
+    FakeVAsioPeer a{"A", SessionSimName};
+    FakeVAsioPeer b{"B", SessionSimName};
+    FakeVAsioPeer controller{"Controller", SessionSimName};
 
-    VAsioRegistryTestAccess::Announce(_registry, &a, "session/Sim");
-    VAsioRegistryTestAccess::Announce(_registry, &b, "session/Sim");
-    VAsioRegistryTestAccess::Announce(_registry, &controller, "session/Sim");
+    VAsioRegistryTestAccess::Announce(_registry, &a, SessionSimName);
+    VAsioRegistryTestAccess::Announce(_registry, &b, SessionSimName);
+    VAsioRegistryTestAccess::Announce(_registry, &controller, SessionSimName);
 
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &controller, {"A", "B"});
     for (auto* peer : {&a, &b})
@@ -527,7 +530,7 @@ TEST_F(Test_VAsioRegistrySimulations, status_and_workflow_configuration_reach_th
 
     // the simulation has started, so the coordinated participant is placed into a new generation when it rejoins
     VAsioRegistryTestAccess::Shutdown(_registry, &a);
-    VAsioRegistryTestAccess::Announce(_registry, &a, "session/Sim");
+    VAsioRegistryTestAccess::Announce(_registry, &a, SessionSimName);
     EXPECT_EQ(a.GetServiceDescriptor().GetGeneration(), 2u);
 }
 
@@ -538,23 +541,23 @@ TEST_F(Test_VAsioRegistrySimulations, multiple_running_generations_coexist_and_a
     using SilKit::Services::Logging::Level;
 
     auto& logger{VAsioRegistryTestAccess::UseMockLogger(_registry, _originalLogger)};
-    for (const auto* message : {"The simulation 'session/Sim' in generation 1 has started",
-                                "The simulation 'session/Sim' in generation 2 has started"})
+    for (const auto* message : {"The simulation '.well-known/sil-kit/sessions/Sim' in generation 1 has started",
+                                "The simulation '.well-known/sil-kit/sessions/Sim' in generation 2 has started"})
     {
         EXPECT_CALL(logger, ProcessLoggerMessage(ALoggerMessageWith(Level::Info, message))).Times(1);
     }
     int disconnectedCalls{0};
     _registry.SetAllDisconnectedHandler([&disconnectedCalls] { ++disconnectedCalls; });
-    FakeVAsioPeer a1{"A", "session/Sim"};
-    FakeVAsioPeer a2{"A", "session/Sim"};
-    FakeVAsioPeer b1{"B", "session/Sim"};
-    FakeVAsioPeer b2{"B", "session/Sim"};
-    FakeVAsioPeer controller1{"Controller", "session/Sim"};
-    FakeVAsioPeer controller2{"Controller", "session/Sim"};
+    FakeVAsioPeer a1{"A", SessionSimName};
+    FakeVAsioPeer a2{"A", SessionSimName};
+    FakeVAsioPeer b1{"B", SessionSimName};
+    FakeVAsioPeer b2{"B", SessionSimName};
+    FakeVAsioPeer controller1{"Controller", SessionSimName};
+    FakeVAsioPeer controller2{"Controller", SessionSimName};
 
     for (auto* peer : {&a1, &b1, &controller1, &a2, &b2, &controller2})
     {
-        VAsioRegistryTestAccess::Announce(_registry, peer, "session/Sim");
+        VAsioRegistryTestAccess::Announce(_registry, peer, SessionSimName);
         ASSERT_TRUE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, peer));
     }
     for (auto* peer : {&a1, &b1, &controller1})
@@ -587,7 +590,7 @@ TEST_F(Test_VAsioRegistrySimulations, multiple_running_generations_coexist_and_a
         EXPECT_FALSE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, peer));
         EXPECT_EQ(disconnectedCalls, 0);
     }
-    EXPECT_TRUE(VAsioRegistryTestAccess::HasPlacement(_registry, "session/Sim"));
+    EXPECT_TRUE(VAsioRegistryTestAccess::HasPlacement(_registry, SessionSimName));
     for (auto* peer : {&a2, &b2, &controller2})
     {
         EXPECT_TRUE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, peer));
@@ -598,14 +601,14 @@ TEST_F(Test_VAsioRegistrySimulations, multiple_running_generations_coexist_and_a
         VAsioRegistryTestAccess::Shutdown(_registry, peer);
         EXPECT_FALSE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, peer));
         EXPECT_EQ(disconnectedCalls, 0);
-        EXPECT_TRUE(VAsioRegistryTestAccess::HasPlacement(_registry, "session/Sim"));
+        EXPECT_TRUE(VAsioRegistryTestAccess::HasPlacement(_registry, SessionSimName));
     }
     VAsioRegistryTestAccess::Shutdown(_registry, &controller2);
     EXPECT_FALSE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, &controller2));
-    EXPECT_FALSE(VAsioRegistryTestAccess::HasPlacement(_registry, "session/Sim"));
+    EXPECT_FALSE(VAsioRegistryTestAccess::HasPlacement(_registry, SessionSimName));
     EXPECT_EQ(disconnectedCalls, 1);
 
-    VAsioRegistryTestAccess::Announce(_registry, &a1, "session/Sim");
+    VAsioRegistryTestAccess::Announce(_registry, &a1, SessionSimName);
     EXPECT_EQ(a1.GetServiceDescriptor().GetGeneration(), 1u);
     VAsioRegistryTestAccess::Shutdown(_registry, &a1);
 }
@@ -616,14 +619,14 @@ TEST_F(Test_VAsioRegistrySimulations, workflow_contract_survives_generation_remo
     using SilKit::Services::Logging::Level;
 
     auto& logger{VAsioRegistryTestAccess::UseMockLogger(_registry, _originalLogger)};
-    FakeVAsioPeer controller1{"Controller", "session/Sim"};
-    FakeVAsioPeer controller2{"Controller", "session/Sim"};
-    FakeVAsioPeer otherController{"OtherController", "session/Sim"};
-    VAsioRegistryTestAccess::Announce(_registry, &controller1, "session/Sim");
-    VAsioRegistryTestAccess::Announce(_registry, &controller2, "session/Sim");
+    FakeVAsioPeer controller1{"Controller", SessionSimName};
+    FakeVAsioPeer controller2{"Controller", SessionSimName};
+    FakeVAsioPeer otherController{"OtherController", SessionSimName};
+    VAsioRegistryTestAccess::Announce(_registry, &controller1, SessionSimName);
+    VAsioRegistryTestAccess::Announce(_registry, &controller2, SessionSimName);
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &controller1, {"A", "B"});
     VAsioRegistryTestAccess::Shutdown(_registry, &controller1);
-    ASSERT_TRUE(VAsioRegistryTestAccess::HasPlacement(_registry, "session/Sim"));
+    ASSERT_TRUE(VAsioRegistryTestAccess::HasPlacement(_registry, SessionSimName));
 
     // Removing the original generation must not allow a different required-name set.
     EXPECT_CALL(logger, ProcessLoggerMessage(ALoggerMessageWith(Level::Error))).Times(1);
@@ -634,10 +637,10 @@ TEST_F(Test_VAsioRegistrySimulations, workflow_contract_survives_generation_remo
     EXPECT_CALL(logger, ProcessLoggerMessage(ALoggerMessageWith(Level::Error))).Times(0);
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &controller2, {"B", "A"});
     VAsioRegistryTestAccess::Shutdown(_registry, &controller2);
-    ASSERT_FALSE(VAsioRegistryTestAccess::HasPlacement(_registry, "session/Sim"));
+    ASSERT_FALSE(VAsioRegistryTestAccess::HasPlacement(_registry, SessionSimName));
 
     // With no peers left, both the generation counter and workflow contract reset.
-    VAsioRegistryTestAccess::Announce(_registry, &otherController, "session/Sim");
+    VAsioRegistryTestAccess::Announce(_registry, &otherController, SessionSimName);
     EXPECT_EQ(otherController.GetServiceDescriptor().GetGeneration(), 1u);
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &otherController, {"C"});
     VAsioRegistryTestAccess::Shutdown(_registry, &otherController);
@@ -647,20 +650,20 @@ TEST_F(Test_VAsioRegistrySimulations, state_of_a_generation_is_dropped_when_its_
 {
     using ParticipantState = SilKit::Services::Orchestration::ParticipantState;
 
-    FakeVAsioPeer a1{"A", "session/Sim"};
-    FakeVAsioPeer b1{"B", "session/Sim"};
-    FakeVAsioPeer a2{"A", "session/Sim"};
-    FakeVAsioPeer b2{"B", "session/Sim"};
-    FakeVAsioPeer controller1{"Controller", "session/Sim"};
-    FakeVAsioPeer controller2{"Controller", "session/Sim"};
+    FakeVAsioPeer a1{"A", SessionSimName};
+    FakeVAsioPeer b1{"B", SessionSimName};
+    FakeVAsioPeer a2{"A", SessionSimName};
+    FakeVAsioPeer b2{"B", SessionSimName};
+    FakeVAsioPeer controller1{"Controller", SessionSimName};
+    FakeVAsioPeer controller2{"Controller", SessionSimName};
 
     // Generation 1 keeps the placement of the simulation alive.
-    VAsioRegistryTestAccess::Announce(_registry, &a1, "session/Sim");
-    VAsioRegistryTestAccess::Announce(_registry, &b1, "session/Sim");
+    VAsioRegistryTestAccess::Announce(_registry, &a1, SessionSimName);
+    VAsioRegistryTestAccess::Announce(_registry, &b1, SessionSimName);
 
-    VAsioRegistryTestAccess::Announce(_registry, &a2, "session/Sim");
-    VAsioRegistryTestAccess::Announce(_registry, &b2, "session/Sim");
-    VAsioRegistryTestAccess::Announce(_registry, &controller2, "session/Sim");
+    VAsioRegistryTestAccess::Announce(_registry, &a2, SessionSimName);
+    VAsioRegistryTestAccess::Announce(_registry, &b2, SessionSimName);
+    VAsioRegistryTestAccess::Announce(_registry, &controller2, SessionSimName);
     ASSERT_EQ(b2.GetServiceDescriptor().GetGeneration(), 2u);
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &controller2, {"A", "B"});
     for (auto* peer : {&a2, &b2})
@@ -677,9 +680,9 @@ TEST_F(Test_VAsioRegistrySimulations, state_of_a_generation_is_dropped_when_its_
     VAsioRegistryTestAccess::Shutdown(_registry, &controller2);
 
     // A fresh generation can admit both required participants without inheriting started state.
-    VAsioRegistryTestAccess::Announce(_registry, &a2, "session/Sim");
+    VAsioRegistryTestAccess::Announce(_registry, &a2, SessionSimName);
     EXPECT_EQ(a2.GetServiceDescriptor().GetGeneration(), 3u);
-    VAsioRegistryTestAccess::Announce(_registry, &b2, "session/Sim");
+    VAsioRegistryTestAccess::Announce(_registry, &b2, SessionSimName);
     EXPECT_EQ(b2.GetServiceDescriptor().GetGeneration(), 3u);
 }
 
@@ -692,7 +695,7 @@ TEST_F(Test_VAsioRegistrySimulations, repeated_shutdown_does_not_remove_a_peer_t
     EXPECT_CALL(logger, ProcessLoggerMessage(ALoggerMessageWith(
                             Level::Debug, "Duplicate peer 'A' has shut down, which had no participant information")))
         .Times(2);
-    for (const auto& simulationName : {"Sim", "session/x"})
+    for (const auto& simulationName : {"Sim", ".well-known/sil-kit/sessions/x"})
     {
         FakeVAsioPeer a{"A", simulationName};
         FakeVAsioPeer b{"B", simulationName};
@@ -738,11 +741,11 @@ TEST_F(Test_VAsioRegistrySimulations, all_disconnected_handler_waits_for_the_pee
     int calls{0};
     _registry.SetAllDisconnectedHandler([&calls] { ++calls; });
 
-    FakeVAsioPeer a1{"A", "session/Sim"};
-    FakeVAsioPeer a2{"A", "session/Sim"};
+    FakeVAsioPeer a1{"A", SessionSimName};
+    FakeVAsioPeer a2{"A", SessionSimName};
 
-    VAsioRegistryTestAccess::Announce(_registry, &a1, "session/Sim");
-    VAsioRegistryTestAccess::Announce(_registry, &a2, "session/Sim");
+    VAsioRegistryTestAccess::Announce(_registry, &a1, SessionSimName);
+    VAsioRegistryTestAccess::Announce(_registry, &a2, SessionSimName);
 
     VAsioRegistryTestAccess::Shutdown(_registry, &a1);
     EXPECT_EQ(calls, 0);
@@ -757,7 +760,7 @@ TEST_F(Test_VAsioRegistrySimulations, duplicate_autonomous_peer_is_rejected_with
     using SilKit::Services::Logging::ALoggerMessageWith;
     using SilKit::Services::Logging::Level;
 
-    const std::string simulationName{"session/Sim"};
+    const std::string simulationName{SessionSimName};
     FakeVAsioPeer controller{"Controller", simulationName};
     FakeVAsioPeer original{"Observer", simulationName};
     FakeVAsioPeer duplicate{"Observer", simulationName};
@@ -853,33 +856,23 @@ TEST_P(Test_VAsioRegistryLegacy, status_and_workflow_do_not_create_a_placement)
 }
 
 INSTANTIATE_TEST_SUITE_P(DisabledNames, Test_VAsioRegistryLegacy,
-                         testing::Values("Sim", "session", "Session/x", "x/session/"));
-
-TEST_F(Test_VAsioRegistrySimulations, prefix_alone_enables_generations)
-{
-    FakeVAsioPeer a1{"A", "session/"};
-    FakeVAsioPeer a2{"A", "session/"};
-    VAsioRegistryTestAccess::Announce(_registry, &a1, "session/");
-    VAsioRegistryTestAccess::Announce(_registry, &a2, "session/");
-    EXPECT_EQ(a1.GetServiceDescriptor().GetGeneration(), 1u);
-    EXPECT_EQ(a2.GetServiceDescriptor().GetGeneration(), 2u);
-    EXPECT_TRUE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, &a1));
-    EXPECT_TRUE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, &a2));
-}
+                         testing::Values("Sim", "session/x", ".well-known/sil-kit/management",
+                                         ".well-known/sil-kit/sessions", ".well-known/sil-kit/sessions/",
+                                         ".well-known/sil-kit/Sessions/x", "x/.well-known/sil-kit/sessions/x"));
 
 TEST_F(Test_VAsioRegistrySimulations, session_and_legacy_simulations_are_independent)
 {
-    FakeVAsioPeer session1{"A", "session/x"};
-    FakeVAsioPeer session2{"A", "session/x"};
+    FakeVAsioPeer session1{"A", ".well-known/sil-kit/sessions/x"};
+    FakeVAsioPeer session2{"A", ".well-known/sil-kit/sessions/x"};
     FakeVAsioPeer legacy{"A", "y"};
-    VAsioRegistryTestAccess::Announce(_registry, &session1, "session/x");
+    VAsioRegistryTestAccess::Announce(_registry, &session1, ".well-known/sil-kit/sessions/x");
     VAsioRegistryTestAccess::Announce(_registry, &legacy, "y");
-    VAsioRegistryTestAccess::Announce(_registry, &session2, "session/x");
+    VAsioRegistryTestAccess::Announce(_registry, &session2, ".well-known/sil-kit/sessions/x");
     EXPECT_EQ(session1.GetServiceDescriptor().GetGeneration(), 1u);
     EXPECT_EQ(session2.GetServiceDescriptor().GetGeneration(), 2u);
     EXPECT_FALSE(legacy.GetServiceDescriptor().GetGeneration().has_value());
     EXPECT_FALSE(VAsioRegistryTestAccess::HasPlacement(_registry, "y"));
-    EXPECT_TRUE(VAsioRegistryTestAccess::HasPlacement(_registry, "session/x"));
+    EXPECT_TRUE(VAsioRegistryTestAccess::HasPlacement(_registry, ".well-known/sil-kit/sessions/x"));
 
     VAsioRegistryTestAccess::Shutdown(_registry, &legacy);
     EXPECT_TRUE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, &session1));
@@ -887,7 +880,7 @@ TEST_F(Test_VAsioRegistrySimulations, session_and_legacy_simulations_are_indepen
     VAsioRegistryTestAccess::Announce(_registry, &legacy, "y");
     VAsioRegistryTestAccess::Shutdown(_registry, &session1);
     VAsioRegistryTestAccess::Shutdown(_registry, &session2);
-    EXPECT_FALSE(VAsioRegistryTestAccess::HasPlacement(_registry, "session/x"));
+    EXPECT_FALSE(VAsioRegistryTestAccess::HasPlacement(_registry, ".well-known/sil-kit/sessions/x"));
     EXPECT_TRUE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, &legacy));
 }
 
@@ -901,7 +894,7 @@ TEST_F(Test_VAsioRegistrySimulations, shutdown_without_announcement_logs_at_debu
                             Level::Debug, "Peer 'Unknown' has shut down, which had no participant information")))
         .Times(2);
     EXPECT_CALL(logger, ProcessLoggerMessage(ALoggerMessageWith(Level::Error))).Times(0);
-    for (const auto& simulationName : {"Sim", "session/x"})
+    for (const auto& simulationName : {"Sim", ".well-known/sil-kit/sessions/x"})
     {
         FakeVAsioPeer peer{"Unknown", simulationName};
         VAsioRegistryTestAccess::Shutdown(_registry, &peer);

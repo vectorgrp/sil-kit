@@ -302,7 +302,7 @@ TEST_F(Test_VAsioConnection, supported_version_reply_from_registry_must_not_thro
 
 TEST_F(Test_VAsioConnection, session_join_fails_when_registry_does_not_confirm_support)
 {
-    SetSimulationName("session/Sim");
+    SetSimulationName(".well-known/sil-kit/sessions/Sim");
     _from._peerInfo.participantId = REGISTRY_PARTICIPANT_ID;
     ParticipantAnnouncementReply reply{};
     reply.status = ParticipantAnnouncementReply::Status::Success;
@@ -311,12 +311,13 @@ TEST_F(Test_VAsioConnection, session_join_fails_when_registry_does_not_confirm_s
     EXPECT_THROW(_connection.OnSocketData(&_from, message), SilKit::ProtocolError);
     EXPECT_THAT([this] { WaitForRegistryHandshake(); },
                 testing::ThrowsMessage<SilKit::ProtocolError>(
-                    testing::HasSubstr("Registry did not confirm registry-sessions support for simulation 'session/Sim'")));
+                    testing::HasSubstr("Registry did not confirm registry-sessions support for simulation "
+                                       "'.well-known/sil-kit/sessions/Sim'")));
 }
 
 TEST_F(Test_VAsioConnection, session_join_succeeds_when_registry_confirms_support)
 {
-    SetSimulationName("session/Sim");
+    SetSimulationName(".well-known/sil-kit/sessions/Sim");
     _from._peerInfo.participantId = REGISTRY_PARTICIPANT_ID;
     const auto peerInfo = PeerInfoOf(_connection);
     EXPECT_TRUE(VAsioCapabilities{peerInfo.capabilities}.HasCapability(Capabilities::RegistrySessions));
