@@ -5,6 +5,7 @@
 #pragma once
 
 #include <memory>
+#include <string_view>
 #include <vector>
 #include <unordered_map>
 #include <unordered_set>
@@ -60,7 +61,8 @@ namespace Core {
 
 inline bool IsRegistrySessionName(const std::string& simulationName)
 {
-    return simulationName.compare(0, 8, "session/") == 0;
+    constexpr std::string_view prefix{".well-known/sil-kit/sessions/"};
+    return simulationName.size() > prefix.size() && simulationName.compare(0, prefix.size(), prefix) == 0;
 }
 
 class VAsioConnection

@@ -118,7 +118,7 @@ class RegistryListenerSmoke(unittest.TestCase):
 
     def test_all_events_across_simulations(self):
         registry, uri = self.registry()
-        for simulation in ("session/alpha", "session/beta"):
+        for simulation in (".well-known/sil-kit/sessions/alpha", ".well-known/sil-kit/sessions/beta"):
             client = self.start(PARTICIPANT, f"{uri}/{simulation}")
             self.wait_for(client, "READY")
             context = {"simulation": simulation, "name": "Fixture"}
@@ -149,20 +149,21 @@ class RegistryListenerSmoke(unittest.TestCase):
 
     def test_generation_created_once_per_generation(self):
         registry, uri = self.registry()
-        clients = [self.start(PARTICIPANT, f"{uri}/session/generations") for _ in range(2)]
+        simulation = ".well-known/sil-kit/sessions/generations"
+        clients = [self.start(PARTICIPANT, f"{uri}/{simulation}") for _ in range(2)]
         for client in clients:
             self.wait_for(client, "READY")
         for generation in (1, 2):
-            context = {"simulation": "session/generations", "name": "Fixture", "generation": generation}
+            context = {"simulation": simulation, "name": "Fixture", "generation": generation}
             self.wait_event(registry, "participant_connected", **context)
             self.wait_event(registry, "required_participants", required=["Fixture"], **context)
             self.wait_event(registry, "participant_status", state="Running", **context)
             self.wait_event(
-                registry, "generation_created", simulation="session/generations", generation=generation
+                registry, "generation_created", simulation=simulation, generation=generation
             )
             self.wait_event(
                 registry, "generation_state_changed",
-                simulation="session/generations", generation=generation, state="Running",
+                simulation=simulation, generation=generation, state="Running",
             )
         for client in clients:
             client[0].stdin.write("\n")
@@ -170,11 +171,11 @@ class RegistryListenerSmoke(unittest.TestCase):
             self.assertEqual(client[0].wait(timeout=10), 0, client[1].read_text())
         for generation in (1, 2):
             self.wait_event(
-                registry, "participant_disconnected", simulation="session/generations",
+                registry, "participant_disconnected", simulation=simulation,
                 name="Fixture", generation=generation,
             )
             self.wait_event(
-                registry, "generation_removed", simulation="session/generations", generation=generation
+                registry, "generation_removed", simulation=simulation, generation=generation
             )
         registry[0].send_signal(signal.SIGTERM)
         self.assertEqual(registry[0].wait(timeout=10), 0, registry[1].read_text())

@@ -102,8 +102,8 @@ auto JoinWithAcceptorUris(bool session, bool enableDomainSockets, bool fixedTcpP
     }
     const auto config = SilKit::Config::ParticipantConfigurationFromString(MakeConfig(logs.Prefix(), middleware));
     {
-        auto participant =
-            SilKit::CreateParticipant(config, "TestParticipant", registryUri + (session ? "/session/fixed" : "/fixed"));
+        const auto suffix = session ? "/.well-known/sil-kit/sessions/fixed" : "/fixed";
+        auto participant = SilKit::CreateParticipant(config, "TestParticipant", registryUri + suffix);
     }
     return logs.ReadAll();
 }
@@ -263,7 +263,8 @@ void CheckGenerationIsolation(bool removeOldest)
     };
     auto registry =
         SilKit::Vendor::Vector::CreateSilKitRegistry(SilKit::Config::ParticipantConfigurationFromString(""));
-    const auto registryUri = registry->StartListening("silkit://127.0.0.1:0") + "/session/socket-isolation";
+    const auto registryUri =
+        registry->StartListening("silkit://127.0.0.1:0") + "/.well-known/sil-kit/sessions/socket-isolation";
     ReceivedData firstReceived;
     ReceivedData secondReceived;
     ReceivedData replacementReceived;

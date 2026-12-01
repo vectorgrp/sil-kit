@@ -134,12 +134,12 @@ placement accepted it. Adapting csil remains a separate change.
 
 ### Generation lifecycle
 
-For simulation names starting with `session/`, the first participant in each
+For simulation names starting with `.well-known/sil-kit/sessions/`, the first participant in each
 new generation also produces a notification before its connection notification:
 
 ```json
-{"source":"silkit_registry","version":1,"type":"generation_created","simulation":"session/example","generation":1}
-{"source":"silkit_registry","version":1,"type":"participant_connected","simulation":"session/example","name":"Example","generation":1}
+{"source":"silkit_registry","version":1,"type":"generation_created","simulation":".well-known/sil-kit/sessions/example","generation":1}
+{"source":"silkit_registry","version":1,"type":"participant_connected","simulation":".well-known/sil-kit/sessions/example","name":"Example","generation":1}
 ```
 
 Joining an existing generation or initializing its lifecycle state does not
@@ -149,10 +149,10 @@ number) does. Legacy simulation names do not produce generation notifications.
 Generation lifecycle changes are reported separately:
 
 ```json
-{"source":"silkit_registry","version":1,"type":"generation_state_changed","simulation":"session/example","generation":1,"state":"Running"}
-{"source":"silkit_registry","version":1,"type":"generation_state_changed","simulation":"session/example","generation":1,"state":"Shutdown"}
-{"source":"silkit_registry","version":1,"type":"participant_disconnected","simulation":"session/example","name":"Example","generation":1}
-{"source":"silkit_registry","version":1,"type":"generation_removed","simulation":"session/example","generation":1}
+{"source":"silkit_registry","version":1,"type":"generation_state_changed","simulation":".well-known/sil-kit/sessions/example","generation":1,"state":"Running"}
+{"source":"silkit_registry","version":1,"type":"generation_state_changed","simulation":".well-known/sil-kit/sessions/example","generation":1,"state":"Shutdown"}
+{"source":"silkit_registry","version":1,"type":"participant_disconnected","simulation":".well-known/sil-kit/sessions/example","name":"Example","generation":1}
+{"source":"silkit_registry","version":1,"type":"generation_removed","simulation":".well-known/sil-kit/sessions/example","generation":1}
 ```
 
 `generation_state_changed` reports changes to the generation's aggregate SIL Kit
