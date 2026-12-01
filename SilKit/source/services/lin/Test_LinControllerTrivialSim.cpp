@@ -909,8 +909,36 @@ TEST_F(Test_LinControllerTrivialSim, set_frame_response_ignores_invalid_requests
     slave1.SetFrameResponse(response);
 
     // The local configuration is unchanged
-    EXPECT_EQ(slave1.GetThisLinNode().responses[17].responseMode, LinFrameResponseMode::TxUnconditional);
-    EXPECT_EQ(slave1.GetThisLinNode().responses[18].responseMode, LinFrameResponseMode::Unused);
+    EXPECT_EQ(slave1.GetThisLinNode().responses.at(17).responseMode, LinFrameResponseMode::TxUnconditional);
+    EXPECT_EQ(slave1.GetThisLinNode().responses.at(18).responseMode, LinFrameResponseMode::Unused);
+}
+
+// A response without a mode defaults to LinFrameResponseMode::Unused and is ignored like an unconfigured ID. As nothing
+// was applied, the ID is still free: a later SetFrameResponse with a used mode on the same ID takes effect.
+TEST_F(Test_LinControllerTrivialSim, set_frame_response_after_unused_takes_effect)
+{
+    slave1.Init(MakeControllerConfig(LinControllerMode::Slave));
+
+    LinFrameResponse response;
+    response.frame = MakeFrame(17, LinChecksumModel::Enhanced, 4);
+    ASSERT_EQ(response.responseMode, LinFrameResponseMode::Unused);
+
+    // The defaulted (Unused) mode, set implicitly and explicitly, is not distributed
+    EXPECT_CALL(participant, SendMsg(&slave1, A<const LinFrameResponseUpdate&>())).Times(0);
+    slave1.SetFrameResponse(response);
+    response.responseMode = LinFrameResponseMode::Unused;
+    slave1.SetFrameResponse(response);
+    EXPECT_EQ(slave1.GetThisLinNode().responses.at(17).responseMode, LinFrameResponseMode::Unused);
+    testing::Mock::VerifyAndClearExpectations(&participant);
+
+    // Configuring a used mode on the same ID afterwards is applied and distributed
+    response.responseMode = LinFrameResponseMode::Rx;
+    LinFrameResponseUpdate expectedUpdate;
+    expectedUpdate.frameResponses.push_back(response);
+    EXPECT_CALL(participant, SendMsg(&slave1, expectedUpdate)).Times(1);
+    slave1.SetFrameResponse(response);
+
+    EXPECT_EQ(slave1.GetThisLinNode().responses.at(17).responseMode, LinFrameResponseMode::Rx);
 }
 
 // SendFrame with a slave response is ignored, only warned, if the master itself already transmits on that ID.
