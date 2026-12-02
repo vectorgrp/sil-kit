@@ -7,6 +7,7 @@ on:
       - 'SilKit/include/silkit/**'
       - 'ThirdParty/LICENSES.rst'
       - 'SilKit/ci/docker/docs_requirements.txt'
+      - 'SilKit/ci/docker/docs_constraints.txt'
       - '.github/workflows/build-docs.yml'
 
   # Tags skip the paths filter: every release tag builds and publishes.
@@ -18,6 +19,7 @@ on:
       - 'SilKit/include/silkit/**'
       - 'ThirdParty/LICENSES.rst'
       - 'SilKit/ci/docker/docs_requirements.txt'
+      - 'SilKit/ci/docker/docs_constraints.txt'
       - '.github/workflows/build-docs.yml'
 
   # Run from main: publishes main again, or with a number the docs of that
@@ -69,7 +71,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y doxygen
-          python3 -m pip install --quiet -r SilKit/ci/docker/docs_requirements.txt
+          python3 -m pip install --quiet -r SilKit/ci/docker/docs_requirements.txt -c SilKit/ci/docker/docs_constraints.txt
         shell: bash
 
       - name: Build docs

@@ -1,0 +1,41 @@
+# Exact versions for the docs build of .github/workflows/build-docs.yml,
+# which publishes https://vectorgrp.github.io/sil-kit-docs/: the same sources
+# give the same HTML, so a new version changes only what really changed.
+# docs_requirements.txt stays loose: other builds install it on Pythons as
+# old as 3.8, which some of these versions don't support.
+#
+# Raising a version in docs_requirements.txt fails the install until this
+# file follows. To update it, in a fresh venv with the runner's Python
+# (ubuntu-24.04: 3.12):
+#   pip install -r docs_requirements.txt
+#   pip freeze
+# and replace the list below with what pip freeze prints.
+alabaster==0.7.16
+babel==2.19.0
+breathe==4.35.0
+certifi==2026.11.20
+charset-normalizer==3.5.3
+docutils==0.19
+idna==3.20
+imagesize==2.0.1
+Jinja2==3.1.6
+markdown-it-py==3.0.0
+MarkupSafe==3.0.4
+mdit-py-plugins==0.7.0
+mdurl==0.1.2
+myst-parser==3.0.1
+packaging==26.4
+Pygments==2.21.0
+PyYAML==6.0.4
+requests==2.34.2
+snowballstemmer==3.2.1
+Sphinx==6.2.1
+sphinx-rtd-theme==3.0.2
+sphinxcontrib-applehelp==2.0.0
+sphinxcontrib-devhelp==2.0.0
+sphinxcontrib-htmlhelp==2.1.0
+sphinxcontrib-jquery==4.1
+sphinxcontrib-jsmath==2.0.0
+sphinxcontrib-qthelp==2.0.0
+sphinxcontrib-serializinghtml==2.0.0
+urllib3==2.8.0
