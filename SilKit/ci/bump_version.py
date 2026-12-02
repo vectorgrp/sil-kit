@@ -4,14 +4,12 @@
 #
 # SPDX-License-Identifier: MIT
 
-# Bumps the SIL Kit version: patches SilKitVersionMacros.h, assembles the
-# changelog fragments in docs/changelog/unreleased/ into
-# docs/changelog/versions/<current-version>.md, deletes the fragments and lists
-# the new page in docs/changelog/overview.rst.
+# Bumps the SIL Kit version in SilKitVersionMacros.h. The changelog of the
+# current version must be finalized first (finalize_changelog.py writes
+# docs/changelog/versions/<current-version>.md).
 # See docs/development/release.md.
 
 import argparse
-import datetime
 import pathlib
 import re
 import sys
@@ -21,8 +19,6 @@ sys.path.insert(0, str(ROOT / "docs/changelog"))
 import assemble  # noqa: E402
 
 HEADER = ROOT / "SilKit/include/silkit/capi/SilKitVersionMacros.h"
-VERSIONS_DIR = ROOT / "docs/changelog/versions"
-OVERVIEW = ROOT / "docs/changelog/overview.rst"
 COMPONENTS = ("MAJOR", "MINOR", "PATCH")
 
 
@@ -57,11 +53,8 @@ def write(path, text, eol, dry_run):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Bump the SIL Kit version and rotate the changelog.")
+    parser = argparse.ArgumentParser(description="Bump the SIL Kit version.")
     parser.add_argument("version", help="new version, e.g. 5.0.9")
-    parser.add_argument("--date", type=datetime.date.fromisoformat,
-                        help="release date of the current version, YYYY-MM-DD (default: the date in "
-                             "docs/changelog/unreleased/RELEASE_DATE, or today if there is none)")
     parser.add_argument("-n", "--dry-run", action="store_true", help="only print the files that would be written")
     args = parser.parse_args()
 
@@ -81,44 +74,14 @@ def main():
     if new <= current:
         die(f"{args.version} is not newer than {'.'.join(map(str, current))}")
 
-    current_name = ".".join(map(str, current))
-
-    archive = VERSIONS_DIR / (current_name + ".md")
-    if archive.exists():
-        die(f"{archive.relative_to(ROOT)} already exists")
-
-    try:
-        fragments = assemble.fragments()
-    except assemble.FragmentError as e:
-        die(str(e))
-    fragment_paths = [path for found in fragments.values() for path, _ in found]
-    if not fragment_paths:
-        die(f"no changelog fragments in {assemble.UNRELEASED_DIR.relative_to(ROOT)}")
-    try:
-        planned = assemble.release_date()
-    except assemble.FragmentError as e:
-        die(str(e))
-    if planned != "UNRELEASED":
-        fragment_paths.append(assemble.RELEASE_DATE)
-    date = args.date or (planned if planned != "UNRELEASED" else datetime.date.today())
-    changelog = assemble.render(current_name, date, fragments)
-
-    overview, overview_eol = read(OVERVIEW)
-    anchor = re.search(r"^( *)versions/latest\.md$", overview, re.M)
-    if not anchor:
-        die(f"no 'versions/latest.md' entry in {OVERVIEW.relative_to(ROOT)}")
-    overview = f"{overview[:anchor.end()]}\n{anchor.group(1)}versions/{current_name}.md{overview[anchor.end():]}"
+    page = assemble.version_page(".".join(map(str, current)))
+    if not page.exists():
+        die(f"{page.relative_to(ROOT)} does not exist; finalize the changelog first (finalize_changelog.py)")
 
     for component, value in zip(COMPONENTS, new):
         header = re.sub(rf"^(#define SILKIT_VERSION_{component} )\d+$", rf"\g<1>{value}", header, flags=re.M)
 
     write(HEADER, header, header_eol, args.dry_run)
-    write(archive, changelog, overview_eol, args.dry_run)
-    write(OVERVIEW, overview, overview_eol, args.dry_run)
-    for path in fragment_paths:
-        print(f"{'[dry-run] ' if args.dry_run else ''}delete {path.relative_to(ROOT)}")
-        if not args.dry_run:
-            path.unlink()
 
 
 if __name__ == "__main__":

@@ -4,13 +4,22 @@
 #
 # SPDX-License-Identifier: MIT
 
-# Assembles the changelog of the unreleased version from the fragments in
+# Assembles the changelog from the fragments in
 # docs/changelog/unreleased/<section>/*.md. Every pull request adds its own
 # fragment instead of editing a shared file, so changelog entries never
 # conflict. See docs/changelog/unreleased/README.md.
 #
-# Used by docs/conf.py (writes versions/latest.md for the docs build) and by
-# SilKit/ci/bump_version.py (writes versions/<version>.md at release).
+# Lifecycle of a version's changelog:
+#   1. During development, the fragments are rendered as versions/latest.md,
+#      "# [<version>] - UNRELEASED", by the docs build (docs/conf.py).
+#   2. When preparing the delivery, SilKit/ci/finalize_changelog.py writes them
+#      to versions/<version>.md with the release date and deletes them.
+#      Fragments merged after that belong to the next version and show up as
+#      "# [Unreleased]" until the version bump.
+#   3. SilKit/ci/bump_version.py bumps the version; it needs step 2 done.
+#
+# The docs build also generates the version list of overview.rst, so neither
+# script edits it.
 #
 #   python3 docs/changelog/assemble.py           # print the unreleased changelog
 #   python3 docs/changelog/assemble.py --check   # only validate the fragments
@@ -23,7 +32,9 @@ import sys
 
 CHANGELOG_DIR = pathlib.Path(__file__).resolve().parent
 UNRELEASED_DIR = CHANGELOG_DIR / "unreleased"
-LATEST = CHANGELOG_DIR / "versions" / "latest.md"
+VERSIONS_DIR = CHANGELOG_DIR / "versions"
+LATEST = VERSIONS_DIR / "latest.md"
+TOCTREE = CHANGELOG_DIR / "versions-toctree.inc"
 VERSION_HEADER = CHANGELOG_DIR.parents[1] / "SilKit/include/silkit/capi/SilKitVersionMacros.h"
 
 # Directory name -> heading, in the order of Keep a Changelog. "notes" holds
@@ -36,10 +47,7 @@ SECTIONS = {
     "removed": "Removed",
     "fixed": "Fixed",
 }
-# Holds the planned release date (YYYY-MM-DD) once the release is prepared, so
-# that the docs and packages of the release show it instead of UNRELEASED.
-RELEASE_DATE = UNRELEASED_DIR / "RELEASE_DATE"
-IGNORED = {"README.md", ".gitkeep", RELEASE_DATE.name}
+IGNORED = {"README.md", ".gitkeep"}
 
 
 class FragmentError(Exception):
@@ -71,6 +79,10 @@ def fragments():
     return found
 
 
+def fragment_paths(found):
+    return [path for entries in found.values() for path, _ in entries]
+
+
 def current_version():
     header = VERSION_HEADER.read_text(encoding="utf-8")
     parts = []
@@ -82,33 +94,59 @@ def current_version():
     return ".".join(parts)
 
 
-def release_date():
-    """The date in unreleased/RELEASE_DATE, or "UNRELEASED" if there is no such file."""
-    try:
-        text = RELEASE_DATE.read_text(encoding="utf-8").strip()
-    except FileNotFoundError:
-        return "UNRELEASED"
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
-        raise FragmentError(f"{RELEASE_DATE.name}: expected YYYY-MM-DD, got '{text}'")
-    return text
+def version_page(version):
+    return VERSIONS_DIR / f"{version}.md"
 
 
-def render(version, date="UNRELEASED", found=None):
-    """The changelog page of `version` from the fragments, with `date` (YYYY-MM-DD or UNRELEASED)."""
-    if found is None:
-        found = fragments()
-    blocks = [f"# [{version}] - {date}"]
-    for section, heading in SECTIONS.items():
+def render(heading, found):
+    """A changelog page with the heading `heading` (without "# ") from the fragments in `found`."""
+    blocks = [f"# {heading}"]
+    for section, title in SECTIONS.items():
         texts = [text for _, text in found[section]]
         if not texts:
             continue
-        if heading is None:
+        if title is None:
             blocks.extend(texts)
         else:
-            blocks.append(f"## {heading}\n\n" + "\n".join(texts))
+            blocks.append(f"## {title}\n\n" + "\n".join(texts))
     if len(blocks) == 1:
         blocks.append("> This changelog entry is still empty.")
     return "\n\n".join(blocks) + "\n"
+
+
+def render_latest(found=None):
+    """The page of the fragments: "[<version>] - UNRELEASED", or "[Unreleased]" once <version>.md is finalized."""
+    if found is None:
+        found = fragments()
+    version = current_version()
+    if version_page(version).exists():
+        return render("[Unreleased]", found)
+    return render(f"[{version}] - UNRELEASED", found)
+
+
+def latest_is_listed(found):
+    """latest.md is left out of the docs between finalizing a version and the next fragment, when it is empty."""
+    return not version_page(current_version()).exists() or bool(fragment_paths(found))
+
+
+def version_pages():
+    """The pages in versions/, newest first: x.y.z.md by version, then the older <major>.rst pages."""
+    semver = []
+    older = []
+    for path in VERSIONS_DIR.iterdir():
+        match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)\.md", path.name)
+        if match:
+            semver.append((tuple(int(x) for x in match.groups()), path.name))
+        elif path.suffix == ".rst":
+            match = re.match(r"\d+", path.name)
+            older.append((int(match.group()) if match else -1, path.name))
+    return [name for _, name in sorted(semver, reverse=True)] + [name for _, name in sorted(older, reverse=True)]
+
+
+def render_toctree(include_latest):
+    entries = (["latest.md"] if include_latest else []) + version_pages()
+    lines = [".. toctree::", "   :maxdepth: 1", ""] + [f"   versions/{name}" for name in entries]
+    return "\n".join(lines) + "\n"
 
 
 def write_if_changed(path, text):
@@ -122,8 +160,13 @@ def write_if_changed(path, text):
         f.write(text)
 
 
-def write_latest():
-    write_if_changed(LATEST, render(current_version(), release_date()))
+def write_docs_sources():
+    """Called by docs/conf.py: writes latest.md and the version list. Returns whether latest.md is listed."""
+    found = fragments()
+    listed = latest_is_listed(found)
+    write_if_changed(LATEST, render_latest(found))
+    write_if_changed(TOCTREE, render_toctree(listed))
+    return listed
 
 
 def main():
@@ -132,7 +175,7 @@ def main():
     parser.add_argument("-o", "--output", type=pathlib.Path, help="write to this file instead of stdout")
     args = parser.parse_args()
     try:
-        text = render(current_version(), release_date())
+        text = render_latest()
     except FragmentError as e:
         sys.exit(f"error: {e}")
     if args.check:

@@ -12,34 +12,42 @@ For maintainers.
 `_MINOR` and `_PATCH`. It is the single source of truth: `SilKit/cmake/SilKitVersion.cmake`
 reads the numbers from it, and the library and the utilities' Windows resources include it.
 
-## Bump the version
-
-```sh
-python3 SilKit/ci/bump_version.py --dry-run 5.0.9
-python3 SilKit/ci/bump_version.py 5.0.9
-```
-
-This sets the version in the header, assembles the changelog fragments in
-`docs/changelog/unreleased/` into `docs/changelog/versions/5.0.8.md`, deletes the fragments and
-lists the new page in `docs/changelog/overview.rst`. The heading gets the date from
-`docs/changelog/unreleased/RELEASE_DATE` (deleted along with the fragments), or today's date if
-there is no such file; `--date YYYY-MM-DD` overrides either. Review with `git diff`, commit as `version: bump to X.Y.Z`,
-and open a PR to merge the commit to main.
-
 ## The changelog
 
 Each PR adds its changelog entry as a file of its own under
 `docs/changelog/unreleased/<section>/`, see `docs/changelog/unreleased/README.md`. Nobody edits a
 shared changelog file, so changelog entries don't cause merge conflicts between PRs.
 `docs/changelog/versions/latest.md` is generated from the fragments by the docs build
-(`docs/conf.py`) and is not checked in. Before the release build, put the planned release date into
-`docs/changelog/unreleased/RELEASE_DATE` (`YYYY-MM-DD`), so the released docs and packages show it
-instead of `UNRELEASED`. To polish the wording or order before a release, edit
-the fragments, or edit the assembled `<version>.md` after the bump. Preview it with:
+(`docs/conf.py`) and is not checked in. So is the version list of `docs/changelog/overview.rst`.
+Preview the unreleased changelog with:
 
 ```sh
 python3 docs/changelog/assemble.py
 ```
+
+## Finalize the changelog (start of a delivery)
+
+```sh
+python3 SilKit/ci/finalize_changelog.py --dry-run --date 2026-12-15
+python3 SilKit/ci/finalize_changelog.py --date 2026-12-15
+```
+
+This writes the fragments to `docs/changelog/versions/<current-version>.md` with the release date
+(default: today) and deletes them. Polish the wording and order in that file, commit as
+`changelog: finalize X.Y.Z`, and merge it to main before the delivery build, so the build's docs
+and packages carry the final changelog. Fragments merged afterwards belong to the next version;
+the docs list them as `[Unreleased]` until the version bump.
+
+## Bump the version (end of a delivery)
+
+```sh
+python3 SilKit/ci/bump_version.py --dry-run 5.0.10
+python3 SilKit/ci/bump_version.py 5.0.10
+```
+
+This sets the version in the header. It refuses to run before the changelog of the current
+version is finalized. Review with `git diff`, commit as `version: bump to X.Y.Z`, and open a PR to
+merge the commit to main.
 
 ## Build identity
 
