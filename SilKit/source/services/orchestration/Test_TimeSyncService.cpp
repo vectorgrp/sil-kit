@@ -836,4 +836,44 @@ TEST_F(Test_TimeSyncServiceTimeCoordinator, late_candidate_does_not_change_the_c
     Discover("Alpha", true);
 }
 
+// REVIEW REPRO: a follower's report that arrives before this candidate has resolved itself as time coordinator
+TEST_F(Test_TimeSyncServiceTimeCoordinator, review_repro_report_before_resolution_is_kept)
+{
+    std::vector<std::chrono::nanoseconds> nows;
+    timeSyncService->ConfigureTimeCoordinatorCandidate(true);
+    timeSyncService->SetSimulationStepHandler([&](auto now, auto) { nows.push_back(now); }, 1ms);
+    Discover("Other", false);
+
+    lifecycleService->SetTimeSyncActive(true);
+    (void)lifecycleService->StartLifecycle(); // descriptor published, not yet resolved (waits for SystemState)
+    EXPECT_FALSE(timeSyncService->IsTimeCoordinator());
+
+    // An autonomous follower already chose us and reports its first step
+    timeSyncService->ReceiveMsg(&otherEndpoint, Task(0ms, 1ms));
+
+    lifecycleService->NewSystemState(SystemState::ServicesCreated);
+    lifecycleService->NewSystemState(SystemState::CommunicationInitializing);
+    lifecycleService->NewSystemState(SystemState::CommunicationInitialized);
+    lifecycleService->NewSystemState(SystemState::ReadyToRun);
+    lifecycleService->NewSystemState(SystemState::Running);
+    ASSERT_TRUE(timeSyncService->IsTimeCoordinator());
+
+    EXPECT_EQ(nows.size(), 1u) << "time coordinator never granted step 0";
+    EXPECT_EQ(sentTargetedNextSimTasks.size(), 1u) << "Other never received a grant";
+}
+
+// REVIEW REPRO: an autonomous participant WITHOUT virtual time synchronization aborts the simulation
+TEST_F(Test_TimeSyncServiceTimeCoordinator, review_repro_unsynchronized_observer_aborts_on_candidate_order)
+{
+    lifecycleService->SetLifecycleConfiguration(LifecycleConfiguration{OperationMode::Autonomous});
+    // no CreateTimeSyncService / SetTimeSyncActive: this participant does not take part in the time synchronization
+    (void)lifecycleService->StartLifecycle();
+    ASSERT_EQ(lifecycleService->State(), ParticipantState::Running);
+
+    EXPECT_CALL(participant.mockSystemController, AbortSimulation()).Times(0);
+    // Two coordinated candidates of the real simulation appear later; Zulu's discovery happens to arrive first
+    Discover("Zulu", true);
+    Discover("Alpha", true);
+}
+
 } // namespace

@@ -363,6 +363,69 @@ TEST(ITest_AsyncSimTask, test_async_simtask_other_simulation_steps_completed_han
     cd.AssertTimestampsAlwaysOutsideStep(stepLastOpen);
 }
 
+// REVIEW REPRO
+TEST(ITest_AsyncSimTask, review_repro_other_simulation_steps_completed_handler_with_time_coordinator)
+{
+    SimTestHarness testHarness({"A", "B", "C"}, "silkit://localhost:0", true);
+
+    const auto c = testHarness.GetParticipant("C", R"({"Experimental":{"TimeSynchronization":{"TimeCoordinator":true}}})");
+    const auto a = testHarness.GetParticipant("A");
+    const auto b = testHarness.GetParticipant("B");
+
+    ParticipantData ad, bd, cd;
+
+    std::vector<std::chrono::steady_clock::time_point> stepLastOpen;
+
+    a->GetOrCreateLifecycleService()->SetStopHandler([&ad] { ad.running = false; });
+    b->GetOrCreateLifecycleService()->SetStopHandler([&bd] { bd.running = false; });
+    c->GetOrCreateLifecycleService()->SetStopHandler([&cd] { cd.running = false; });
+
+    const auto aLifecycleService = a->GetOrCreateLifecycleService();
+
+    a->GetOrCreateTimeSyncService()->SetSimulationStepHandlerAsync([aLifecycleService, &ad](auto now, auto) {
+        ad.stepStarted.emplace_back(std::chrono::steady_clock::now());
+
+        if (now > 90ms)
+        {
+            aLifecycleService->Stop("STOP");
+        }
+    }, 1ms);
+
+    SilKit::Experimental::Services::Orchestration::AddOtherSimulationStepsCompletedHandler(
+        a->GetOrCreateTimeSyncService(), [&ad, &stepLastOpen] {
+        stepLastOpen.emplace_back(std::chrono::steady_clock::now());
+
+        {
+            std::unique_lock<std::mutex> lock{ad.mx};
+            ad.needsComplete = true;
+        }
+
+        ad.cv.notify_one();
+    });
+
+    b->GetOrCreateTimeSyncService()->SetSimulationStepHandlerAsync(MakeNormalSimulationStepHandlerAsync(&bd), 3ms);
+    c->GetOrCreateTimeSyncService()->SetSimulationStepHandlerAsync(MakeNormalSimulationStepHandlerAsync(&cd), 10ms);
+
+    auto aCompletionThread = MakeCompletionThread(a, &ad);
+    auto bCompletionThread = MakeCompletionThread(b, &bd);
+    auto cCompletionThread = MakeCompletionThread(c, &cd);
+
+    const bool stopped = testHarness.Run(10s);
+    ASSERT_TRUE(stopped);
+
+    aCompletionThread.join();
+    bCompletionThread.join();
+    cCompletionThread.join();
+
+    ad.AssertValid();
+
+    bd.AssertValid();
+    bd.AssertTimestampsAlwaysOutsideStep(stepLastOpen);
+
+    cd.AssertValid();
+    cd.AssertTimestampsAlwaysOutsideStep(stepLastOpen);
+}
+
 // Verify timestamp behavior from the synchronized participant perspective:
 // - Sync sender: outgoing event carries virtual send time.
 // - Async sender: outgoing events will have an invalid timestamp
