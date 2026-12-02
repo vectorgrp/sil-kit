@@ -22,7 +22,7 @@ def check_run_build(url: str):
         file_path = fileObject["filename"]
         file = file_path.split(sep="/")[-1]
 
-        if file not in exceptional_files:
+        if file not in exceptional_files and not file_path.startswith('docs/changelog/unreleased/'):
             run_builds = "true"
             break
 

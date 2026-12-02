@@ -27,7 +27,7 @@ SPDX-License-Identifier: MIT
 
 ## Developer checklist (address before review)
 
-- [ ] Changelog.md updated
+- [ ] Changelog fragment added in `docs/changelog/unreleased/` (see the README there)
 - [ ] Prepared update for depending repositories
 - [ ] Documentation updated (public API changes only)
 - [ ] API docstrings updated (public API changes only)
