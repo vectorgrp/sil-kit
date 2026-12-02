@@ -30,6 +30,22 @@ VS Code
    b. For a |ProductName| package: open the ``SilKit-Demos`` folder
 #. Opening the folder automatically starts the CMake configuration step.
    You can also manually call this step in the CMake extension page under ``Project Status | Configure``.
+
+   For a |ProductName| package, the ``SilKit-Demos`` folder contains CMake presets for the architecture of the
+   package only (e.g. ``x86-release`` and ``x86-debug`` for a 32-bit Windows package). Select one of them when the
+   CMake extension asks for a configure preset.
+
+   .. admonition:: Note
+
+       On Windows, VS Code only sets up the Visual Studio developer environment for the architecture of the preset
+       if no compiler (``cl``) or ``ninja`` is found in the environment yet. If a developer environment for another
+       architecture is already loaded (e.g. VS Code was started from a 64-bit developer command prompt), the
+       architecture of the preset is ignored. For a 32-bit package, the configuration then fails with an error that the
+       32-bit ``SilKitConfig.cmake`` is not accepted.
+
+       To fix this, close all VS Code windows (VS Code reuses a running instance, even if a new window is started
+       from the Start menu), delete the ``_build`` folder in ``SilKit-Demos`` and start VS Code without a developer
+       environment loaded, or from a developer command prompt that matches the architecture of the package.
 #. In the CMake extension page, build the project under ``Project Status | Build``
 #. Locate the binaries
 

@@ -8,7 +8,7 @@
 function(silkit_install_demo_presets)
     cmake_parse_arguments(ARG "" "DESTINATION;COMPONENT" "" ${ARGN})
 
-    if(WIN32)
+    if(MSVC)
         if(CMAKE_SIZEOF_VOID_P EQUAL 8)
             set(SILKIT_DEMOS_PRESET_PLATFORM "x64")
         else()

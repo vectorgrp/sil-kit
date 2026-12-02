@@ -176,6 +176,7 @@ if(SILKIT_INSTALL_SOURCE)
             PATTERN *.yaml
             PATTERN *.cmake
             PATTERN *.cmake.in
+            PATTERN *.json.in
             PATTERN CMakeLists.txt
             PATTERN Readme-*.txt
             PATTERN *.txt.in
