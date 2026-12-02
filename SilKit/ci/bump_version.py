@@ -60,7 +60,8 @@ def main():
     parser = argparse.ArgumentParser(description="Bump the SIL Kit version and rotate the changelog.")
     parser.add_argument("version", help="new version, e.g. 5.0.9")
     parser.add_argument("--date", type=datetime.date.fromisoformat,
-                        help="release date of the current version, YYYY-MM-DD (default: today)")
+                        help="release date of the current version, YYYY-MM-DD (default: the date in "
+                             "docs/changelog/unreleased/RELEASE_DATE, or today if there is none)")
     parser.add_argument("-n", "--dry-run", action="store_true", help="only print the files that would be written")
     args = parser.parse_args()
 
@@ -93,7 +94,14 @@ def main():
     fragment_paths = [path for found in fragments.values() for path, _ in found]
     if not fragment_paths:
         die(f"no changelog fragments in {assemble.UNRELEASED_DIR.relative_to(ROOT)}")
-    changelog = assemble.render(current_name, args.date or datetime.date.today(), fragments)
+    try:
+        planned = assemble.release_date()
+    except assemble.FragmentError as e:
+        die(str(e))
+    if planned != "UNRELEASED":
+        fragment_paths.append(assemble.RELEASE_DATE)
+    date = args.date or (planned if planned != "UNRELEASED" else datetime.date.today())
+    changelog = assemble.render(current_name, date, fragments)
 
     overview, overview_eol = read(OVERVIEW)
     anchor = re.search(r"^( *)versions/latest\.md$", overview, re.M)

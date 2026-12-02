@@ -21,8 +21,9 @@ python3 SilKit/ci/bump_version.py 5.0.9
 
 This sets the version in the header, assembles the changelog fragments in
 `docs/changelog/unreleased/` into `docs/changelog/versions/5.0.8.md`, deletes the fragments and
-lists the new page in `docs/changelog/overview.rst`. The heading gets today's date
-(`--date YYYY-MM-DD` overrides it). Review with `git diff`, commit as `version: bump to X.Y.Z`,
+lists the new page in `docs/changelog/overview.rst`. The heading gets the date from
+`docs/changelog/unreleased/RELEASE_DATE` (deleted along with the fragments), or today's date if
+there is no such file; `--date YYYY-MM-DD` overrides either. Review with `git diff`, commit as `version: bump to X.Y.Z`,
 and open a PR to merge the commit to main.
 
 ## The changelog
@@ -31,7 +32,9 @@ Each PR adds its changelog entry as a file of its own under
 `docs/changelog/unreleased/<section>/`, see `docs/changelog/unreleased/README.md`. Nobody edits a
 shared changelog file, so changelog entries don't cause merge conflicts between PRs.
 `docs/changelog/versions/latest.md` is generated from the fragments by the docs build
-(`docs/conf.py`) and is not checked in. To polish the wording or order before a release, edit
+(`docs/conf.py`) and is not checked in. Before the release build, put the planned release date into
+`docs/changelog/unreleased/RELEASE_DATE` (`YYYY-MM-DD`), so the released docs and packages show it
+instead of `UNRELEASED`. To polish the wording or order before a release, edit
 the fragments, or edit the assembled `<version>.md` after the bump. Preview it with:
 
 ```sh

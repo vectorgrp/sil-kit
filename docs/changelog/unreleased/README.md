@@ -29,6 +29,10 @@ Example, `docs/changelog/unreleased/fixed/timesync-blocking-race.md`:
 - Fixed a data race on `_blocking` in the time synchronization.
 ```
 
+When preparing a release, the release manager puts the planned release date into
+`docs/changelog/unreleased/RELEASE_DATE` (one line, `YYYY-MM-DD`). The docs and packages built
+from then on show that date instead of `UNRELEASED`.
+
 Preview the result with `python3 docs/changelog/assemble.py` (or `--check` to only validate).
 The docs build generates `docs/changelog/versions/latest.md` from these files; it is not checked in.
 At release, `SilKit/ci/bump_version.py` writes the fragments to `versions/<version>.md` and

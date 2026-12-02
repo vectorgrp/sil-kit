@@ -14,6 +14,7 @@
 #
 #   python3 docs/changelog/assemble.py           # print the unreleased changelog
 #   python3 docs/changelog/assemble.py --check   # only validate the fragments
+#   python3 docs/changelog/assemble.py -o FILE   # write it to FILE
 
 import argparse
 import pathlib
@@ -35,7 +36,10 @@ SECTIONS = {
     "removed": "Removed",
     "fixed": "Fixed",
 }
-IGNORED = {"README.md", ".gitkeep"}
+# Holds the planned release date (YYYY-MM-DD) once the release is prepared, so
+# that the docs and packages of the release show it instead of UNRELEASED.
+RELEASE_DATE = UNRELEASED_DIR / "RELEASE_DATE"
+IGNORED = {"README.md", ".gitkeep", RELEASE_DATE.name}
 
 
 class FragmentError(Exception):
@@ -78,6 +82,17 @@ def current_version():
     return ".".join(parts)
 
 
+def release_date():
+    """The date in unreleased/RELEASE_DATE, or "UNRELEASED" if there is no such file."""
+    try:
+        text = RELEASE_DATE.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return "UNRELEASED"
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        raise FragmentError(f"{RELEASE_DATE.name}: expected YYYY-MM-DD, got '{text}'")
+    return text
+
+
 def render(version, date="UNRELEASED", found=None):
     """The changelog page of `version` from the fragments, with `date` (YYYY-MM-DD or UNRELEASED)."""
     if found is None:
@@ -108,18 +123,23 @@ def write_if_changed(path, text):
 
 
 def write_latest():
-    write_if_changed(LATEST, render(current_version()))
+    write_if_changed(LATEST, render(current_version(), release_date()))
 
 
 def main():
     parser = argparse.ArgumentParser(description="Assemble the unreleased changelog from its fragments.")
     parser.add_argument("--check", action="store_true", help="only validate the fragments")
+    parser.add_argument("-o", "--output", type=pathlib.Path, help="write to this file instead of stdout")
     args = parser.parse_args()
     try:
-        text = render(current_version())
+        text = render(current_version(), release_date())
     except FragmentError as e:
         sys.exit(f"error: {e}")
-    if not args.check:
+    if args.check:
+        return
+    if args.output:
+        write_if_changed(args.output, text)
+    else:
         sys.stdout.write(text)
 
 
