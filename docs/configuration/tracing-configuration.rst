@@ -90,7 +90,7 @@ The defined trace sink is assigned to The ``EthernetController``.
 
 .. _label:configuration-tracing-example:
 
-.. figure:: ../_static/ethernet_tracing_example_config.svg
+.. figure:: ../images/ethernet_tracing_example_config.svg
    :alt: : Simple simulation setup with two participants and tracing enabled.
    :align: center
    :width: 800
@@ -182,7 +182,7 @@ The defined trace source is assigned to The ``EthernetController`` by define it 
 
 .. _label:configuration-replay-example:
 
-.. figure:: ../_static/ethernet_replay_example_config.svg
+.. figure:: ../images/ethernet_replay_example_config.svg
    :alt: : Simple simulation setup with two participants and replay enabled.
    :align: center
    :width: 800
