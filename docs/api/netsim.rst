@@ -123,7 +123,7 @@ Its purpose is twofold:
 The following graph shows the |NetSim| API usage of the configuration phase:
 
 .. _label:netsim-api-discovery:
-.. figure:: ../_static/netsim-api-discovery.svg
+.. figure:: ../images/netsim-api-discovery.svg
    :alt: : Exemplary configuration phase of a network simulation
    :align: center
    :width: 1000
@@ -177,7 +177,7 @@ To target only the desired recipients, the receivers must be specified as a :ref
 The following graph shows the corresponding event flow and |NetSim| API for the code snippet:
 
 .. _label:netsim-api-runtime:
-.. figure:: ../_static/netsim-api-runtime.svg
+.. figure:: ../images/netsim-api-runtime.svg
    :alt: : Exemplary simulation phase of a network simulation
    :align: center
    :width: 750
@@ -222,7 +222,7 @@ The |Produce| methods of the |NetSim| then trigger one or more handlers on the c
 The following diagrams show the connection between this event flow for the various bus systems.
 
 .. _label:netsim-api-can-event-flow:
-.. figure:: ../_static/netsim-api-can-event-flow.svg
+.. figure:: ../images/netsim-api-can-event-flow.svg
    :alt: : CAN event flow
    :align: center
    :width: 600
@@ -230,7 +230,7 @@ The following diagrams show the connection between this event flow for the vario
    : CAN event flow.
 
 .. _label:netsim-api-ethernet-event-flow:
-.. figure:: ../_static/netsim-api-ethernet-event-flow.svg
+.. figure:: ../images/netsim-api-ethernet-event-flow.svg
    :alt: : Ethernet event flow
    :align: center
    :width: 600
@@ -238,7 +238,7 @@ The following diagrams show the connection between this event flow for the vario
    : Ethernet event flow.
 
 .. _label:netsim-api-lin-event-flow:
-.. figure:: ../_static/netsim-api-lin-event-flow.svg
+.. figure:: ../images/netsim-api-lin-event-flow.svg
    :alt: : LIN event flow
    :align: center
    :width: 600
@@ -246,7 +246,7 @@ The following diagrams show the connection between this event flow for the vario
    : LIN event flow.
 
 .. _label:netsim-api-flexray-event-flow:
-.. figure:: ../_static/netsim-api-flexray-event-flow.svg
+.. figure:: ../images/netsim-api-flexray-event-flow.svg
    :alt: : FlexRay event flow
    :align: center
    :width: 600
