@@ -39,6 +39,8 @@ jobs:
   build-docs:
     name: Build docs with warnings as errors
     runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
     steps:
       - name: Check the pull request number
         if: inputs.pr
@@ -55,6 +57,13 @@ jobs:
         with:
           ref: ${{ inputs.pr && format('refs/pull/{0}/head', inputs.pr) || '' }}
           submodules: true
+
+      # On a run for a pull request, github.sha is the commit the workflow
+      # came from, not the one built.
+      - name: Note the commit built
+        id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        shell: bash
 
       - name: Install Dependencies
         run: |
@@ -136,7 +145,7 @@ jobs:
         env:
           TARGET: ${{ steps.target.outputs.target }}
           DOCS_TOKEN: ${{ steps.app.outputs.token }}
-          SOURCE: ${{ github.repository }}@${{ github.sha }}
+          SOURCE: ${{ github.repository }}@${{ needs.build-docs.outputs.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           git init --quiet publish
