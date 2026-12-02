@@ -9,8 +9,10 @@ on:
       - 'SilKit/ci/docker/docs_requirements.txt'
       - '.github/workflows/build-docs.yml'
 
+  # Tags skip the paths filter: every release tag builds and publishes.
   push:
     branches: [ 'main' ]
+    tags: [ 'v*' ]
     paths:
       - 'docs/**'
       - 'SilKit/include/silkit/**'
@@ -18,20 +20,50 @@ on:
       - 'SilKit/ci/docker/docs_requirements.txt'
       - '.github/workflows/build-docs.yml'
 
+  # Run from main: publishes main again, or with a number the docs of that
+  # pull request, at https://vectorgrp.github.io/sil-kit-docs/pr-<number>/.
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'Pull request number to publish (empty: main)'
+        required: false
+        type: string
+
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (inputs.pr && format('dispatch-pr-{0}', inputs.pr)) || github.ref }}
   cancel-in-progress: true
 
 jobs:
   build-docs:
     name: Build docs with warnings as errors
     runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
     steps:
+      - name: Check the pull request number
+        if: inputs.pr
+        env:
+          PR: ${{ inputs.pr }}
+        run: |
+          if ! [[ "$PR" =~ ^[0-9]+$ ]]; then
+            echo "::error::pr must be a pull request number, not '$PR'"
+            exit 1
+          fi
+        shell: bash
+
       - uses: actions/checkout@v6
         with:
+          ref: ${{ inputs.pr && format('refs/pull/{0}/head', inputs.pr) || '' }}
           submodules: true
+
+      # On a run for a pull request, github.sha is the commit the workflow
+      # came from, not the one built.
+      - name: Note the commit built
+        id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        shell: bash
 
       - name: Install Dependencies
         run: |
@@ -44,4 +76,107 @@ jobs:
         run: |
           cmake -S . -B _build/docs -D SILKIT_BUILD_DOCS=ON -D SILKIT_WARNINGS_AS_ERRORS=ON
           cmake --build _build/docs --target Doxygen
+        shell: bash
+
+      - name: Upload the HTML
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs-html
+          path: _build/docs/docs/sphinx/
+          if-no-files-found: error
+          retention-days: 1
+
+  # Pushes the HTML to vectorgrp/sil-kit-docs as docs/main, docs/vX.Y.Z or
+  # docs/pr-N: one commit without history. That repository's Pages workflow
+  # turns its docs/* branches into the site.
+  publish:
+    name: Publish to sil-kit-docs
+    needs: build-docs
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    # Holds the App's key. Its deployment rules (main and v* tags) decide
+    # which refs may publish; a run from anywhere else fails here.
+    environment: docs-publish
+    env:
+      DOCS_REPO: vectorgrp/sil-kit-docs
+    steps:
+      - name: Decide where to publish
+        id: target
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          PR: ${{ inputs.pr }}
+        run: |
+          target=""
+          if [ "$EVENT" = "workflow_dispatch" ] && [ -n "$PR" ]; then
+            target="pr-$PR"
+          elif [ "$REF" = "refs/heads/main" ]; then
+            target="main"
+          elif [[ "$REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            target="${REF#refs/tags/}"
+          else
+            echo "$REF isn't main or a release tag (vX.Y.Z): nothing to publish"
+          fi
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+      - name: Get a token for sil-kit-docs
+        if: steps.target.outputs.target != ''
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.DOCS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DOCS_APP_PRIVATE_KEY }}
+          owner: vectorgrp
+          repositories: sil-kit-docs
+          permission-contents: write
+
+      - name: Download the HTML
+        if: steps.target.outputs.target != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: docs-html
+          path: html
+
+      - name: Push docs/${{ steps.target.outputs.target }}
+        if: steps.target.outputs.target != ''
+        id: push
+        env:
+          TARGET: ${{ steps.target.outputs.target }}
+          DOCS_TOKEN: ${{ steps.app.outputs.token }}
+          SOURCE: ${{ github.repository }}@${{ needs.build-docs.outputs.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          git init --quiet publish
+          cd publish
+          git remote add origin "https://github.com/$DOCS_REPO.git"
+          # The token stays in the environment, out of every command line.
+          git config credential.helper '!f() { echo username=x-access-token; echo "password=$DOCS_TOKEN"; }; f'
+
+          if [[ "$TARGET" == v* ]] && [ -n "$(git ls-remote --heads origin "refs/heads/docs/$TARGET")" ]; then
+            echo "docs/$TARGET exists already, and a release is published once: leaving it as it is"
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Read through --work-tree, not copied in: nothing in the HTML can
+          # reach this repository's configuration.
+          git --work-tree=../html add -A -f
+          tree="$(git write-tree)"
+          commit="$(git -c user.name='github-actions[bot]' \
+                        -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+                        commit-tree "$tree" -m "docs: $TARGET from $SOURCE" -m "$RUN_URL")"
+          git push --quiet --force origin "$commit:refs/heads/docs/$TARGET"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+      - name: Ask sil-kit-docs to rebuild its site
+        if: steps.push.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TARGET: ${{ steps.target.outputs.target }}
+        run: |
+          gh api "repos/$DOCS_REPO/dispatches" -f event_type=docs-updated
+          echo "Published docs/$TARGET. https://vectorgrp.github.io/sil-kit-docs/$TARGET/ is up to date once the Pages workflow of $DOCS_REPO has run." >> "$GITHUB_STEP_SUMMARY"
         shell: bash
