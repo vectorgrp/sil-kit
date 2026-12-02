@@ -4,22 +4,21 @@
 #
 # SPDX-License-Identifier: MIT
 
-# Bumps the SIL Kit version: patches SilKitVersionMacros.h, archives
-# docs/changelog/versions/latest.md as <current-version>.md, lists it in
-# docs/changelog/overview.rst and resets latest.md.
+# Bumps the SIL Kit version in SilKitVersionMacros.h. The changelog of the
+# current version must be finalized first (finalize_changelog.py writes
+# docs/changelog/versions/<current-version>.md).
 # See docs/development/release.md.
 
 import argparse
-import datetime
 import pathlib
 import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "docs/changelog"))
+import assemble  # noqa: E402
+
 HEADER = ROOT / "SilKit/include/silkit/capi/SilKitVersionMacros.h"
-VERSIONS_DIR = ROOT / "docs/changelog/versions"
-LATEST = VERSIONS_DIR / "latest.md"
-OVERVIEW = ROOT / "docs/changelog/overview.rst"
 COMPONENTS = ("MAJOR", "MINOR", "PATCH")
 
 
@@ -54,11 +53,8 @@ def write(path, text, eol, dry_run):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Bump the SIL Kit version and rotate the changelog.")
+    parser = argparse.ArgumentParser(description="Bump the SIL Kit version.")
     parser.add_argument("version", help="new version, e.g. 5.0.9")
-    parser.add_argument("--date", type=datetime.date.fromisoformat,
-                        help="release date of the current version, YYYY-MM-DD (default: the date already in "
-                             "latest.md, or today if it is UNRELEASED)")
     parser.add_argument("-n", "--dry-run", action="store_true", help="only print the files that would be written")
     args = parser.parse_args()
 
@@ -78,35 +74,14 @@ def main():
     if new <= current:
         die(f"{args.version} is not newer than {'.'.join(map(str, current))}")
 
-    current_name = ".".join(map(str, current))
-    new_name = ".".join(map(str, new))
-
-    archive = VERSIONS_DIR / (current_name + ".md")
-    if archive.exists():
-        die(f"{archive.relative_to(ROOT)} already exists")
-
-    latest, latest_eol = read(LATEST)
-    heading = re.search(r"^# \[[^\]]*\] - (UNRELEASED|\d{4}-\d{2}-\d{2})$", latest, re.M)
-    if not heading:
-        die(f"no '# [x.y.z] - UNRELEASED' or '# [x.y.z] - YYYY-MM-DD' heading in {LATEST.relative_to(ROOT)}")
-    date = args.date
-    if date is None:
-        date = datetime.date.today() if heading.group(1) == "UNRELEASED" else heading.group(1)
-    latest = f"{latest[:heading.start()]}# [{current_name}] - {date}{latest[heading.end():]}"
-
-    overview, overview_eol = read(OVERVIEW)
-    anchor = re.search(r"^( *)versions/latest\.md$", overview, re.M)
-    if not anchor:
-        die(f"no 'versions/latest.md' entry in {OVERVIEW.relative_to(ROOT)}")
-    overview = f"{overview[:anchor.end()]}\n{anchor.group(1)}versions/{current_name}.md{overview[anchor.end():]}"
+    page = assemble.version_page(".".join(map(str, current)))
+    if not page.exists():
+        die(f"{page.relative_to(ROOT)} does not exist; finalize the changelog first (finalize_changelog.py)")
 
     for component, value in zip(COMPONENTS, new):
         header = re.sub(rf"^(#define SILKIT_VERSION_{component} )\d+$", rf"\g<1>{value}", header, flags=re.M)
 
     write(HEADER, header, header_eol, args.dry_run)
-    write(archive, latest, latest_eol, args.dry_run)
-    write(LATEST, f"# [{new_name}] - UNRELEASED\n\n> This changelog entry is still empty.\n", latest_eol, args.dry_run)
-    write(OVERVIEW, overview, overview_eol, args.dry_run)
 
 
 if __name__ == "__main__":

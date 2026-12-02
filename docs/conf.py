@@ -19,6 +19,14 @@ import shutil
 import sys
 import sphinx_rtd_theme
 
+# The changelog of the unreleased version is assembled from one fragment file
+# per change (docs/changelog/unreleased/), so that PRs don't conflict on it.
+# This writes changelog/versions/latest.md and the version list included by
+# changelog/overview.rst.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'changelog'))
+import assemble
+changelog_latest_listed = assemble.write_docs_sources()
+
 # -- Project information -----------------------------------------------------
 
 project = 'SIL Kit'
@@ -77,7 +85,10 @@ exclude_patterns = [
     '_build', 'Thumbs.db', '.DS_Store',
     'overview/overview.rst',
     'changelog/versions/template.md',
+    'changelog/unreleased',
 ]
+if not changelog_latest_listed:
+    exclude_patterns.append('changelog/versions/latest.md')
 
 # The name of the Pygments (syntax highlighting) style to use.
 #pygments_style = 'sphinx'

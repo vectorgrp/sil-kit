@@ -35,3 +35,6 @@ CMakeUserPresets.json
 #ignore temporary merge conflict backup files
 *.orig
 
+# generated from docs/changelog/unreleased/ by docs/changelog/assemble.py
+/docs/changelog/versions/latest.md
+/docs/changelog/versions-toctree.inc
