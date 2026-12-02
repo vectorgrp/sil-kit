@@ -12,3 +12,10 @@
 - Switching between `SetSimulationStepHandler` and `SetSimulationStepHandlerAsync` is now rejected once
   `StartLifecycle()` has been called (`SilKit::StateError`, `SilKit_ReturnCode_WRONGSTATE` in the C API). Setting
   another handler of the same kind at runtime, e.g., to change the step size, remains possible.
+
+## Fixed
+
+- Windows: local-domain socket files (`*.silkit`) of killed processes no longer pile up in the temp directory.
+  The default socket files now live in `%TEMP%\SilKit\`, and each process removes stale files from there on startup.
+  A participant and registry of different versions connect to each other over TCP instead of the local-domain
+  socket. Fixes [#433](https://github.com/vectorgrp/sil-kit/issues/433).

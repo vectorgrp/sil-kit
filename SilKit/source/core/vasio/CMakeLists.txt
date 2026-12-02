@@ -48,6 +48,7 @@ add_library(O_SilKit_Core_VAsio OBJECT
     io/impl/AsioFormatEndpoint.cpp
     io/impl/AsioGenericRawByteStream.cpp
     io/impl/AsioIoContext.cpp
+    io/impl/AsioLocalSocketGuard.cpp
     io/impl/AsioTimer.cpp
     io/impl/SetAsioSocketOptions.cpp
     io/MakeAsioIoContext.cpp
@@ -100,6 +101,7 @@ add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_VAsioProxyPeer.cpp LI
 
 add_silkit_test_to_executable(SilKitUnitTests SOURCES io/Test_IoContext.cpp LIBS S_SilKitImpl)
 add_silkit_test_to_executable(SilKitUnitTests SOURCES io/Test_AsioIoContext.cpp LIBS S_SilKitImpl)
+add_silkit_test_to_executable(SilKitUnitTests SOURCES io/Test_LocalSocketGuard.cpp LIBS S_SilKitImpl)
 add_silkit_test_to_executable(SilKitUnitTests SOURCES io/util/Test_TracingMacrosDetails.cpp LIBS S_SilKitImpl)
 
 add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_ConnectPeer.cpp LIBS S_SilKitImpl I_SilKit)
