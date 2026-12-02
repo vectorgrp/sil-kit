@@ -70,7 +70,7 @@ jobs:
         shell: bash
 
       - name: Upload the HTML
-        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: docs-html
@@ -84,9 +84,10 @@ jobs:
   publish:
     name: Publish to sil-kit-docs
     needs: build-docs
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-    # Holds the App's key, for main and v* tags only.
+    # Holds the App's key. Its deployment rules (main and v* tags) decide
+    # which refs may publish; a run from anywhere else fails here.
     environment: docs-publish
     env:
       DOCS_REPO: vectorgrp/sil-kit-docs
