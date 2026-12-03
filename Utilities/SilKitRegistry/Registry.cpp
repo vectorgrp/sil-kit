@@ -2,6 +2,10 @@
 //
 // SPDX-License-Identifier: MIT
 
+#ifdef WIN32
+#define _CRT_SECURE_NO_WARNINGS
+#endif
+
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
