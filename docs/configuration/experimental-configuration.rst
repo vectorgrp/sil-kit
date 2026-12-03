@@ -93,6 +93,8 @@ TimeSynchronization
            running: the virtual time of the other participants cannot advance without it.
          - All synchronized participants must support the time coordinator. A participant built with an
            older |ProductName| version aborts the simulation.
+         - Participants without virtual time synchronization (e.g., a bridge or a logger) do not take part in choosing
+           the time coordinator.
 
    * - AnimationFactor
      - This value affects |ProductName| simulations where a time synchronization service is used. 

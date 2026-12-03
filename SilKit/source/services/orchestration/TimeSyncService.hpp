@@ -187,7 +187,7 @@ private:
 
     std::vector<std::string> _requiredParticipants;
 
-    bool _isSynchronizingVirtualTime{false};
+    std::atomic<bool> _isSynchronizingVirtualTime{false};
     bool _timeSyncConfigured{false};
 
     SimulationStepHandler _simTask;

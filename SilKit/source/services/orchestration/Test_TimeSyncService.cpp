@@ -862,4 +862,17 @@ TEST_F(Test_TimeSyncServiceTimeCoordinator, report_received_before_becoming_time
     EXPECT_EQ(sentTargetedNextSimTasks.size(), 1u) << "the participant did not receive a grant";
 }
 
+// A participant without virtual time synchronization (e.g. a bridge or a logger) does not take part in choosing the
+// time coordinator, so the order in which it discovers the candidates does not matter.
+TEST_F(Test_TimeSyncServiceTimeCoordinator, participant_without_time_synchronization_ignores_candidates)
+{
+    lifecycleService->SetLifecycleConfiguration(LifecycleConfiguration{OperationMode::Autonomous});
+    (void)lifecycleService->StartLifecycle();
+    ASSERT_EQ(lifecycleService->State(), ParticipantState::Running);
+
+    EXPECT_CALL(participant.mockSystemController, AbortSimulation()).Times(0);
+    Discover("Zulu", true);
+    Discover("Alpha", true);
+}
+
 } // namespace

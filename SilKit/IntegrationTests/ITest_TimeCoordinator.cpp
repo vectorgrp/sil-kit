@@ -512,4 +512,50 @@ TEST_F(ITest_TimeCoordinatorStartup, autonomous_participant_starts_before_the_ti
     aFinal.wait_for(5s);
 }
 
+// An already running participant without time synchronization (e.g. a bridge or a logger) discovers the candidates in
+// an order that differs from the choice. It must not abort the simulation.
+TEST_F(ITest_TimeCoordinatorStartup, participant_without_time_synchronization_does_not_abort)
+{
+    systemController->SetWorkflowConfiguration({{"Alpha", "Zulu"}});
+
+    auto observer = SilKit::CreateParticipant(Config(), "Observer", registryUri);
+    auto* observerLifecycle = observer->CreateLifecycleService({OperationMode::Autonomous});
+    auto observerFinal = observerLifecycle->StartLifecycle();
+    std::this_thread::sleep_for(300ms);
+
+    std::atomic<int> steps{0};
+    auto zulu = SilKit::CreateParticipant(Config(timeCoordinatorConfig), "Zulu", registryUri);
+    auto* zuluLifecycle = zulu->CreateLifecycleService({OperationMode::Coordinated});
+    zuluLifecycle->CreateTimeSyncService()->SetSimulationStepHandler([&](auto now, auto) {
+        ++steps;
+        if (now >= 20ms)
+        {
+            zuluLifecycle->Stop("done");
+        }
+    }, 1ms);
+    auto zuluFinal = zuluLifecycle->StartLifecycle();
+    std::this_thread::sleep_for(300ms);
+
+    auto alpha = SilKit::CreateParticipant(Config(timeCoordinatorConfig), "Alpha", registryUri);
+    auto* alphaLifecycle = alpha->CreateLifecycleService({OperationMode::Coordinated});
+    alphaLifecycle->CreateTimeSyncService()->SetSimulationStepHandler([&](auto, auto) { ++steps; }, 1ms);
+    auto alphaFinal = alphaLifecycle->StartLifecycle();
+
+    const auto status = zuluFinal.wait_for(5s);
+    EXPECT_EQ(status, std::future_status::ready) << "the simulation did not finish";
+    if (status == std::future_status::ready)
+    {
+        EXPECT_EQ(zuluFinal.get(), ParticipantState::Shutdown);
+    }
+    EXPECT_GT(steps, 0);
+
+    if (status != std::future_status::ready)
+    {
+        systemController->AbortSimulation();
+    }
+    observerLifecycle->Stop("cleanup");
+    alphaFinal.wait_for(5s);
+    observerFinal.wait_for(5s);
+}
+
 } // namespace

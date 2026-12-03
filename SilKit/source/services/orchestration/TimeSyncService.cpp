@@ -1106,6 +1106,13 @@ void TimeSyncService::ResolveTimeCoordinator()
         _timeCoordinatorResolved = true;
     }
 
+    if (!_isSynchronizingVirtualTime)
+    {
+        // A participant without virtual time synchronization (e.g., a bridge or a logger) neither follows a time
+        // coordinator nor takes part in choosing it
+        return;
+    }
+
     const auto candidates = AllTimeCoordinatorCandidates();
     const auto choice = ChooseTimeCoordinator(candidates);
     if (!choice)
@@ -1154,6 +1161,11 @@ bool TimeSyncService::OnTimeCoordinatorCandidateCreated(const std::string& parti
             return true;
         }
         chosenName = _timeCoordinatorName;
+    }
+
+    if (!_isSynchronizingVirtualTime)
+    {
+        return true;
     }
 
     if (chosenName.empty())
