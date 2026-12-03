@@ -571,6 +571,64 @@ TEST_F(Test_LifecycleService, Abort_AfterLifecycleStart)
     EXPECT_EQ(finalState, ParticipantState::Shutdown);
 }
 
+// Holds back the first barrier callback (the one after ServicesCreated) until the test releases it; later ones are
+// called directly
+class DeferredParticipantReplies : public SilKit::Core::RequestReply::IParticipantReplies
+{
+public:
+    void CallAfterAllParticipantsReplied(std::function<void()> completionFunction) override
+    {
+        if (held)
+        {
+            completionFunction();
+            return;
+        }
+        held = true;
+        pending = std::move(completionFunction);
+    }
+
+    bool held{false};
+
+    std::function<void()> pending;
+};
+
+class DeferredRepliesParticipant : public MockParticipant
+{
+public:
+    auto GetParticipantRepliesProcedure() -> SilKit::Core::RequestReply::IParticipantReplies* override
+    {
+        return &deferredReplies;
+    }
+
+    DeferredParticipantReplies deferredReplies;
+};
+
+// The simulation is aborted while waiting for the replies after ServicesCreated. When the replies arrive afterwards,
+// the participant must stay in its final state.
+TEST_F(Test_LifecycleService, Abort_while_waiting_for_replies_after_ServicesCreated)
+{
+    NiceMock<DeferredRepliesParticipant> deferredParticipant;
+    LifecycleService lifecycleService(&deferredParticipant);
+    lifecycleService.SetLifecycleConfiguration(StartCoordinated());
+    MockTimeSync mockTimeSync(&deferredParticipant, &deferredParticipant.mockTimeProvider, healthCheckConfig,
+                              &lifecycleService);
+    lifecycleService.SetTimeSyncService(&mockTimeSync);
+    ON_CALL(deferredParticipant, CreateTimeSyncService(_)).WillByDefault(Return(&mockTimeSync));
+    lifecycleService.SetServiceDescriptor(p1Id.GetServiceDescriptor());
+
+    auto finalStateFuture = lifecycleService.StartLifecycle();
+    lifecycleService.NewSystemState(SystemState::ServicesCreated);
+    ASSERT_TRUE(deferredParticipant.deferredReplies.pending);
+
+    SystemCommand abortCommand{SystemCommand::Kind::AbortSimulation};
+    lifecycleService.ReceiveMsg(&masterId, abortCommand);
+    ASSERT_EQ(finalStateFuture.wait_for(0s), std::future_status::ready);
+    EXPECT_EQ(finalStateFuture.get(), ParticipantState::Shutdown);
+
+    deferredParticipant.deferredReplies.pending();
+    EXPECT_EQ(lifecycleService.State(), ParticipantState::Shutdown);
+}
+
 TEST_F(Test_LifecycleService, Abort_CommunicationReady_Callback)
 {
     LifecycleService lifecycleService(&participant);

@@ -157,6 +157,11 @@ void ServicesCreatedState::ServicesCreated(std::string reason)
         [reason, this]() {
         // The TimeSyncService descriptors of all participants have arrived: choose the time coordinator
         _lifecycleManager->GetService()->ResolveTimeCoordinator();
+        if (_lifecycleManager->GetCurrentState() != this)
+        {
+            // Choosing the time coordinator aborted the simulation (or something else changed the state meanwhile)
+            return;
+        }
         // If done, move forward to CommunicationInitializingState and call ServicesCreated
         _lifecycleManager->SetStateAndForwardIntent(_lifecycleManager->GetCommunicationInitializingState(),
                                                     &ILifecycleState::ServicesCreated, reason);
