@@ -89,8 +89,6 @@ const std::string escapedText = [] {
     return text + "\xc3\xa9";
 }();
 
-constexpr auto prefix = R"({"source":"silkit_registry","version":1,"type":)";
-
 TEST(Test_RegistryEventDump, writes_one_json_line_per_event_and_escapes_strings)
 {
     // the dump must not depend on the global locale
@@ -135,7 +133,7 @@ TEST(Test_RegistryEventDump, writes_one_json_line_per_event_and_escapes_strings)
 
     std::locale::global(previousLocale);
 
-    const auto p = std::string{prefix};
+    const std::string p = R"({"source":"silkit_registry","version":1,"type":)";
     const auto esc = escapedText;
     const auto lines = Lines(out.str());
     ASSERT_EQ(lines.size(), 13u);
@@ -158,10 +156,11 @@ TEST(Test_RegistryEventDump, writes_one_json_line_per_event_and_escapes_strings)
                                     + R"("service":{"id":18446744073709551615,"name":"S","participant_name":"P",)"));
     EXPECT_THAT(lines[10], testing::HasSubstr(R"("network_name":"N",)"));
     EXPECT_THAT(lines[10], testing::EndsWith(R"("supplemental":{"k":"v"}}})"));
-    EXPECT_EQ(lines[11], p + R"("metrics","simulation":"sim","origin":"A","metrics":[)"
-                             + R"({"timestamp_ns":1,"name":"attr","kind":3,"value":"x"},)"
-                             + R"({"timestamp_ns":2,"name":"counter","kind":0,"value":"18446744073709551615"},)"
-                             + R"({"timestamp_ns":3,"name":"list","kind":2,"value":"[\"123\"]"}]})");
+    const auto expectedMetrics = p + R"("metrics","simulation":"sim","origin":"A","metrics":[)"
+                                 + R"({"timestamp_ns":1,"name":"attr","kind":3,"value":"x"},)"
+                                 + R"({"timestamp_ns":2,"name":"counter","kind":0,"value":"18446744073709551615"},)"
+                                 + R"({"timestamp_ns":3,"name":"list","kind":2,"value":"[\"123\"]"}]})";
+    EXPECT_EQ(lines[11], expectedMetrics);
     EXPECT_EQ(lines[12], p + R"("metrics","simulation":"","origin":"","metrics":[]})");
 }
 
