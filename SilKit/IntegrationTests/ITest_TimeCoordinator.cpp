@@ -6,6 +6,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <future>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -17,6 +18,8 @@
 
 #include "silkit/SilKit.hpp"
 #include "silkit/services/orchestration/all.hpp"
+#include "silkit/experimental/participant/ParticipantExtensions.hpp"
+#include "silkit/vendor/CreateSilKitRegistry.hpp"
 
 using namespace std::chrono_literals;
 
@@ -434,6 +437,79 @@ TEST_F(ITest_TimeCoordinator, several_candidates_choose_one_time_coordinator)
         ExpectContiguousSteps(p, stopAt);
         EXPECT_EQ(p2pSteps[p.name], p.steps) << p.name;
     }
+}
+
+// ----------------------------------------
+// Participants that start in a particular order
+// ----------------------------------------
+
+auto Config(const std::string& json = "") -> std::shared_ptr<SilKit::Config::IParticipantConfiguration>
+{
+    return SilKit::Config::ParticipantConfigurationFromString(json);
+}
+
+const std::string timeCoordinatorConfig = R"({"Experimental":{"TimeSynchronization":{"TimeCoordinator":true}}})";
+
+struct ITest_TimeCoordinatorStartup : testing::Test
+{
+    void SetUp() override
+    {
+        registry = SilKit::Vendor::Vector::CreateSilKitRegistry(Config());
+        registryUri = registry->StartListening("silkit://localhost:0");
+        controller = SilKit::CreateParticipant(Config(), "Controller", registryUri);
+        systemController = SilKit::Experimental::Participant::CreateSystemController(controller.get());
+    }
+
+    std::unique_ptr<SilKit::Vendor::Vector::ISilKitRegistry> registry;
+    std::string registryUri;
+    std::unique_ptr<SilKit::IParticipant> controller;
+    SilKit::Experimental::Services::Orchestration::ISystemController* systemController{nullptr};
+};
+
+// The coordinated time coordinator C waits in ServicesCreated for the required participant P2. Meanwhile, the
+// autonomous participant A starts, follows C and reports its first step before C is chosen as time coordinator.
+TEST_F(ITest_TimeCoordinatorStartup, autonomous_participant_starts_before_the_time_coordinator_is_chosen)
+{
+    systemController->SetWorkflowConfiguration({{"C", "P2"}});
+    std::atomic<int> cSteps{0}, aSteps{0}, p2Steps{0};
+
+    auto c = SilKit::CreateParticipant(Config(timeCoordinatorConfig), "C", registryUri);
+    auto* cLifecycle = c->CreateLifecycleService({OperationMode::Coordinated});
+    cLifecycle->CreateTimeSyncService()->SetSimulationStepHandler([&](auto now, auto) {
+        ++cSteps;
+        if (now >= 20ms)
+        {
+            cLifecycle->Stop("done");
+        }
+    }, 1ms);
+    auto cFinal = cLifecycle->StartLifecycle();
+    std::this_thread::sleep_for(300ms);
+
+    auto a = SilKit::CreateParticipant(Config(), "A", registryUri);
+    auto* aLifecycle = a->CreateLifecycleService({OperationMode::Autonomous});
+    aLifecycle->CreateTimeSyncService()->SetSimulationStepHandler([&](auto, auto) { ++aSteps; }, 1ms);
+    auto aFinal = aLifecycle->StartLifecycle();
+    std::this_thread::sleep_for(500ms);
+
+    auto p2 = SilKit::CreateParticipant(Config(), "P2", registryUri);
+    auto* p2Lifecycle = p2->CreateLifecycleService({OperationMode::Coordinated});
+    p2Lifecycle->CreateTimeSyncService()->SetSimulationStepHandler([&](auto, auto) { ++p2Steps; }, 1ms);
+    auto p2Final = p2Lifecycle->StartLifecycle();
+
+    const auto status = cFinal.wait_for(5s);
+    EXPECT_EQ(status, std::future_status::ready) << "the simulation did not finish";
+    EXPECT_GT(cSteps, 0);
+    EXPECT_GT(p2Steps, 0);
+    EXPECT_GT(aSteps, 0);
+
+    aLifecycle->Stop("cleanup");
+    if (status != std::future_status::ready)
+    {
+        systemController->AbortSimulation();
+    }
+    cFinal.wait_for(5s);
+    p2Final.wait_for(5s);
+    aFinal.wait_for(5s);
 }
 
 } // namespace

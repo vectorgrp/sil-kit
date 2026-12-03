@@ -1194,12 +1194,23 @@ void TimeSyncService::BecomeTimeCoordinator()
         .SetMessage("This participant is the time coordinator of the simulation")
         .Dispatch();
 
-    // Peers discovered so far were added to the P2P time synchronization, hand them to the time coordinator
-    for (auto&& participantName : _timeConfiguration.GetSynchronizedParticipantNames())
+    // Peers discovered so far were added to the P2P time synchronization, hand them to the time coordinator.
+    // An autonomous participant that started before this choice may already have reported its next step to us,
+    // and it does not report that step again: keep its report.
+    // All participants are added first, so that no report can be granted while a participant is still missing.
+    const auto reportedTasks = _timeConfiguration.GetSynchronizedParticipantTasks();
+    for (auto&& entry : reportedTasks)
     {
-        _timeCoordinator.AddParticipant(participantName);
+        _timeCoordinator.AddParticipant(entry.first);
     }
     _timeCoordinator.AddParticipant(ownName);
+    for (auto&& entry : reportedTasks)
+    {
+        if (entry.second.timePoint >= 0ns)
+        {
+            DispatchGrant(_timeCoordinator.UpdateNextSimTask(entry.first, entry.second));
+        }
+    }
 
     {
         std::lock_guard<std::mutex> lock{_timeCoordinatorMx};

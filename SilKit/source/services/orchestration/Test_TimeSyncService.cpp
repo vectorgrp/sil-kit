@@ -836,4 +836,30 @@ TEST_F(Test_TimeSyncServiceTimeCoordinator, late_candidate_does_not_change_the_c
     Discover("Alpha", true);
 }
 
+// An autonomous participant that already follows this candidate reports its first step before the candidate is
+// chosen as time coordinator. The report must not be lost, it is not sent again.
+TEST_F(Test_TimeSyncServiceTimeCoordinator, report_received_before_becoming_time_coordinator_is_kept)
+{
+    std::vector<std::chrono::nanoseconds> nows;
+    timeSyncService->ConfigureTimeCoordinatorCandidate(true);
+    timeSyncService->SetSimulationStepHandler([&](auto now, auto) { nows.push_back(now); }, 1ms);
+    Discover("Other", false);
+
+    lifecycleService->SetTimeSyncActive(true);
+    (void)lifecycleService->StartLifecycle(); // not chosen yet, this waits for the system state
+    EXPECT_FALSE(timeSyncService->IsTimeCoordinator());
+
+    timeSyncService->ReceiveMsg(&otherEndpoint, Task(0ms, 1ms));
+
+    lifecycleService->NewSystemState(SystemState::ServicesCreated);
+    lifecycleService->NewSystemState(SystemState::CommunicationInitializing);
+    lifecycleService->NewSystemState(SystemState::CommunicationInitialized);
+    lifecycleService->NewSystemState(SystemState::ReadyToRun);
+    lifecycleService->NewSystemState(SystemState::Running);
+    ASSERT_TRUE(timeSyncService->IsTimeCoordinator());
+
+    EXPECT_EQ(nows.size(), 1u) << "the time coordinator did not grant step 0 to itself";
+    EXPECT_EQ(sentTargetedNextSimTasks.size(), 1u) << "the participant did not receive a grant";
+}
+
 } // namespace

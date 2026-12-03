@@ -25,6 +25,8 @@ public: //Methods
     void AddSynchronizedParticipant(const std::string& otherParticipantName);
     bool RemoveSynchronizedParticipant(const std::string& otherParticipantName);
     auto GetSynchronizedParticipantNames() -> std::vector<std::string>;
+    //! The last received NextSimTask of every synchronized participant (timePoint -1ns: none received yet).
+    auto GetSynchronizedParticipantTasks() const -> std::map<std::string, NextSimTask>;
     void OnReceiveNextSimStep(const std::string& participantName, NextSimTask nextStep);
     void AdvanceTimeStep();
     auto CurrentSimStep() const -> NextSimTask;

@@ -105,6 +105,12 @@ auto TimeConfiguration::GetSynchronizedParticipantNames() -> std::vector<std::st
     return participantNames;
 }
 
+auto TimeConfiguration::GetSynchronizedParticipantTasks() const -> std::map<std::string, NextSimTask>
+{
+    Lock lock{_mx};
+    return _otherNextTasks;
+}
+
 void TimeConfiguration::OnReceiveNextSimStep(const std::string& participantName, NextSimTask nextStep)
 {
     Lock lock{_mx};
