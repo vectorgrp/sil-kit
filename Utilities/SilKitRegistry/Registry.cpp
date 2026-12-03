@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <random>
@@ -10,6 +11,7 @@
 #include <iostream>
 #include <iomanip>
 #include <optional>
+#include <stdexcept>
 
 #include "silkit/config/IParticipantConfiguration.hpp"
 #include "silkit/services/logging/string_utils.hpp"
@@ -224,11 +226,34 @@ auto StartRegistry(std::shared_ptr<SilKit::Config::IParticipantConfiguration> co
         }
     }
 
+    std::unique_ptr<std::ofstream> eventDumpFile;
+    std::unique_ptr<SilKit::Core::RegistryEventDump> eventDump;
+    if (const char* eventDumpPath = std::getenv("SILKIT_REGISTRY_EVENT_DUMP"); eventDumpPath != nullptr && *eventDumpPath != '\0')
+    {
+        // "-" selects stdout, where the dump is interleaved with the registry's own console output.
+        std::ostream* eventDumpStream = &std::cout;
+        if (std::string_view{eventDumpPath} != "-")
+        {
+            eventDumpFile = std::make_unique<std::ofstream>(eventDumpPath, std::ios::out | std::ios::trunc);
+            if (!*eventDumpFile)
+            {
+                throw std::runtime_error{std::string{"Cannot open registry event dump file "} + eventDumpPath};
+            }
+            eventDumpStream = eventDumpFile.get();
+        }
+        eventDump = std::make_unique<SilKit::Core::RegistryEventDump>(
+            *eventDumpStream, enableDashboard ? dashboard->GetRegistryEventListener() : nullptr);
+    }
+
     std::unique_ptr<SilKit::Vendor::Vector::ISilKitRegistry> registry;
 
     try
     {
-        if (enableDashboard)
+        if (eventDump)
+        {
+            registry = VSilKit::CreateSilKitRegistryWithDashboard(configuration, eventDump.get());
+        }
+        else if (enableDashboard)
         {
             registry = VSilKit::CreateSilKitRegistryWithDashboard(configuration, dashboard->GetRegistryEventListener());
         }
@@ -294,6 +319,8 @@ auto StartRegistry(std::shared_ptr<SilKit::Config::IParticipantConfiguration> co
     SilKitRegistry::RegistryInstance result;
     result._registry = std::move(registry);
     result._dashboard = std::move(dashboard);
+    result._eventDumpFile = std::move(eventDumpFile);
+    result._eventDump = std::move(eventDump);
     return result;
 }
 

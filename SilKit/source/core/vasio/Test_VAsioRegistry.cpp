@@ -6,10 +6,12 @@
 
 #include "util/Uri.hpp"
 
+#include "core/vasio/RegistryEventDump.hpp"
 #include "core/vasio/VAsioRegistry.hpp"
 #include "core/vasio/io/MakeAsioIoContext.hpp"
 #include "core/vasio/mock/FakeVAsioPeer.hpp"
 
+#include <sstream>
 #include <utility>
 #include <vector>
 
@@ -282,6 +284,36 @@ TEST_F(Test_VAsioRegistrySimulations, generation_creation_notifies_before_connec
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &b, {"A", "B"});
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &b, {"B", "A"});
     VAsioRegistryTestAccess::Announce(_registry, &a2, SessionSimName);
+}
+
+TEST(Test_VAsioRegistryEventDump, dumps_the_generation_lifecycle_of_a_session_simulation)
+{
+    std::ostringstream out;
+    SilKit::Core::RegistryEventDump dump{out, nullptr};
+    VAsioRegistry registry{SilKit::Config::MakeEmptyParticipantConfigurationImpl(), &dump};
+    FakeVAsioPeer a{"A", SessionSimName};
+
+    VAsioRegistryTestAccess::Announce(registry, &a, SessionSimName);
+    VAsioRegistryTestAccess::SendWorkflowConfiguration(registry, &a, {"A"});
+    VAsioRegistryTestAccess::SendStatus(registry, &a, SilKit::Services::Orchestration::ParticipantState::Running);
+    VAsioRegistryTestAccess::Shutdown(registry, &a);
+
+    const auto text = out.str();
+    const auto position = [&](const std::string& needle) { return text.find(needle); };
+    const auto sim = std::string{R"("simulation":")"} + SessionSimName + '"';
+    const auto created = position(R"("type":"generation_created",)" + sim + R"(,"generation":1})");
+    const auto connected = position(R"("type":"participant_connected",)" + sim + R"(,"name":"A","generation":1})");
+    const auto required = position(R"("type":"required_participants")");
+    const auto status = position(R"("type":"participant_status")");
+    const auto disconnected = position(R"("type":"participant_disconnected")");
+    const auto removed = position(R"("type":"generation_removed",)" + sim + R"(,"generation":1})");
+    for (const auto found : {created, connected, required, status, disconnected, removed})
+    {
+        ASSERT_NE(found, std::string::npos) << text;
+    }
+    EXPECT_LT(created, connected);
+    EXPECT_LT(connected, disconnected);
+    EXPECT_LT(disconnected, removed);
 }
 
 TEST_F(Test_VAsioRegistrySimulations, generation_numbering_is_per_simulation_and_resets_only_after_all_peers_leave)
