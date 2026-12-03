@@ -982,7 +982,33 @@ void TimeSyncService::StartWallClockCouplingThread(std::chrono::nanoseconds star
 
 auto TimeSyncService::AddOtherSimulationStepsCompletedHandler(std::function<void()> handler) -> HandlerId
 {
+    {
+        std::lock_guard<std::mutex> lock{_timeCoordinatorMx};
+        if (!_timeCoordinatorName.empty())
+        {
+            throw SilKit::StateError{
+                "The OtherSimulationStepsCompletedHandler is not supported when the simulation has a time coordinator "
+                "(Experimental.TimeSynchronization.TimeCoordinator)."};
+        }
+    }
     return _otherSimulationStepsCompletedHandlers.Add(std::move(handler));
+}
+
+bool TimeSyncService::AbortIfOtherSimulationStepsCompletedHandlerIsSet(const std::string& timeCoordinatorName)
+{
+    // With a time coordinator, a participant only learns that it may advance, not when all others have completed
+    // its current step. The handler would never be called.
+    if (_otherSimulationStepsCompletedHandlers.Size() == 0)
+    {
+        return false;
+    }
+    _logger->MakeMessage(Logging::Level::Error, TopicOf(*this))
+        .SetMessage("This participant has an OtherSimulationStepsCompletedHandler, which is not supported when the "
+                    "simulation has a time coordinator ('{}'). Aborting simulation...",
+                    timeCoordinatorName)
+        .Dispatch();
+    _participant->GetSystemController()->AbortSimulation();
+    return true;
 }
 
 void TimeSyncService::RemoveOtherSimulationStepsCompletedHandler(HandlerId handlerId)
@@ -1131,6 +1157,11 @@ void TimeSyncService::ResolveTimeCoordinator()
         return; // No candidate: P2P synchronization
     }
 
+    if (AbortIfOtherSimulationStepsCompletedHandlerIsSet(*choice))
+    {
+        return;
+    }
+
     if (*choice == _participant->GetParticipantName())
     {
         BecomeTimeCoordinator();
@@ -1171,6 +1202,10 @@ bool TimeSyncService::OnTimeCoordinatorCandidateCreated(const std::string& parti
     if (chosenName.empty())
     {
         // No candidate was known when choosing. Adopt this one, as long as our virtual time has not started.
+        if (AbortIfOtherSimulationStepsCompletedHandlerIsSet(participantName))
+        {
+            return false;
+        }
         OnTimeCoordinatorCreated(participantName);
         return true;
     }

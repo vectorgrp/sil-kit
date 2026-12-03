@@ -76,7 +76,7 @@ TimeSynchronization
        time coordinator grants the time advance to the participants whose turn it is. This costs O(N) messages per step.
 
        The time coordinator is an ordinary participant with a time synchronization service and a simulation step handler;
-       the API does not change. Candidates announce themselves in the service discovery. Several participants may be
+       the API does not change, except for the experimental ``OtherSimulationStepsCompletedHandler`` (see below). Candidates announce themselves in the service discovery. Several participants may be
        candidates, for example because they share a configuration file; exactly one of them becomes the time coordinator,
        and all other synchronized participants follow it automatically. The order of simulation steps is the same as without
        a time coordinator, including dynamic simulation step sizes and hop-on / hop-off of autonomous participants.
@@ -95,6 +95,10 @@ TimeSynchronization
            older |ProductName| version aborts the simulation.
          - Participants without virtual time synchronization (e.g., a bridge or a logger) do not take part in choosing
            the time coordinator.
+         - The experimental ``OtherSimulationStepsCompletedHandler`` is not supported with a time coordinator: a
+           participant only learns from the time coordinator that it may advance, not when all others have completed
+           its current step. Adding the handler when a time coordinator is already known throws a ``StateError``.
+           A participant that has the handler when the time coordinator is chosen aborts the simulation.
 
    * - AnimationFactor
      - This value affects |ProductName| simulations where a time synchronization service is used. 

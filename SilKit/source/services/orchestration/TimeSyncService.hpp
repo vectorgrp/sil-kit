@@ -102,6 +102,9 @@ public:
     auto AddOtherSimulationStepsCompletedHandler(std::function<void()> handler) -> HandlerId;
     void RemoveOtherSimulationStepsCompletedHandler(HandlerId handlerId);
     void InvokeOtherSimulationStepsCompletedHandlers();
+    //! Logs an error and aborts the simulation if an OtherSimulationStepsCompletedHandler is set: it is not
+    //! supported with a time coordinator. Returns true if aborted.
+    bool AbortIfOtherSimulationStepsCompletedHandlerIsSet(const std::string& timeCoordinatorName);
 
     //! Configure the tri-state dynamic-step-size preference from participant configuration:
     //! true = enable locally and advertise the request to peers; false = hard opt-out;

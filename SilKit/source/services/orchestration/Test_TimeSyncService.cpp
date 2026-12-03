@@ -875,4 +875,26 @@ TEST_F(Test_TimeSyncServiceTimeCoordinator, participant_without_time_synchroniza
     Discover("Alpha", true);
 }
 
+// With a time coordinator, a participant is not told when all others have completed its current step
+TEST_F(Test_TimeSyncServiceTimeCoordinator, other_simulation_steps_completed_handler_aborts_with_time_coordinator)
+{
+    timeSyncService->SetSimulationStepHandlerAsync([](auto, auto) {}, 1ms);
+    timeSyncService->AddOtherSimulationStepsCompletedHandler([] {});
+    Discover("TimeCoordinator", true);
+
+    EXPECT_CALL(participant.mockSystemController, AbortSimulation()).Times(1);
+    StartRunning();
+    EXPECT_FALSE(timeSyncService->GetTimeConfiguration()->IsFollowingTimeCoordinator());
+}
+
+TEST_F(Test_TimeSyncServiceTimeCoordinator, other_simulation_steps_completed_handler_is_rejected_with_time_coordinator)
+{
+    timeSyncService->SetSimulationStepHandlerAsync([](auto, auto) {}, 1ms);
+    Discover("TimeCoordinator", true);
+    StartRunning();
+    ASSERT_TRUE(timeSyncService->GetTimeConfiguration()->IsFollowingTimeCoordinator());
+
+    EXPECT_THROW(timeSyncService->AddOtherSimulationStepsCompletedHandler([] {}), SilKit::StateError);
+}
+
 } // namespace

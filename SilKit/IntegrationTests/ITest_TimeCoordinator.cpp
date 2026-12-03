@@ -19,6 +19,7 @@
 #include "silkit/SilKit.hpp"
 #include "silkit/services/orchestration/all.hpp"
 #include "silkit/experimental/participant/ParticipantExtensions.hpp"
+#include "silkit/experimental/services/orchestration/TimeSyncServiceExtensions.hpp"
 #include "silkit/vendor/CreateSilKitRegistry.hpp"
 
 using namespace std::chrono_literals;
@@ -556,6 +557,40 @@ TEST_F(ITest_TimeCoordinatorStartup, participant_without_time_synchronization_do
     observerLifecycle->Stop("cleanup");
     alphaFinal.wait_for(5s);
     observerFinal.wait_for(5s);
+}
+
+// The OtherSimulationStepsCompletedHandler is not supported with a time coordinator. The simulation is aborted when the
+// time coordinator is chosen, and every participant reaches its final state.
+TEST_F(ITest_TimeCoordinatorStartup, other_simulation_steps_completed_handler_aborts_the_simulation)
+{
+    systemController->SetWorkflowConfiguration({{"C", "P2"}});
+    std::atomic<int> steps{0};
+
+    auto c = SilKit::CreateParticipant(Config(timeCoordinatorConfig), "C", registryUri);
+    auto* cLifecycle = c->CreateLifecycleService({OperationMode::Coordinated});
+    cLifecycle->CreateTimeSyncService()->SetSimulationStepHandler([&](auto, auto) { ++steps; }, 1ms);
+
+    auto p2 = SilKit::CreateParticipant(Config(), "P2", registryUri);
+    auto* p2Lifecycle = p2->CreateLifecycleService({OperationMode::Coordinated});
+    auto* p2TimeSync = p2Lifecycle->CreateTimeSyncService();
+    p2TimeSync->SetSimulationStepHandlerAsync([&](auto, auto) { ++steps; }, 1ms);
+    SilKit::Experimental::Services::Orchestration::AddOtherSimulationStepsCompletedHandler(p2TimeSync, [] {});
+
+    auto cFinal = cLifecycle->StartLifecycle();
+    auto p2Final = p2Lifecycle->StartLifecycle();
+
+    const auto p2Status = p2Final.wait_for(5s);
+    const auto cStatus = cFinal.wait_for(5s);
+    EXPECT_EQ(p2Status, std::future_status::ready) << "P2 did not reach a final state";
+    EXPECT_EQ(cStatus, std::future_status::ready) << "C did not reach a final state";
+    EXPECT_EQ(steps, 0);
+
+    if (p2Status != std::future_status::ready || cStatus != std::future_status::ready)
+    {
+        systemController->AbortSimulation();
+        cFinal.wait_for(5s);
+        p2Final.wait_for(5s);
+    }
 }
 
 } // namespace
