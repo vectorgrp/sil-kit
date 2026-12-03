@@ -145,12 +145,13 @@ void DashboardInstance::OnGenerationCreated(const std::string& simulationName, u
 {
     // The dashboard REST protocol has no generation-created event.
     _logger->MakeMessage(Level::Trace, TopicOf(*this))
-        .SetMessage("DashboardInstance::OnGenerationCreated: simulationName={} generation={}", simulationName, generation)
+        .SetMessage("DashboardInstance::OnGenerationCreated: simulationName={} generation={}", simulationName,
+                    generation)
         .Dispatch();
 }
 
 void DashboardInstance::OnGenerationStateChanged(const std::string& simulationName, uint64_t generation,
-                                                SilKit::Services::Orchestration::SystemState state)
+                                                 SilKit::Services::Orchestration::SystemState state)
 {
     _logger->MakeMessage(Level::Trace, TopicOf(*this))
         .SetMessage("DashboardInstance::OnGenerationStateChanged: simulationName={} generation={} state={}",
@@ -161,7 +162,8 @@ void DashboardInstance::OnGenerationStateChanged(const std::string& simulationNa
 void DashboardInstance::OnGenerationRemoved(const std::string& simulationName, uint64_t generation)
 {
     _logger->MakeMessage(Level::Trace, TopicOf(*this))
-        .SetMessage("DashboardInstance::OnGenerationRemoved: simulationName={} generation={}", simulationName, generation)
+        .SetMessage("DashboardInstance::OnGenerationRemoved: simulationName={} generation={}", simulationName,
+                    generation)
         .Dispatch();
 }
 

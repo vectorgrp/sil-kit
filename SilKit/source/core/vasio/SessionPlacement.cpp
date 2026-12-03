@@ -89,8 +89,8 @@ bool SessionPlacement::Admit(IVAsioPeer* peer, const Snapshot& registered)
         if (previous == _generations.end() || !previous->second.hasStarted)
         {
             _logger->MakeMessage(Log::Level::Warn, TopicOf(*this))
-                .SetMessage("Generation {} in simulation '{}' supersedes generation {} before it started",
-                            generation, _simulationName, _latestGeneration)
+                .SetMessage("Generation {} in simulation '{}' supersedes generation {} before it started", generation,
+                            _simulationName, _latestGeneration)
                 .Dispatch();
         }
     }
@@ -161,8 +161,7 @@ void SessionPlacement::OnStatus(const IServiceEndpoint* from, const Services::Or
 }
 
 void SessionPlacement::OnWorkflow(const IServiceEndpoint* from,
-                                  const Services::Orchestration::WorkflowConfiguration& msg,
-                                  const Snapshot& registered)
+                                  const Services::Orchestration::WorkflowConfiguration& msg, const Snapshot& registered)
 {
     if (from == nullptr)
     {
@@ -178,7 +177,7 @@ void SessionPlacement::OnWorkflow(const IServiceEndpoint* from,
 
     const auto& controllerName{descriptor.GetParticipantName()};
     std::set<std::string> requiredParticipantNames{msg.requiredParticipantNames.begin(),
-                                                 msg.requiredParticipantNames.end()};
+                                                   msg.requiredParticipantNames.end()};
     if (_workflowContract.has_value()
         && (_workflowContract->controllerName != controllerName
             || _workflowContract->requiredParticipantNames != requiredParticipantNames))
@@ -234,8 +233,8 @@ void SessionPlacement::OnPeerLeaving(const IVAsioPeer* peer, bool isLastInGenera
         const auto result{generationIt->second.stateTracker.RemoveParticipant(participantName)};
         if (result.systemStateChanged && _registryEventListener != nullptr)
         {
-            _registryEventListener->OnGenerationStateChanged(
-                _simulationName, *generationNumber, generationIt->second.stateTracker.GetSystemState());
+            _registryEventListener->OnGenerationStateChanged(_simulationName, *generationNumber,
+                                                             generationIt->second.stateTracker.GetSystemState());
         }
     }
 }

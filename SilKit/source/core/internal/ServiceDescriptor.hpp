@@ -99,6 +99,7 @@ public:
 
     inline auto GetGeneration() const -> std::optional<uint64_t>;
     inline void SetGeneration(uint64_t generation);
+
 public: // CTor
     ServiceDescriptor() = default;
     ServiceDescriptor(ServiceDescriptor&&) noexcept = default;

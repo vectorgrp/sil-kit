@@ -33,8 +33,9 @@ struct FakeVAsioPeer : testing::NiceMock<MockVAsioPeer>
         ON_CALL(*this, GetSimulationName()).WillByDefault(testing::ReturnRef(_simulationName));
         ON_CALL(*this, GetInfo()).WillByDefault(testing::ReturnRef(_peerInfo));
         ON_CALL(*this, GetServiceDescriptor()).WillByDefault(testing::ReturnRef(_serviceDescriptor));
-        ON_CALL(*this, SetServiceDescriptor(testing::_))
-            .WillByDefault([this](const ServiceDescriptor& descriptor) { _serviceDescriptor = descriptor; });
+        ON_CALL(*this, SetServiceDescriptor(testing::_)).WillByDefault([this](const ServiceDescriptor& descriptor) {
+            _serviceDescriptor = descriptor;
+        });
         ON_CALL(*this, GetProtocolVersion()).WillByDefault(testing::Return(CurrentProtocolVersion()));
     }
 };

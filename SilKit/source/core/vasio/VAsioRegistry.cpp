@@ -257,8 +257,8 @@ void VAsioRegistry::OnParticipantAnnouncement(IVAsioPeer* peer, const Participan
         if (!capabilities.HasCapability(Capabilities::RegistrySessions))
         {
             throw SilKitError{fmt::format("Simulation '{}' requires registry-sessions support; participant '{}' "
-                                         "does not advertise it. Upgrade the participant.",
-                                         announcement.simulationName, peerInfo.participantName)};
+                                          "does not advertise it. Upgrade the participant.",
+                                          announcement.simulationName, peerInfo.participantName)};
         }
         duplicate = !GetOrCreatePlacement(announcement.simulationName)->Admit(peer, registered);
     }
@@ -285,7 +285,8 @@ void VAsioRegistry::OnParticipantAnnouncement(IVAsioPeer* peer, const Participan
         {
             _registryEventListener->OnGenerationCreated(announcement.simulationName, *generation);
         }
-        _registryEventListener->OnParticipantConnected(announcement.simulationName, peerInfo.participantName, generation);
+        _registryEventListener->OnParticipantConnected(announcement.simulationName, peerInfo.participantName,
+                                                       generation);
     }
 
     if (AllParticipantsAreConnected())
@@ -330,7 +331,8 @@ void VAsioRegistry::OnPeerShutdown(IVAsioPeer* peer)
 
     if (!registration.registered)
     {
-        GetLoggerInternal()->MakeMessage(Log::Level::Debug, TopicOf(*this))
+        GetLoggerInternal()
+            ->MakeMessage(Log::Level::Debug, TopicOf(*this))
             .SetMessage(registration.nameTakenByOther
                             ? "Duplicate peer '{}' has shut down, which had no participant information"
                             : "Peer '{}' has shut down, which had no participant information",

@@ -228,7 +228,8 @@ auto StartRegistry(std::shared_ptr<SilKit::Config::IParticipantConfiguration> co
 
     std::unique_ptr<std::ofstream> eventDumpFile;
     std::unique_ptr<SilKit::Core::RegistryEventDump> eventDump;
-    if (const char* eventDumpPath = std::getenv("SILKIT_REGISTRY_EVENT_DUMP"); eventDumpPath != nullptr && *eventDumpPath != '\0')
+    if (const char* eventDumpPath = std::getenv("SILKIT_REGISTRY_EVENT_DUMP");
+        eventDumpPath != nullptr && *eventDumpPath != '\0')
     {
         // "-" selects stdout, where the dump is interleaved with the registry's own console output.
         std::ostream* eventDumpStream = &std::cout;

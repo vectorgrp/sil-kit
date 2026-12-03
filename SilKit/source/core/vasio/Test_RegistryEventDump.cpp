@@ -151,9 +151,11 @@ TEST(Test_RegistryEventDump, writes_one_json_line_per_event_and_escapes_strings)
                             + esc + R"(","","123"]})");
     EXPECT_EQ(lines[8], p + R"("required_participants","simulation":"","name":"","generation":null,"required":[]})");
     EXPECT_EQ(lines[9], p + R"("participant_status","simulation":"sim","name":"A","generation":1,"state":"Running",)"
-                            + R"("enter_reason":")" + esc + R"(","enter_time_ns":-123000000,"refresh_time_ns":456000000})");
-    EXPECT_THAT(lines[10], testing::StartsWith(p + R"("service_discovery","simulation":"sim","name":"A","event":1,)"
-                                               + R"("service":{"id":18446744073709551615,"name":"S","participant_name":"P",)"));
+                            + R"("enter_reason":")" + esc
+                            + R"(","enter_time_ns":-123000000,"refresh_time_ns":456000000})");
+    EXPECT_THAT(lines[10],
+                testing::StartsWith(p + R"("service_discovery","simulation":"sim","name":"A","event":1,)"
+                                    + R"("service":{"id":18446744073709551615,"name":"S","participant_name":"P",)"));
     EXPECT_THAT(lines[10], testing::HasSubstr(R"("network_name":"N",)"));
     EXPECT_THAT(lines[10], testing::EndsWith(R"("supplemental":{"k":"v"}}})"));
     EXPECT_EQ(lines[11], p + R"("metrics","simulation":"sim","origin":"A","metrics":[)"
