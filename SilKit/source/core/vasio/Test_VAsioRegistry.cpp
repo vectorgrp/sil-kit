@@ -187,19 +187,23 @@ public:
     MOCK_METHOD(void, OnGenerationStateChanged,
                 (const std::string&, uint64_t, SilKit::Services::Orchestration::SystemState), (override));
     MOCK_METHOD(void, OnGenerationRemoved, (const std::string&, uint64_t), (override));
-    MOCK_METHOD(void, OnParticipantConnected, (const std::string&, const std::string&, std::optional<uint64_t>), (override));
-    MOCK_METHOD(void, OnParticipantDisconnected, (const std::string&, const std::string&, std::optional<uint64_t>), (override));
+    MOCK_METHOD(void, OnParticipantConnected, (const std::string&, const std::string&, std::optional<uint64_t>),
+                (override));
+    MOCK_METHOD(void, OnParticipantDisconnected, (const std::string&, const std::string&, std::optional<uint64_t>),
+                (override));
     MOCK_METHOD(void, OnRequiredParticipantsUpdate,
                 (const std::string&, const std::string&, SilKit::Util::Span<const std::string>,
-                 std::optional<uint64_t>), (override));
+                 std::optional<uint64_t>),
+                (override));
     MOCK_METHOD(void, OnParticipantStatusUpdate,
-                (const std::string&, const std::string&,
-                 const SilKit::Services::Orchestration::ParticipantStatus&, std::optional<uint64_t>), (override));
+                (const std::string&, const std::string&, const SilKit::Services::Orchestration::ParticipantStatus&,
+                 std::optional<uint64_t>),
+                (override));
     MOCK_METHOD(void, OnServiceDiscoveryEvent,
                 (const std::string&, const std::string&, const SilKit::Core::Discovery::ServiceDiscoveryEvent&),
                 (override));
-    MOCK_METHOD(void, OnMetricsUpdate,
-                (const std::string&, const std::string&, const VSilKit::MetricsUpdate&), (override));
+    MOCK_METHOD(void, OnMetricsUpdate, (const std::string&, const std::string&, const VSilKit::MetricsUpdate&),
+                (override));
 };
 
 // The placement of peers into generations is covered by Test_SessionPlacement, these tests cover that the registry
@@ -248,15 +252,14 @@ TEST_F(Test_VAsioRegistrySimulations, registry_confirms_session_support_only_for
     const auto expectSuccessfulJoin = [](FakeVAsioPeer& peer, bool expectConfirmation) {
         EXPECT_CALL(peer, SendSilKitMsg(testing::An<SerializedMessage>()))
             .WillOnce([](SerializedMessage message) {
-                EXPECT_EQ(message.GetRegistryKind(), RegistryMessageKind::KnownParticipants);
-            })
-            .WillOnce([expectConfirmation](SerializedMessage message) {
-                ASSERT_EQ(message.GetRegistryKind(), RegistryMessageKind::ParticipantAnnouncementReply);
-                const auto reply{message.Deserialize<ParticipantAnnouncementReply>()};
-                EXPECT_EQ(reply.status, ParticipantAnnouncementReply::Status::Success);
-                EXPECT_EQ(VAsioCapabilities{reply.confirmedCapability}.HasCapability(Capabilities::RegistrySessions),
-                          expectConfirmation);
-            });
+            EXPECT_EQ(message.GetRegistryKind(), RegistryMessageKind::KnownParticipants);
+        }).WillOnce([expectConfirmation](SerializedMessage message) {
+            ASSERT_EQ(message.GetRegistryKind(), RegistryMessageKind::ParticipantAnnouncementReply);
+            const auto reply{message.Deserialize<ParticipantAnnouncementReply>()};
+            EXPECT_EQ(reply.status, ParticipantAnnouncementReply::Status::Success);
+            EXPECT_EQ(VAsioCapabilities{reply.confirmedCapability}.HasCapability(Capabilities::RegistrySessions),
+                      expectConfirmation);
+        });
     };
     expectSuccessfulJoin(sessionPeer, true);
     expectSuccessfulJoin(legacyPeer, false);
@@ -280,7 +283,7 @@ TEST_F(Test_VAsioRegistrySimulations, generation_creation_notifies_before_connec
     VAsioRegistryTestAccess::Announce(_registry, &a1, SessionSimName);
     VAsioRegistryTestAccess::Announce(_registry, &b, SessionSimName);
     VAsioRegistryTestAccess::SendStatus(_registry, &a1,
-                                      SilKit::Services::Orchestration::ParticipantState::ServicesCreated);
+                                        SilKit::Services::Orchestration::ParticipantState::ServicesCreated);
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &b, {"A", "B"});
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &b, {"B", "A"});
     VAsioRegistryTestAccess::Announce(_registry, &a2, SessionSimName);
@@ -388,7 +391,8 @@ TEST_F(Test_VAsioRegistrySimulations, generation_state_changes_are_aggregate_per
     }
 }
 
-TEST_F(Test_VAsioRegistrySimulations, generation_state_changes_on_accepted_workflow_but_not_repeated_or_rejected_workflows)
+TEST_F(Test_VAsioRegistrySimulations,
+       generation_state_changes_on_accepted_workflow_but_not_repeated_or_rejected_workflows)
 {
     using ParticipantState = SilKit::Services::Orchestration::ParticipantState;
     using SystemState = SilKit::Services::Orchestration::SystemState;
@@ -399,9 +403,9 @@ TEST_F(Test_VAsioRegistrySimulations, generation_state_changes_on_accepted_workf
     VAsioRegistryTestAccess::Announce(_registry, &controller, SessionSimName);
 
     EXPECT_CALL(_listener, OnGenerationStateChanged(testing::_, testing::_, testing::_)).Times(0);
-    for (const auto state : {ParticipantState::ServicesCreated, ParticipantState::CommunicationInitializing,
-                             ParticipantState::CommunicationInitialized, ParticipantState::ReadyToRun,
-                             ParticipantState::Running})
+    for (const auto state :
+         {ParticipantState::ServicesCreated, ParticipantState::CommunicationInitializing,
+          ParticipantState::CommunicationInitialized, ParticipantState::ReadyToRun, ParticipantState::Running})
     {
         VAsioRegistryTestAccess::SendStatus(_registry, &a, state);
     }
@@ -423,9 +427,9 @@ TEST_F(Test_VAsioRegistrySimulations, generation_departures_report_state_changes
     VAsioRegistryTestAccess::Announce(_registry, &a, SessionSimName);
     VAsioRegistryTestAccess::Announce(_registry, &controller, SessionSimName);
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &controller, {"A"});
-    for (const auto state : {ParticipantState::ServicesCreated, ParticipantState::CommunicationInitializing,
-                             ParticipantState::CommunicationInitialized, ParticipantState::ReadyToRun,
-                             ParticipantState::Running})
+    for (const auto state :
+         {ParticipantState::ServicesCreated, ParticipantState::CommunicationInitializing,
+          ParticipantState::CommunicationInitialized, ParticipantState::ReadyToRun, ParticipantState::Running})
     {
         VAsioRegistryTestAccess::SendStatus(_registry, &a, state);
     }
@@ -480,11 +484,12 @@ TEST_F(Test_VAsioRegistrySimulations, legacy_simulations_do_not_notify_generatio
         EXPECT_CALL(_listener, OnParticipantConnected(simulationName, "A", std::optional<uint64_t>{}));
         EXPECT_CALL(_listener, OnParticipantDisconnected(simulationName, "A", std::optional<uint64_t>{}));
         EXPECT_CALL(_listener, OnParticipantStatusUpdate(simulationName, "A", testing::_, std::optional<uint64_t>{}));
-        EXPECT_CALL(_listener, OnRequiredParticipantsUpdate(simulationName, "A", testing::_, std::optional<uint64_t>{}));
+        EXPECT_CALL(_listener,
+                    OnRequiredParticipantsUpdate(simulationName, "A", testing::_, std::optional<uint64_t>{}));
         VAsioRegistryTestAccess::Announce(_registry, &peer, simulationName);
         VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &peer, {"A"});
         VAsioRegistryTestAccess::SendStatus(_registry, &peer,
-                                          SilKit::Services::Orchestration::ParticipantState::ServicesCreated);
+                                            SilKit::Services::Orchestration::ParticipantState::ServicesCreated);
         VAsioRegistryTestAccess::Shutdown(_registry, &peer);
     }
 }
@@ -605,9 +610,9 @@ TEST_F(Test_VAsioRegistrySimulations, multiple_running_generations_coexist_and_a
     {
         VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, controller, {"A", "B"});
     }
-    for (const auto state : {ParticipantState::ServicesCreated, ParticipantState::CommunicationInitializing,
-                             ParticipantState::CommunicationInitialized, ParticipantState::ReadyToRun,
-                             ParticipantState::Running})
+    for (const auto state :
+         {ParticipantState::ServicesCreated, ParticipantState::CommunicationInitializing,
+          ParticipantState::CommunicationInitialized, ParticipantState::ReadyToRun, ParticipantState::Running})
     {
         for (auto* peer : {&a1, &b1, &a2, &b2})
         {
@@ -802,16 +807,16 @@ TEST_F(Test_VAsioRegistrySimulations, duplicate_autonomous_peer_is_rejected_with
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &controller, {"A"});
     VAsioRegistryTestAccess::Announce(_registry, &original, simulationName);
 
-    const auto diagnostic{
-        "A participant with the same name 'Observer' already exists in the simulation " + simulationName};
+    const auto diagnostic{"A participant with the same name 'Observer' already exists in the simulation "
+                          + simulationName};
     EXPECT_CALL(logger, ProcessLoggerMessage(ALoggerMessageWith(Level::Warn, diagnostic))).Times(1);
     EXPECT_CALL(_listener, OnGenerationCreated(simulationName, testing::_)).Times(0);
     EXPECT_CALL(duplicate, SendSilKitMsg(testing::An<SilKit::Core::SerializedMessage>()))
         .WillOnce([&diagnostic](SilKit::Core::SerializedMessage message) {
-            const auto reply{message.Deserialize<SilKit::Core::ParticipantAnnouncementReply>()};
-            EXPECT_EQ(reply.status, SilKit::Core::ParticipantAnnouncementReply::Status::Failed);
-            EXPECT_EQ(reply.diagnostic, diagnostic);
-        });
+        const auto reply{message.Deserialize<SilKit::Core::ParticipantAnnouncementReply>()};
+        EXPECT_EQ(reply.status, SilKit::Core::ParticipantAnnouncementReply::Status::Failed);
+        EXPECT_EQ(reply.diagnostic, diagnostic);
+    });
 
     VAsioRegistryTestAccess::Announce(_registry, &duplicate, simulationName);
     EXPECT_TRUE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, &original));
@@ -847,10 +852,10 @@ TEST_P(Test_VAsioRegistryLegacy, duplicate_is_rejected_without_disturbing_the_or
     EXPECT_CALL(logger, ProcessLoggerMessage(ALoggerMessageWith(Level::Warn, diagnostic))).Times(1);
     EXPECT_CALL(duplicate, SendSilKitMsg(testing::An<SilKit::Core::SerializedMessage>()))
         .WillOnce([&diagnostic](SilKit::Core::SerializedMessage message) {
-            const auto reply{message.Deserialize<SilKit::Core::ParticipantAnnouncementReply>()};
-            EXPECT_EQ(reply.status, SilKit::Core::ParticipantAnnouncementReply::Status::Failed);
-            EXPECT_EQ(reply.diagnostic, diagnostic);
-        });
+        const auto reply{message.Deserialize<SilKit::Core::ParticipantAnnouncementReply>()};
+        EXPECT_EQ(reply.status, SilKit::Core::ParticipantAnnouncementReply::Status::Failed);
+        EXPECT_EQ(reply.diagnostic, diagnostic);
+    });
 
     VAsioRegistryTestAccess::Announce(_registry, &duplicate, simulationName);
     EXPECT_FALSE(original.GetServiceDescriptor().GetGeneration().has_value());
@@ -883,7 +888,7 @@ TEST_P(Test_VAsioRegistryLegacy, status_and_workflow_do_not_create_a_placement)
     VAsioRegistryTestAccess::Announce(_registry, &controller, simulationName);
     VAsioRegistryTestAccess::SendWorkflowConfiguration(_registry, &controller, {"A"});
     VAsioRegistryTestAccess::SendStatus(_registry, &peer,
-                                      SilKit::Services::Orchestration::ParticipantState::ReadyToRun);
+                                        SilKit::Services::Orchestration::ParticipantState::ReadyToRun);
     EXPECT_FALSE(VAsioRegistryTestAccess::HasPlacement(_registry, simulationName));
 }
 

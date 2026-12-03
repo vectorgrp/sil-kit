@@ -122,9 +122,8 @@ TEST_F(ITest_SystemMonitor, discover_services)
             .InSequence(secondSequence);
     }
 
-    testing::Expectation beforeCreateThird = EXPECT_CALL(sequencePoints, A_BeforeCreateThirdParticipant())
-                                                 .Times(1)
-                                                 .InSequence(sequence, secondSequence);
+    testing::Expectation beforeCreateThird =
+        EXPECT_CALL(sequencePoints, A_BeforeCreateThirdParticipant()).Times(1).InSequence(sequence, secondSequence);
     {
         EXPECT_CALL(callbacks, ParticipantConnectedHandler(IsParticipant(thirdParticipantConnection)))
             .Times(1)

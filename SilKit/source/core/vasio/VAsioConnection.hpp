@@ -216,8 +216,7 @@ public:
     std::set<std::string> GetConnectedParticipantsNames();
 
     //! The names of the registered peers of the simulation by generation. Peers without a generation are in 0.
-    auto ParticipantsByGeneration(const std::string& simulationName) const
-        -> std::map<uint64_t, std::set<std::string>>;
+    auto ParticipantsByGeneration(const std::string& simulationName) const -> std::map<uint64_t, std::set<std::string>>;
     //! The other registered peers that are in the same simulation and generation as the peer.
     auto PeersInGenerationOf(const IVAsioPeer* peer) const -> std::vector<IVAsioPeer*>;
 
@@ -301,8 +300,8 @@ private:
 
     void AssociateParticipantNameAndPeer(const std::string& simulationName, const std::string& participantName,
                                          IVAsioPeer* peer);
-    auto FindPeer(const std::string& simulationName, uint64_t generation,
-                  const std::string& participantName) const -> IVAsioPeer*;
+    auto FindPeer(const std::string& simulationName, uint64_t generation, const std::string& participantName) const
+        -> IVAsioPeer*;
     //! Finds the peer with the given name in the same simulation and generation as the requester.
     auto FindPeerForRequester(const IVAsioPeer* requester, const std::string& participantName) const -> IVAsioPeer*;
 

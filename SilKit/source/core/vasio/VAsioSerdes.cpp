@@ -115,8 +115,7 @@ inline MessageBuffer& operator<<(MessageBuffer& buffer, const ParticipantAnnounc
         buffer << reply.remoteHeader << reply.status
                << reply.subscribers
                // Added in 4.0.8.
-               << reply.diagnostic
-               << reply.confirmedCapability;
+               << reply.diagnostic << reply.confirmedCapability;
     }
     return buffer;
 }

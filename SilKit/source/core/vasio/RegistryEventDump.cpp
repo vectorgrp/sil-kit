@@ -128,11 +128,11 @@ void RegistryEventDump::OnGenerationCreated(const std::string& simulationName, u
 }
 
 void RegistryEventDump::OnGenerationStateChanged(const std::string& simulationName, uint64_t generation,
-                                                   Services::Orchestration::SystemState state)
+                                                 Services::Orchestration::SystemState state)
 {
     Dump("generation_state_changed", [&](auto& out) {
-        out << R"(,"simulation":)" << JsonString{simulationName} << R"(,"generation":)" << generation
-            << R"(,"state":)" << JsonString{Services::Orchestration::to_string(state)};
+        out << R"(,"simulation":)" << JsonString{simulationName} << R"(,"generation":)" << generation << R"(,"state":)"
+            << JsonString{Services::Orchestration::to_string(state)};
     });
     if (_next != nullptr)
     {
@@ -152,9 +152,10 @@ void RegistryEventDump::OnGenerationRemoved(const std::string& simulationName, u
 }
 
 void RegistryEventDump::OnParticipantConnected(const std::string& simulationName, const std::string& participantName,
-                                                  std::optional<uint64_t> generation)
+                                               std::optional<uint64_t> generation)
 {
-    Dump("participant_connected", [&](auto& out) { Generation(Context(out, simulationName, participantName), generation); });
+    Dump("participant_connected",
+         [&](auto& out) { Generation(Context(out, simulationName, participantName), generation); });
     if (_next != nullptr)
     {
         _next->OnParticipantConnected(simulationName, participantName, generation);
@@ -162,18 +163,20 @@ void RegistryEventDump::OnParticipantConnected(const std::string& simulationName
 }
 
 void RegistryEventDump::OnParticipantDisconnected(const std::string& simulationName, const std::string& participantName,
-                                                     std::optional<uint64_t> generation)
+                                                  std::optional<uint64_t> generation)
 {
-    Dump("participant_disconnected", [&](auto& out) { Generation(Context(out, simulationName, participantName), generation); });
+    Dump("participant_disconnected",
+         [&](auto& out) { Generation(Context(out, simulationName, participantName), generation); });
     if (_next != nullptr)
     {
         _next->OnParticipantDisconnected(simulationName, participantName, generation);
     }
 }
 
-void RegistryEventDump::OnRequiredParticipantsUpdate(
-    const std::string& simulationName, const std::string& participantName,
-    Util::Span<const std::string> requiredParticipantNames, std::optional<uint64_t> generation)
+void RegistryEventDump::OnRequiredParticipantsUpdate(const std::string& simulationName,
+                                                     const std::string& participantName,
+                                                     Util::Span<const std::string> requiredParticipantNames,
+                                                     std::optional<uint64_t> generation)
 {
     Dump("required_participants", [&](auto& out) {
         Generation(Context(out, simulationName, participantName), generation) << R"(,"required":[)";
@@ -191,18 +194,19 @@ void RegistryEventDump::OnRequiredParticipantsUpdate(
     }
 }
 
-void RegistryEventDump::OnParticipantStatusUpdate(
-    const std::string& simulationName, const std::string& participantName,
-    const Services::Orchestration::ParticipantStatus& participantStatus, std::optional<uint64_t> generation)
+void RegistryEventDump::OnParticipantStatusUpdate(const std::string& simulationName, const std::string& participantName,
+                                                  const Services::Orchestration::ParticipantStatus& participantStatus,
+                                                  std::optional<uint64_t> generation)
 {
     Dump("participant_status", [&](auto& out) {
         Generation(Context(out, simulationName, participantName), generation)
             << R"(,"state":)" << JsonString{Services::Orchestration::to_string(participantStatus.state)}
-            << R"(,"enter_reason":)" << JsonString{participantStatus.enterReason}
-            << R"(,"enter_time_ns":)"
-            << std::chrono::duration_cast<std::chrono::nanoseconds>(participantStatus.enterTime.time_since_epoch()).count()
+            << R"(,"enter_reason":)" << JsonString{participantStatus.enterReason} << R"(,"enter_time_ns":)"
+            << std::chrono::duration_cast<std::chrono::nanoseconds>(participantStatus.enterTime.time_since_epoch())
+                   .count()
             << R"(,"refresh_time_ns":)"
-            << std::chrono::duration_cast<std::chrono::nanoseconds>(participantStatus.refreshTime.time_since_epoch()).count();
+            << std::chrono::duration_cast<std::chrono::nanoseconds>(participantStatus.refreshTime.time_since_epoch())
+                   .count();
     });
     if (_next != nullptr)
     {
@@ -210,22 +214,18 @@ void RegistryEventDump::OnParticipantStatusUpdate(
     }
 }
 
-void RegistryEventDump::OnServiceDiscoveryEvent(
-    const std::string& simulationName, const std::string& participantName,
-    const Discovery::ServiceDiscoveryEvent& serviceDiscoveryEvent)
+void RegistryEventDump::OnServiceDiscoveryEvent(const std::string& simulationName, const std::string& participantName,
+                                                const Discovery::ServiceDiscoveryEvent& serviceDiscoveryEvent)
 {
     Dump("service_discovery", [&](auto& out) {
         const auto& service = serviceDiscoveryEvent.serviceDescriptor;
         Context(out, simulationName, participantName)
-            << R"(,"event":)" << static_cast<int>(serviceDiscoveryEvent.type)
-            << R"(,"service":{"id":)" << service.GetServiceId()
-            << R"(,"name":)" << JsonString{service.GetServiceName()}
-            << R"(,"participant_name":)" << JsonString{service.GetParticipantName()}
-            << R"(,"participant_id":)" << service.GetParticipantId()
-            << R"(,"type":)" << static_cast<int>(service.GetServiceType())
-            << R"(,"network_name":)" << JsonString{service.GetNetworkName()}
-            << R"(,"network_type":)" << static_cast<int>(service.GetNetworkType())
-            << R"(,"supplemental":{)";
+            << R"(,"event":)" << static_cast<int>(serviceDiscoveryEvent.type) << R"(,"service":{"id":)"
+            << service.GetServiceId() << R"(,"name":)" << JsonString{service.GetServiceName()}
+            << R"(,"participant_name":)" << JsonString{service.GetParticipantName()} << R"(,"participant_id":)"
+            << service.GetParticipantId() << R"(,"type":)" << static_cast<int>(service.GetServiceType())
+            << R"(,"network_name":)" << JsonString{service.GetNetworkName()} << R"(,"network_type":)"
+            << static_cast<int>(service.GetNetworkType()) << R"(,"supplemental":{)";
         const char* separator = "";
         for (const auto& item : service.GetSupplementalDataRef())
         {
@@ -241,7 +241,7 @@ void RegistryEventDump::OnServiceDiscoveryEvent(
 }
 
 void RegistryEventDump::OnMetricsUpdate(const std::string& simulationName, const std::string& origin,
-                                          const VSilKit::MetricsUpdate& metricsUpdate)
+                                        const VSilKit::MetricsUpdate& metricsUpdate)
 {
     Dump("metrics", [&](auto& out) {
         out << R"(,"simulation":)" << JsonString{simulationName} << R"(,"origin":)" << JsonString{origin}

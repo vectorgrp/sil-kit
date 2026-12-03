@@ -42,7 +42,8 @@ Logging:
   - Type: File
     Format: Simple
     Level: Debug
-    LogName: )" + logName + "\n" + middleware;
+    LogName: )"
+           + logName + "\n" + middleware;
 }
 
 // Connects two participants to a registry and returns the log of the first one.

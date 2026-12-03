@@ -686,8 +686,9 @@ TEST_F(Test_SessionPlacement, required_participant_cannot_go_back_to_an_unstarte
     Join(controller1);
     SendWorkflowConfiguration(controller1, {"A", "B"});
     EXPECT_CALL(_logger, ProcessLoggerMessage(testing::_)).Times(testing::AnyNumber());
-    EXPECT_CALL(_logger, ProcessLoggerMessage(ALoggerMessageWith(
-                            Level::Warn, "Generation 2 in simulation 'Sim' supersedes generation 1 before it started")))
+    EXPECT_CALL(_logger,
+                ProcessLoggerMessage(ALoggerMessageWith(
+                    Level::Warn, "Generation 2 in simulation 'Sim' supersedes generation 1 before it started")))
         .Times(1);
     Join(a2);
     Join(b2);
@@ -698,8 +699,9 @@ TEST_F(Test_SessionPlacement, required_participant_cannot_go_back_to_an_unstarte
     ASSERT_TRUE(GenerationHasStarted(2));
     ASSERT_FALSE(GenerationHasStarted(1));
 
-    EXPECT_CALL(_logger, ProcessLoggerMessage(ALoggerMessageWith(
-                            Level::Warn, "Generation 3 in simulation 'Sim' supersedes generation 2 before it started")))
+    EXPECT_CALL(_logger,
+                ProcessLoggerMessage(ALoggerMessageWith(
+                    Level::Warn, "Generation 3 in simulation 'Sim' supersedes generation 2 before it started")))
         .Times(0);
     Leave(b1);
     Leave(b2);

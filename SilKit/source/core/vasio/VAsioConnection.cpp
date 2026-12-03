@@ -1289,8 +1289,8 @@ void VAsioConnection::AssociateParticipantNameAndPeer(const std::string& simulat
     peer->InitializeMetrics(_metricsManager);
 }
 
-auto VAsioConnection::FindPeerForRequester(const IVAsioPeer* requester,
-                                           const std::string& participantName) const -> IVAsioPeer*
+auto VAsioConnection::FindPeerForRequester(const IVAsioPeer* requester, const std::string& participantName) const
+    -> IVAsioPeer*
 {
     return FindPeer(requester->GetSimulationName(), GenerationOf(*requester), participantName);
 }

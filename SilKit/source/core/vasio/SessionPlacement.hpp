@@ -66,7 +66,8 @@ private:
     auto SelectGeneration(const std::string& participantName, const Snapshot& registered) const
         -> std::optional<uint64_t>;
 
-    auto GetOrCreateGeneration(const IServiceEndpoint* from, const Snapshot& registered) -> std::pair<uint64_t, Generation*>;
+    auto GetOrCreateGeneration(const IServiceEndpoint* from, const Snapshot& registered)
+        -> std::pair<uint64_t, Generation*>;
     auto GetOrCreateGeneration(uint64_t generationNumber) -> Generation&;
 
     void UpdateGenerationState(uint64_t generationNumber, Generation& generation, bool systemStateChanged);
