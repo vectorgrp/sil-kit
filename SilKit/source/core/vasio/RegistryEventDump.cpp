@@ -2,17 +2,20 @@
 //
 // SPDX-License-Identifier: MIT
 
-#include "RegistryEventListener.hpp"
+#include "RegistryEventDump.hpp"
 
 #include <chrono>
 #include <cstdio>
 #include <exception>
-#include <iostream>
 #include <locale>
+#include <ostream>
 #include <sstream>
 #include <string_view>
 
 #include "silkit/services/orchestration/string_utils.hpp"
+
+namespace SilKit {
+namespace Core {
 
 namespace {
 
@@ -45,34 +48,6 @@ struct JsonString
     }
 };
 
-template <typename Writer>
-void Dump(const char* event, Writer write) noexcept
-{
-    try
-    {
-        std::ostringstream line;
-        line.imbue(std::locale::classic());
-        line << R"({"source":"silkit_registry","version":1,"type":)" << JsonString{event};
-        write(line);
-        line << "}\n";
-        std::cout << line.str() << std::flush;
-        if (!std::cout)
-        {
-            throw std::ios_base::failure{"stdout write failed"};
-        }
-    }
-    catch (const std::exception& error)
-    {
-        std::fprintf(stderr, "registry-listener: cannot dump %s: %s\n", event, error.what());
-        std::terminate();
-    }
-    catch (...)
-    {
-        std::fprintf(stderr, "registry-listener: unknown failure dumping %s\n", event);
-        std::terminate();
-    }
-}
-
 auto Context(std::ostream& out, const std::string& simulationName, const std::string& participantName) -> std::ostream&
 {
     return out << R"(,"simulation":)" << JsonString{simulationName} << R"(,"name":)" << JsonString{participantName};
@@ -90,54 +65,115 @@ auto Generation(std::ostream& out, std::optional<uint64_t> generation) -> std::o
 
 } // namespace
 
-void RegistryEventListener::OnLoggerCreated(SilKit::Services::Logging::ILoggerInternal*)
+RegistryEventDump::RegistryEventDump(std::ostream& out, IRegistryEventListener* next)
+    : _out{&out}
+    , _next{next}
+{
+}
+
+template <typename Writer>
+void RegistryEventDump::Dump(const char* event, Writer write)
+{
+    if (_failed)
+    {
+        return;
+    }
+    try
+    {
+        std::ostringstream line;
+        line.imbue(std::locale::classic());
+        line << R"({"source":"silkit_registry","version":1,"type":)" << JsonString{event};
+        write(line);
+        line << "}\n";
+        *_out << line.str() << std::flush;
+    }
+    catch (const std::exception&)
+    {
+        _out->setstate(std::ios_base::badbit);
+    }
+    if (!*_out)
+    {
+        _failed = true;
+        std::fprintf(stderr, "registry event dump: cannot write %s, disabling the dump\n", event);
+    }
+}
+
+void RegistryEventDump::OnLoggerCreated(Services::Logging::ILoggerInternal* logger)
 {
     Dump("logger_created", [](auto&) {});
+    if (_next != nullptr)
+    {
+        _next->OnLoggerCreated(logger);
+    }
 }
 
-void RegistryEventListener::OnRegistryUri(const std::string& registryUri)
+void RegistryEventDump::OnRegistryUri(const std::string& registryUri)
 {
     Dump("registry_uri", [&](auto& out) { out << R"(,"uri":)" << JsonString{registryUri}; });
+    if (_next != nullptr)
+    {
+        _next->OnRegistryUri(registryUri);
+    }
 }
 
-void RegistryEventListener::OnGenerationCreated(const std::string& simulationName, uint64_t generation)
+void RegistryEventDump::OnGenerationCreated(const std::string& simulationName, uint64_t generation)
 {
     Dump("generation_created", [&](auto& out) {
         out << R"(,"simulation":)" << JsonString{simulationName} << R"(,"generation":)" << generation;
     });
+    if (_next != nullptr)
+    {
+        _next->OnGenerationCreated(simulationName, generation);
+    }
 }
 
-void RegistryEventListener::OnGenerationStateChanged(const std::string& simulationName, uint64_t generation,
-                                                   SilKit::Services::Orchestration::SystemState state)
+void RegistryEventDump::OnGenerationStateChanged(const std::string& simulationName, uint64_t generation,
+                                                   Services::Orchestration::SystemState state)
 {
     Dump("generation_state_changed", [&](auto& out) {
         out << R"(,"simulation":)" << JsonString{simulationName} << R"(,"generation":)" << generation
-            << R"(,"state":)" << JsonString{SilKit::Services::Orchestration::to_string(state)};
+            << R"(,"state":)" << JsonString{Services::Orchestration::to_string(state)};
     });
+    if (_next != nullptr)
+    {
+        _next->OnGenerationStateChanged(simulationName, generation, state);
+    }
 }
 
-void RegistryEventListener::OnGenerationRemoved(const std::string& simulationName, uint64_t generation)
+void RegistryEventDump::OnGenerationRemoved(const std::string& simulationName, uint64_t generation)
 {
     Dump("generation_removed", [&](auto& out) {
         out << R"(,"simulation":)" << JsonString{simulationName} << R"(,"generation":)" << generation;
     });
+    if (_next != nullptr)
+    {
+        _next->OnGenerationRemoved(simulationName, generation);
+    }
 }
 
-void RegistryEventListener::OnParticipantConnected(const std::string& simulationName, const std::string& participantName,
+void RegistryEventDump::OnParticipantConnected(const std::string& simulationName, const std::string& participantName,
                                                   std::optional<uint64_t> generation)
 {
     Dump("participant_connected", [&](auto& out) { Generation(Context(out, simulationName, participantName), generation); });
+    if (_next != nullptr)
+    {
+        _next->OnParticipantConnected(simulationName, participantName, generation);
+    }
 }
 
-void RegistryEventListener::OnParticipantDisconnected(const std::string& simulationName, const std::string& participantName,
+void RegistryEventDump::OnParticipantDisconnected(const std::string& simulationName, const std::string& participantName,
                                                      std::optional<uint64_t> generation)
 {
     Dump("participant_disconnected", [&](auto& out) { Generation(Context(out, simulationName, participantName), generation); });
+    if (_next != nullptr)
+    {
+        _next->OnParticipantDisconnected(simulationName, participantName, generation);
+    }
 }
 
-void RegistryEventListener::OnRequiredParticipantsUpdate(
+void RegistryEventDump::OnRequiredParticipantsUpdate(
     const std::string& simulationName, const std::string& participantName,
-    SilKit::Util::Span<const std::string> requiredParticipantNames, std::optional<uint64_t> generation)
+    Util::Span<const std::string> requiredParticipantNames, std::optional<uint64_t> generation)
 {
     Dump("required_participants", [&](auto& out) {
         Generation(Context(out, simulationName, participantName), generation) << R"(,"required":[)";
@@ -149,26 +185,34 @@ void RegistryEventListener::OnRequiredParticipantsUpdate(
         }
         out << ']';
     });
+    if (_next != nullptr)
+    {
+        _next->OnRequiredParticipantsUpdate(simulationName, participantName, requiredParticipantNames, generation);
+    }
 }
 
-void RegistryEventListener::OnParticipantStatusUpdate(
+void RegistryEventDump::OnParticipantStatusUpdate(
     const std::string& simulationName, const std::string& participantName,
-    const SilKit::Services::Orchestration::ParticipantStatus& participantStatus, std::optional<uint64_t> generation)
+    const Services::Orchestration::ParticipantStatus& participantStatus, std::optional<uint64_t> generation)
 {
     Dump("participant_status", [&](auto& out) {
         Generation(Context(out, simulationName, participantName), generation)
-            << R"(,"state":)" << JsonString{SilKit::Services::Orchestration::to_string(participantStatus.state)}
+            << R"(,"state":)" << JsonString{Services::Orchestration::to_string(participantStatus.state)}
             << R"(,"enter_reason":)" << JsonString{participantStatus.enterReason}
             << R"(,"enter_time_ns":)"
             << std::chrono::duration_cast<std::chrono::nanoseconds>(participantStatus.enterTime.time_since_epoch()).count()
             << R"(,"refresh_time_ns":)"
             << std::chrono::duration_cast<std::chrono::nanoseconds>(participantStatus.refreshTime.time_since_epoch()).count();
     });
+    if (_next != nullptr)
+    {
+        _next->OnParticipantStatusUpdate(simulationName, participantName, participantStatus, generation);
+    }
 }
 
-void RegistryEventListener::OnServiceDiscoveryEvent(
+void RegistryEventDump::OnServiceDiscoveryEvent(
     const std::string& simulationName, const std::string& participantName,
-    const SilKit::Core::Discovery::ServiceDiscoveryEvent& serviceDiscoveryEvent)
+    const Discovery::ServiceDiscoveryEvent& serviceDiscoveryEvent)
 {
     Dump("service_discovery", [&](auto& out) {
         const auto& service = serviceDiscoveryEvent.serviceDescriptor;
@@ -190,9 +234,13 @@ void RegistryEventListener::OnServiceDiscoveryEvent(
         }
         out << "}}";
     });
+    if (_next != nullptr)
+    {
+        _next->OnServiceDiscoveryEvent(simulationName, participantName, serviceDiscoveryEvent);
+    }
 }
 
-void RegistryEventListener::OnMetricsUpdate(const std::string& simulationName, const std::string& origin,
+void RegistryEventDump::OnMetricsUpdate(const std::string& simulationName, const std::string& origin,
                                           const VSilKit::MetricsUpdate& metricsUpdate)
 {
     Dump("metrics", [&](auto& out) {
@@ -207,4 +255,11 @@ void RegistryEventListener::OnMetricsUpdate(const std::string& simulationName, c
         }
         out << ']';
     });
+    if (_next != nullptr)
+    {
+        _next->OnMetricsUpdate(simulationName, origin, metricsUpdate);
+    }
 }
+
+} // namespace Core
+} // namespace SilKit

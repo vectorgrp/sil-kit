@@ -9,6 +9,8 @@ add_library(O_SilKit_Core_VAsio OBJECT
     VAsioConnection.cpp
 
     IRegistryEventListener.hpp
+    RegistryEventDump.hpp
+    RegistryEventDump.cpp
     SessionPlacement.hpp
     SessionPlacement.cpp
     VAsioRegistry.hpp
@@ -92,8 +94,10 @@ add_silkit_test_to_executable(SilKitUnitTests
     LIBS S_SilKitImpl
     TESTSUITE_NAME
         Test_VAsioRegistrySimulations
+        Test_VAsioRegistryEventDump
         DisabledNames/Test_VAsioRegistryLegacy
 )
+add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_RegistryEventDump.cpp LIBS S_SilKitImpl)
 add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_SessionPlacement.cpp LIBS S_SilKitImpl)
 
 add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_VAsioSerdes.cpp LIBS S_SilKitImpl)
