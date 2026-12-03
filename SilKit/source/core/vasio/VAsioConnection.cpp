@@ -1521,7 +1521,7 @@ void VAsioConnection::SendProxyPeerShutdownNotification(IVAsioPeer* peer)
     {
         auto destinationPeer{FindPeerForRequester(peer, destination)};
 
-        // if a destination participant name has no associated peer, ignore it, it was already been disconnected
+        // if a destination participant name has no associated peer, ignore it, it has already disconnected
         if (destinationPeer == nullptr)
         {
             continue;
