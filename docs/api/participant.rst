@@ -30,6 +30,8 @@ configuration, a participant name and optionally the URI of the registry:
 .. doxygenfunction:: SilKit::CreateParticipant(std::shared_ptr<SilKit::Config::IParticipantConfiguration> participantConfig, const std::string &participantName) -> std::unique_ptr<IParticipant>
 .. doxygenfunction:: SilKit::CreateParticipant(std::shared_ptr<SilKit::Config::IParticipantConfiguration> participantConfig, const std::string &participantName, const std::string &registryUri) -> std::unique_ptr<IParticipant>
 
+When supplying ``registryUri``, follow the :ref:`registry URI path reservation <sec:registry-uri-reservation>`.
+
 .. _sec:iparticipant-api:
 
 IParticipant API
