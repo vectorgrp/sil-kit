@@ -195,6 +195,12 @@ void SessionPlacement::OnWorkflow(const IServiceEndpoint* from,
     if (!_workflowContract.has_value())
     {
         _workflowContract = WorkflowContract{controllerName, std::move(requiredParticipantNames)};
+        _logger->MakeMessage(Log::Level::Debug, TopicOf(*this))
+            .SetMessage("Pinned workflow for simulation '{}' in generation {}: system controller '{}' with "
+                        "required participants [{}]",
+                        _simulationName, *generationNumber, _workflowContract->controllerName,
+                        fmt::join(_workflowContract->requiredParticipantNames, ", "))
+            .Dispatch();
     }
 
     const auto [number, generation] = GetOrCreateGeneration(from, registered);
@@ -220,6 +226,10 @@ void SessionPlacement::OnPeerLeaving(const IVAsioPeer* peer, bool isLastInGenera
     if (isLastInGeneration)
     {
         _generations.erase(*generationNumber);
+        _logger->MakeMessage(Log::Level::Debug, TopicOf(*this))
+            .SetMessage("Removed generation {} from simulation '{}'", *generationNumber, _simulationName)
+            .Dispatch();
+
         if (_registryEventListener != nullptr)
         {
             _registryEventListener->OnGenerationRemoved(_simulationName, *generationNumber);
