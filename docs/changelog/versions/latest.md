@@ -16,3 +16,6 @@
 ## Fixed
 
 - LIN: `SendDynamicResponse` now throws a `SilKit::StateError`, as documented, if the controller was not initialized using `InitDynamic`. Previously, the call was silently processed.
+- LIN: Calling a master-only method on a slave, or a method that is not available after `InitDynamic`, now throws a
+  `SilKit::StateError` (`SilKit_ReturnCode_WRONGSTATE` in the C API), as documented. Previously, a plain
+  `SilKit::SilKitError` was thrown (`SilKit_ReturnCode_UNSPECIFIEDERROR`).

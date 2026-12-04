@@ -143,7 +143,7 @@ void LinController::ThrowIfNotMaster(const std::string& callingMethodName) const
         _logger->MakeMessage(Logging::Level::Error, TopicOf(*this))
             .SetMessage(errorMsg)
             .Dispatch();
-        throw SilKitError{errorMsg};
+        throw SilKit::StateError{errorMsg};
     }
 }
 
@@ -155,7 +155,7 @@ void LinController::ThrowIfDynamic(const std::string& callingMethodName) const
         _logger->MakeMessage(Logging::Level::Error, TopicOf(*this))
             .SetMessage(errorMsg)
             .Dispatch();
-        throw SilKitError{errorMsg};
+        throw SilKit::StateError{errorMsg};
     }
 }
 
