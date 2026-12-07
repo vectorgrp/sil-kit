@@ -983,7 +983,7 @@ TEST_F(Test_LinControllerTrivialSim, get_slave_configuration)
     master.ReceiveMsg(&slave2, ToWire(slaveConfig));
 
     EXPECT_THAT(master.GetSlaveConfiguration().respondingLinIds, ElementsAre(LinId{19}));
-    EXPECT_THROW(slave1.GetSlaveConfiguration(), SilKit::SilKitError);
+    EXPECT_THROW(slave1.GetSlaveConfiguration(), SilKit::StateError);
 }
 
 // Removed GoToSleep, Wakeup and SlaveConfiguration handlers are no longer called, and removing unknown handlers
@@ -1045,6 +1045,35 @@ TEST_F(Test_LinControllerTrivialSim, removed_frame_header_handler_is_not_called)
     EXPECT_EQ(numHeaderEvents, 1);
 
     EXPECT_NO_THROW(slave1.RemoveFrameHeaderHandler(handlerId));
+}
+
+// SendDynamicResponse throws a StateError if the controller was not initialized using InitDynamic, including when it
+// was not initialized at all.
+TEST_F(Test_LinControllerTrivialSim, send_dynamic_response_throws_if_not_dynamic)
+{
+    const auto frame = MakeFrame(17, LinChecksumModel::Enhanced, 4);
+
+    EXPECT_THROW(master.SendDynamicResponse(frame), SilKit::StateError);
+
+    master.Init(MakeControllerConfig(LinControllerMode::Master));
+    EXPECT_THROW(master.SendDynamicResponse(frame), SilKit::StateError);
+}
+
+// Master-only methods throw a StateError on a slave, and methods that are not available in dynamic response mode throw
+// a StateError after InitDynamic, as documented in ILinController.
+TEST_F(Test_LinControllerTrivialSim, throws_state_error_if_not_master_or_dynamic)
+{
+    slave1.Init(MakeControllerConfig(LinControllerMode::Slave));
+    EXPECT_THROW(slave1.SendFrame(MakeFrame(17), LinFrameResponseType::MasterResponse), SilKit::StateError);
+    EXPECT_THROW(slave1.SendFrameHeader(17), SilKit::StateError);
+    EXPECT_THROW(slave1.GoToSleep(), SilKit::StateError);
+
+    SilKit::Experimental::Services::Lin::LinControllerDynamicConfig config{};
+    config.controllerMode = LinControllerMode::Master;
+    master.InitDynamic(config);
+    EXPECT_THROW(master.SendFrame(MakeFrame(17), LinFrameResponseType::MasterResponse), SilKit::StateError);
+    EXPECT_THROW(master.UpdateTxBuffer(MakeFrame(17)), SilKit::StateError);
+    EXPECT_THROW(master.SetFrameResponse({}), SilKit::StateError);
 }
 
 ////////////
