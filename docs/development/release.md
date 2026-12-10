@@ -25,6 +25,13 @@ The archived heading keeps the release date already in `latest.md`, or gets toda
 still says `UNRELEASED` (`--date YYYY-MM-DD` overrides either). Review with `git diff`,
 commit as `version: bump to X.Y.Z`, and open a PR to merge the commit to main.
 
+## After the release: the Docker sample
+
+`Demos/docker/Dockerfile` downloads a release package. Once a release is published, set its
+`SILKIT_VERSION` to the new version and `SILKIT_SHA256` to the checksum of
+`SilKit-<version>-ubuntu-24.04-x86_64-gcc.zip` from the release's `SHA256` file. The
+`Demos in Docker` workflow runs on that change and checks the new package.
+
 ## Build identity
 
 The git hash, build number and pre-release suffix describe a *build*. The header only
