@@ -29,11 +29,17 @@ The SIL Kit Project
 | |VectorSite| |SynopsysSite|
 
 The SIL Kit is an open-source library for connecting Software-in-the-Loop Environments.
+
+.. image:: docs/images/sil-kit-overview.svg
+   :alt: SIL Kit drawn as a bus bar carrying CAN, Ethernet, LIN, FlexRay, publish/subscribe, RPC, time synchronization and lifecycle. Connected above: simulation and test tools, simulation models (FMUs), your application. Connected below: emulators and VMs, host devices and sockets, monitoring (SIL Kit Dashboard).
+   :width: 800
+
 This README is intended to provide you with quick start on how to build the SIL Kit.
 
-For documentation on using the SIL Kit, see the HTML documentation,
-which can be generated when building the SIL Kit (cf. Customizing the
-Build) and is provided in pre-built form with the SIL Kit packages.
+For documentation on using the SIL Kit, see the `HTML documentation
+<https://vectorgrp.github.io/sil-kit-docs/main/>`_ online. It can also be generated
+when building the SIL Kit (cf. Customizing the Build) and is provided in
+pre-built form with the SIL Kit packages.
 
 The SIL Kit source and documentation is licensed under a permissible open
 source license, see LICENSE file. For licenses of third party dependencies,
