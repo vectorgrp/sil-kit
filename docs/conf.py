@@ -15,6 +15,7 @@
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 
 import os
+import shutil
 import sys
 import sphinx_rtd_theme
 
@@ -106,6 +107,31 @@ html_static_path = ['_static']
 html_css_files = [
     'custom.css'
 ]
+
+# Only the "View page source" link needs the copies of the sources; search
+# reads the HTML pages.
+html_copy_source = False
+
+
+def remove_unused_theme_fonts(app, exception):
+    """sphinx_rtd_theme ships fonts that browsers never load: its CSS doesn't
+    reference _static/fonts/ at all, and next to the woff2 files in
+    _static/css/fonts/, which every current browser picks, it lists woff,
+    ttf, eot and svg as fallbacks."""
+    if exception is not None or app.builder.format != 'html':
+        return
+    static_dir = os.path.join(app.outdir, '_static')
+    shutil.rmtree(os.path.join(static_dir, 'fonts'), ignore_errors=True)
+    css_fonts_dir = os.path.join(static_dir, 'css', 'fonts')
+    if not os.path.isdir(css_fonts_dir):
+        return
+    for name in os.listdir(css_fonts_dir):
+        if not name.endswith('.woff2'):
+            os.remove(os.path.join(css_fonts_dir, name))
+
+
+def setup(app):
+    app.connect('build-finished', remove_unused_theme_fonts)
 
 # -- Options for MyST --------------------------------------------------------
 

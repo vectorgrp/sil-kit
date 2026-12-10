@@ -22,7 +22,7 @@ Architecture
 
 The |ProductName| implements a layered architecture:
 
-.. figure:: ../_static/SilKitArchitecture.svg
+.. figure:: ../images/SilKitArchitecture.svg
     :width: 800
 
 |

@@ -243,11 +243,6 @@ void LifecycleService::Stop(std::string reason)
     _participant->ExecuteDeferred([this, reason] { _lifecycleManager.Stop(reason); });
 }
 
-void LifecycleService::Restart(std::string /*reason*/)
-{
-    throw SilKitError("Restarting is currently not supported.");
-}
-
 void LifecycleService::SetLifecycleConfiguration(LifecycleConfiguration startConfiguration)
 {
     _operationMode = startConfiguration.operationMode;
@@ -602,9 +597,14 @@ void LifecycleService::SetTimeSyncActive(bool isTimeSyncActive)
     _timeSyncActive = isTimeSyncActive;
 }
 
-bool LifecycleService::IsTimeSyncActive() const
+auto LifecycleService::IsTimeSyncActive() const -> bool
 {
     return _timeSyncActive;
+}
+
+auto LifecycleService::IsLifecycleStarted() const -> bool
+{
+    return _isLifecycleStarted;
 }
 
 void LifecycleService::SetRequiredParticipantNames(const std::vector<std::string>& requiredParticipantNames)

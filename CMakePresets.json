@@ -21,6 +21,8 @@
             "generator": "Ninja",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release",
+                "SILKIT_BUILD_DEMOS": "ON",
+                "SILKIT_BUILD_DOCS": "ON",
                 "SILKIT_BUILD_TESTS": "ON",
                 "SILKIT_BUILD_UTILITIES": "ON",
                 "SILKIT_INSTALL_SOURCE": "ON",
@@ -63,6 +65,21 @@
             "inherits": [ "debug"],
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+            }
+        },
+        {
+            "name": "coverage",
+            "description": "gcov instrumented Debug build (gcc)",
+            "inherits": [ "debug"],
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "CMAKE_C_COMPILER": "gcc",
+                "CMAKE_CXX_COMPILER": "g++",
+                "SILKIT_ENABLE_COVERAGE": "ON"
             }
         },
         {
@@ -167,6 +184,10 @@
             "configurePreset": "relwithdebinfo"
         },
         {
+            "name": "coverage",
+            "configurePreset": "coverage"
+        },
+        {
             "name": "x86-debug",
             "configurePreset": "x86-debug"
         },
@@ -221,6 +242,10 @@
         {
             "name": "relwithdebinfo",
             "configurePreset": "relwithdebinfo"
+        },
+        {
+            "name": "coverage",
+            "configurePreset": "coverage"
         },
         {
             "name": "x86-debug",

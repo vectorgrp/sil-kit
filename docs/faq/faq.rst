@@ -142,7 +142,7 @@ Unfortunately this can lead to strange characters in the command line output of 
 
 As an example, when the participant name is set to ``🚗`` (car emoji), if the output codepage is not changed to UTF-8, the output might look like this:
 
-.. figure:: ../_static/faq-example-bad-output-codepage.png
+.. figure:: ../images/faq-example-bad-output-codepage.png
    :alt: : Mangled output from |ProductName| when the output codepage is not UTF-8, and the participant name contains Unicode characters
    :align: center
    :width: 1000
@@ -151,7 +151,7 @@ As an example, when the participant name is set to ``🚗`` (car emoji), if the 
 
 If the output codepage is changed to UTF-8 (see below), the output should look like this:
 
-.. figure:: ../_static/faq-example-good-output-codepage.png
+.. figure:: ../images/faq-example-good-output-codepage.png
    :alt: : Correct output from |ProductName| when the output codepage is set to UTF-8, and the participant name contains Unicode characters
    :align: center
    :width: 1000

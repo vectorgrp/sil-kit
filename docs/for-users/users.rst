@@ -12,7 +12,7 @@ The following section explains how to bring together |ProductName| enabled appli
 
 
 .. _label:users-setup-simple-example:
-.. figure:: ../_static/simSetup_simple.svg
+.. figure:: ../images/simSetup_simple.svg
    :alt: : Simple simulation setup with two participants communicating on a network named "CAN1".
    :align: center
    :width: 800
@@ -127,7 +127,7 @@ In case both connection attempts fail, the registry will act as a proxy between 
 In the most simple case, the registry as well as all participants are running on your local machine (shown in :numref:`Figure %s <label:users-config-setup-local>`).
 
 .. _label:users-config-setup-local:
-.. figure:: ../_static/simSetup_local.svg
+.. figure:: ../images/simSetup_local.svg
    :alt: : Setup in which registry and all participants run on a local host with their default configuration.
    :align: center
    :width: 800
@@ -139,7 +139,7 @@ By default, connections to the simulation are established via TCP on the 'localh
 :numref:`Figure %s <label:users-config-setup-remote-autonomous>` displays a simulation where the registry runs on a different machine and the participants are reconfigured to connect to it.
 
 .. _label:users-config-setup-remote-autonomous:
-.. figure:: ../_static/simSetup_remote_autonomous.svg
+.. figure:: ../images/simSetup_remote_autonomous.svg
    :alt: : A simulation setup in which the registry is running on a remote machine.
    :align: center
    :width: 800
@@ -154,7 +154,7 @@ For that reason, participants may explicitly configure the listening port (or po
 :numref:`Figure %s <label:users-config-setup-remote-docker>` shows a container setup in which the registry and a participant run inside a docker runtime but on separate containers and one more participant connects from outside of the runtime.
 
 .. _label:users-config-setup-remote-docker:
-.. figure:: ../_static/simSetup_remote_docker.svg
+.. figure:: ../images/simSetup_remote_docker.svg
    :alt: : Docker setup with a SIL Kit Registry and a participant running in separate containers and another participant connecting from outside the runtime. The runtime is running on the local host.
    :align: center
    :width: 1200
@@ -185,7 +185,7 @@ For example, a user may need to modify an already existing participant to use a 
 To address this, the user can provide a configuration file, which contains the needed changes (see :numref:`Figure %s <label:users-config-config-reconfigured>`).
 
 .. _label:users-config-config-original:
-.. figure:: ../_static/configuration_original.svg
+.. figure:: ../images/configuration_original.svg
    :alt: : Faulty simulation setup with two participants that have the same name and a mismatch in their bus network names.
    :align: center
    :width: 800
@@ -195,7 +195,7 @@ To address this, the user can provide a configuration file, which contains the n
 |
 
 .. _label:users-config-config-reconfigured:
-.. figure:: ../_static/configuration_reconfigured.svg
+.. figure:: ../images/configuration_reconfigured.svg
    :alt: : Setup from :numref:`Figure %s <label:users-config-config-original>` in which the left participant was reconfigured via a configuration file.
    :align: center
    :width: 800
