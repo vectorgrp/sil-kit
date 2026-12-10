@@ -26,6 +26,7 @@ namespace fs = std::filesystem;
 
 using VSilKit::FromLocalSocketPath;
 using VSilKit::LocalSocketGuard;
+using VSilKit::MakeLocalSocketPath;
 using VSilKit::SweepStaleLocalSockets;
 using VSilKit::ToLocalSocketPath;
 
@@ -189,6 +190,42 @@ TEST_F(Test_LocalSocketGuard, guard_works_with_non_ascii_path)
     }
 
     EXPECT_FALSE(Exists(path));
+
+    std::error_code errorCode;
+    fs::remove(subdirectory, errorCode);
+}
+
+// Runs on all platforms, no files are created.
+TEST(Test_LocalSocketPath, socket_path_is_rejected_if_too_long)
+{
+    // Default file name length: 10 characters of the participant name, 16 hex digits, '.silkit'.
+    const std::string fileName = "SilKitRegi0123456789abcdef.silkit";
+
+    const auto shortDirectory = fs::temp_directory_path().root_path() / "sk";
+    EXPECT_TRUE(MakeLocalSocketPath(shortDirectory, fileName).has_value());
+
+    const auto longDirectory = shortDirectory / std::string(120, 'x');
+    EXPECT_FALSE(MakeLocalSocketPath(longDirectory, fileName).has_value());
+}
+
+TEST_F(Test_LocalSocketGuard, socket_path_of_non_ascii_directory_can_be_bound)
+{
+    // AF_UNIX on Windows reads socket paths as UTF-8. The CJK character is not representable in common ANSI code pages.
+    const auto subdirectory = directory / fs::path{L"\u00e4\u4e2d"};
+    ASSERT_TRUE(fs::create_directory(subdirectory));
+
+    const auto path = MakeLocalSocketPath(subdirectory, "bound.silkit");
+    ASSERT_TRUE(path.has_value());
+
+    {
+        asio::io_context ioContext;
+        auto acceptor = Listen(ioContext, *path);
+        EXPECT_TRUE(Exists(*path));
+        EXPECT_TRUE(CanConnect(*path));
+    }
+
+    VSilKit::RemoveLocalSocketFile(*path);
+    EXPECT_FALSE(Exists(*path));
 
     std::error_code errorCode;
     fs::remove(subdirectory, errorCode);

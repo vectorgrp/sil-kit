@@ -7,6 +7,8 @@
 #include "services/logging/ILoggerInternal.hpp"
 #include "services/logging/LoggerMessage.hpp"
 
+#include "asio.hpp"
+
 #include <memory>
 #include <mutex>
 #include <system_error>
@@ -49,6 +51,24 @@ auto FromLocalSocketPath(const std::string& socketPath) -> fs::path
 #else
     return fs::path{socketPath};
 #endif
+}
+
+auto MakeLocalSocketPath(const fs::path& directory, const std::string& fileName) noexcept -> std::optional<std::string>
+{
+    try
+    {
+        auto socketPath = ToLocalSocketPath(directory / fileName);
+
+        // throws name_too_long if the path does not fit into sockaddr_un
+        asio::local::stream_protocol::endpoint endpoint;
+        endpoint.path(socketPath);
+
+        return socketPath;
+    }
+    catch (...)
+    {
+        return std::nullopt;
+    }
 }
 
 void RemoveLocalSocketFile(const std::string& socketPath) noexcept

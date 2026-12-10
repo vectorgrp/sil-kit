@@ -31,6 +31,11 @@ auto ToLocalSocketPath(const std::filesystem::path& path) -> std::string;
 //! ToLocalSocketPath. May throw if the socket path is not valid UTF-8 on Windows.
 auto FromLocalSocketPath(const std::string& socketPath) -> std::filesystem::path;
 
+//! Forms the local-domain socket path of fileName in directory. Returns nullopt if the path does not fit into a
+//! socket address (about 108 bytes) or cannot be converted. Never throws.
+auto MakeLocalSocketPath(const std::filesystem::path& directory, const std::string& fileName) noexcept
+    -> std::optional<std::string>;
+
 //! Removes the socket file at socketPath, if any. Never throws.
 void RemoveLocalSocketFile(const std::string& socketPath) noexcept;
 

@@ -82,19 +82,24 @@ auto makeLocalEndpoint(const std::string& participantName, const SilKit::Core::P
     const auto unique_id =
         std::hash<std::string>{}(participantName + std::to_string(id) + uniqueValue + fs::current_path().string());
 
+    std::filesystem::path directory;
     try
     {
-        const auto path =
-            VSilKit::DefaultLocalSocketDirectory() / fmt::format("{}{:x}.silkit", bounded_name, unique_id);
-
-        // throws name_too_long if the path does not fit into sockaddr_un
-        result.path(VSilKit::ToLocalSocketPath(path));
-        return result;
+        directory = VSilKit::DefaultLocalSocketDirectory();
     }
     catch (const std::system_error&)
     {
         return std::nullopt;
     }
+
+    const auto path = VSilKit::MakeLocalSocketPath(directory, fmt::format("{}{:x}.silkit", bounded_name, unique_id));
+    if (!path)
+    {
+        return std::nullopt;
+    }
+
+    result.path(*path);
+    return result;
 }
 
 // end point to string conversions
