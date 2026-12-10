@@ -272,6 +272,13 @@ Parameters
     * ``--network <name>``
       Name of the FlexRay network to use. 
       Defaults to 'PowerTrain1'.
+    * ``--no-wakeup`` (Node0 only)
+      Do not send a wakeup pattern before startup.
+      In POC state Ready, the node allows coldstart and runs directly.
+    * ``--no-tx-buffers`` (Node0 only)
+      Configure no Tx buffers and send no payload; the node still sends its key slot.
+      Tx buffers from the participant configuration get no payload either.
+      See :ref:`sec:flexray-coldstart-helper`.
 System Example
     Run the following commands in separate terminals:
 
@@ -297,6 +304,42 @@ System Example
 Notes
     * The FlexRay demo requires the usage of the SIL Kit Network Simulator and virtual time synchronization.
     * It takes about 65ms (virtual time) until the starting the FlexRay cycle has started and the first FlexRay messages are transmitted.
+
+.. _sec:flexray-coldstart-helper:
+
+Node0 as a coldstart helper
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A FlexRay cluster only starts when at least two coldstart nodes send startup frames.
+A setup with a single coldstart node, for example a tool that supports one key slot, and nodes that only integrate does not start:
+the Network Simulator warns ``Only 1 cold-starting slot``, and the nodes stay in POC state Startup.
+``SilKitDemoFlexrayNode0`` can add the missing coldstart node, configured from outside:
+
+* The participant configuration sets all FlexRay parameters.
+  The sample ``configs/FlexrayColdstartHelper.silkit.yaml`` makes the controller ``FlexrayController1`` a coldstart and sync node in key slot 20 of the demo's cluster.
+  For your own cluster, replace the cluster parameters and the node's channel and timing parameters with your cluster's values, set ``Network``, and choose a key slot that no other node and no Tx buffer uses.
+  ``ClusterParameters`` and ``NodeParameters`` each replace the demo's values as a whole, so every key must be present.
+  The node logs a warning (``Discarded user-defined configuration``) for each block it takes from the participant configuration; this is expected.
+* ``--no-wakeup`` skips the wakeup: the node calls ``AllowColdstart()`` and ``Run()`` whenever it is in POC state Ready.
+* ``--no-tx-buffers`` drops the demo's Tx buffers and payload.
+  The Network Simulator sends the key slot in every cycle, as a null frame with the startup and sync bits set.
+
+If no other node can start the cluster, the helper can act as two coldstart nodes in two-key-slot mode:
+set ``pTwoKeySlotMode: 1`` and ``pSecondKeySlotId`` to a second free static slot, and add a Tx buffer for that slot, as shown in the sample.
+Alternatively, run two helpers with different participant names and key slots.
+
+Example with the demo's Node1 as the only other coldstart node, after starting the registry and the Network Simulator as above:
+
+.. parsed-literal::
+
+   # Node 1:
+   |DemoDir|/SilKitDemoFlexrayNode1
+
+   # Coldstart helper:
+   |DemoDir|/SilKitDemoFlexrayNode0 --name ColdstartHelper --config ./SilKit-Demos/configs/FlexrayColdstartHelper.silkit.yaml --no-wakeup --no-tx-buffers
+
+   # System Controller:
+   |SystemController| Node1 ColdstartHelper NetworkSimulator
 
 .. _sec:pubsub-demo:
 
