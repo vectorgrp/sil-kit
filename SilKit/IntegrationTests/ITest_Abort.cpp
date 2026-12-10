@@ -4,6 +4,7 @@
 
 #include "ITest_MultiThreadedParticipants.hpp"
 
+#include <atomic>
 #include <list>
 #include <vector>
 
@@ -325,6 +326,116 @@ TEST_F(ITest_Abort, test_Abort_Communication_Ready_Simulation_Sync)
 
     monitorParticipants.front().i.stopRequested = true;
     JoinParticipantThreads(_participantThreads_Async_Autonomous);
+
+    // Expect shutdown state, which should happen after the abort handlers are called.
+    for (const auto& participant : monitorParticipants.front().CopyMonitoredParticipantStates())
+    {
+        if (participant.first != "MonitorParticipant1")
+        {
+            EXPECT_EQ(participant.second, ParticipantState::Shutdown);
+        }
+    }
+
+    StopRegistry();
+}
+
+// Aborting while the system controller waits for its async CommunicationReadyHandler to be completed
+// shuts down all participants without errors.
+TEST_F(ITest_Abort, test_Abort_Pending_Async_Communication_Ready_Sync)
+{
+    RunRegistry();
+
+    std::list<TestParticipant> syncParticipants;
+    syncParticipants.push_back({"SyncParticipant1", TimeMode::Sync, OperationMode::Coordinated});
+    syncParticipants.push_back({"SyncParticipant2", TimeMode::Sync, OperationMode::Coordinated});
+
+    // The system controller never completes its async CommunicationReadyHandler, so it is stuck in
+    // CommunicationInitialized (no handler executing) when the abort arrives. Everybody else is somewhere
+    // between CommunicationInitialized and ReadyToRun.
+    int size = static_cast<int>(syncParticipants.size() + 1); // include system controller
+    int requiredParticipantsSize = static_cast<int>(syncParticipants.size());
+    // Each participant aborts exactly once, in either of the states
+    std::atomic<int> numAbortHandlerCalls{0};
+    const auto countAbortHandlerCall = [&numAbortHandlerCalls](ParticipantState) { ++numAbortHandlerCalls; };
+    EXPECT_CALL(callbacks, AbortHandler(ParticipantState::CommunicationInitialized))
+        .Times(Between(1, size))
+        .WillRepeatedly(countAbortHandlerCall);
+    EXPECT_CALL(callbacks, AbortHandler(ParticipantState::ReadyToRun))
+        .Times(Between(0, requiredParticipantsSize))
+        .WillRepeatedly(countAbortHandlerCall);
+    EXPECT_CALL(callbacks, ParticipantStateHandler(ParticipantState::Shutdown)).Times(size);
+    EXPECT_CALL(callbacks, ParticipantStateHandler(ParticipantState::Error)).Times(0);
+    EXPECT_CALL(callbacks, ParticipantStateHandler(ParticipantState::Invalid)).Times(0);
+
+    EXPECT_CALL(callbacks, ParticipantStateHandler(ParticipantState::ServicesCreated)).Times(size);
+    EXPECT_CALL(callbacks, ParticipantStateHandler(ParticipantState::CommunicationInitializing)).Times(size);
+    EXPECT_CALL(callbacks, ParticipantStateHandler(ParticipantState::CommunicationInitialized)).Times(size);
+    EXPECT_CALL(callbacks, ParticipantStateHandler(ParticipantState::ReadyToRun))
+        .Times(Between(0, requiredParticipantsSize));
+    EXPECT_CALL(callbacks, ParticipantStateHandler(ParticipantState::Running)).Times(0);
+    EXPECT_CALL(callbacks, ParticipantStateHandler(ParticipantState::Aborting)).Times(size);
+    EXPECT_CALL(callbacks, ParticipantStateHandler(ParticipantState::Stopping)).Times(0);
+    EXPECT_CALL(callbacks, ParticipantStateHandler(ParticipantState::Stopped)).Times(0);
+    EXPECT_CALL(callbacks, ParticipantStateHandler(ParticipantState::ShuttingDown)).Times(0);
+
+    std::list<TestParticipant> monitorParticipants;
+    monitorParticipants.push_back({"MonitorParticipant1", TimeMode::Async, OperationMode::Autonomous});
+    expectedReceptions = syncParticipants.size() + monitorParticipants.size();
+
+    // Start System Monitor
+    RunParticipants(monitorParticipants);
+    for (auto& p : monitorParticipants)
+    {
+        p.AwaitRunning();
+    }
+
+    // Start System Controller
+    std::vector<std::string> required{};
+    for (auto&& p : syncParticipants)
+    {
+        required.push_back(p.name);
+    }
+    auto setup = [this]() {
+        // Never call CompleteCommunicationReadyHandlerAsync
+        systemControllerParticipant.lifecycleService->SetCommunicationReadyHandlerAsync([]() {});
+    };
+    RunParticipants(syncParticipants);
+    RunSystemController(required, setup);
+
+    systemControllerParticipant.AwaitCommunicationInitialized();
+
+    // The system controller reaching CommunicationInitialized does not imply that the other participants
+    // left ServicesCreated yet. Abort only once all of them are in CommunicationInitialized or ReadyToRun.
+    const auto allSyncParticipantsCommunicationInitialized = [&monitorParticipants, &syncParticipants]() {
+        const auto states = monitorParticipants.front().CopyMonitoredParticipantStates();
+        for (const auto& p : syncParticipants)
+        {
+            const auto it = states.find(p.name);
+            if (it == states.end()
+                || (it->second != ParticipantState::CommunicationInitialized
+                    && it->second != ParticipantState::ReadyToRun))
+            {
+                return false;
+            }
+        }
+        return true;
+    };
+    const auto deadline = std::chrono::steady_clock::now() + communicationTimeout;
+    while (!allSyncParticipantsCommunicationInitialized() && std::chrono::steady_clock::now() < deadline)
+    {
+        std::this_thread::sleep_for(1ms);
+    }
+    EXPECT_TRUE(allSyncParticipantsCommunicationInitialized());
+
+    AbortSystemController();
+
+    // Wait for coordinated to end
+    JoinParticipantThreads(_participantThreads_Sync_Coordinated);
+
+    monitorParticipants.front().i.stopRequested = true;
+    JoinParticipantThreads(_participantThreads_Async_Autonomous);
+
+    EXPECT_EQ(numAbortHandlerCalls, size);
 
     // Expect shutdown state, which should happen after the abort handlers are called.
     for (const auto& participant : monitorParticipants.front().CopyMonitoredParticipantStates())

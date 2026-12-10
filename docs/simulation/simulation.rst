@@ -153,7 +153,7 @@ Each participant has an independent lifecycle that other participants can observ
 
 
 .. _label:sim-lifecycle:
-.. figure:: ../_static/ParticipantLifecycle_3.png
+.. figure:: ../images/ParticipantLifecycle_3.png
    :alt: : Participant state machine
    :align: center
    :width: 800
@@ -359,7 +359,7 @@ Messages that are sent *outside* of the *simulation step* (e.g., reactively in a
 This can lead to reception of messages with a timestamp lower that the participant's *current time*.
 
 .. _label:timesync-realtime:
-.. figure:: ../_static/timesync-realtime.svg
+.. figure:: ../images/timesync-realtime.svg
    :alt: : Real-time perspective of the virtual time synchronization with two participants including a legend of the involved symbols
    :align: center
    :width: 1000
@@ -396,7 +396,7 @@ This allows to directly return from the |SimulationStepHandlerAsync| to unblock 
 This enables the user to have fine-grained control over the start and end of the participant's *simulation step* and allows that messages can be sent and received during the *simulation step*.
 
 .. _label:timesync-step-modes:
-.. figure:: ../_static/timesync-step-modes.svg
+.. figure:: ../images/timesync-step-modes.svg
    :alt: : Message delivery in the real-time perspective with **asynchronous** (*Participant 1*) and **blocking** (*Participant 2*) simulation step handlers
    :align: center
    :width: 800
@@ -450,7 +450,7 @@ Participants with Equal Step Sizes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. _label:timesync-equal-steps:
-.. figure:: ../_static/timesync-equal-steps.svg
+.. figure:: ../images/timesync-equal-steps.svg
    :alt: : Schematic virtual time synchronization with two participants and equal *step size*
    :align: center
    :width: 800
@@ -474,7 +474,7 @@ However, a participant with a larger *step size* will wait until all intermediat
 This is reflected in the *greater or equal* of the condition :math:`\geq T_i + \Delta t` to advance to the next step.
 
 .. _label:timesync-diff-steps:
-.. figure:: ../_static/timesync-diff-steps.svg
+.. figure:: ../images/timesync-diff-steps.svg
    :alt: : Schematic virtual time synchronization with two participants and different *step sizes*
    :align: center
    :width: 800

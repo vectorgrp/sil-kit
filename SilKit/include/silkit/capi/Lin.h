@@ -407,7 +407,7 @@ SilKitAPI SilKit_ReturnCode SilKitCALL SilKit_LinController_SetFrameResponse(Sil
 typedef SilKit_ReturnCode(SilKitFPTR* SilKit_LinController_SetFrameResponse_t)(SilKit_LinController* controller,
                                                                                const SilKit_LinFrameResponse* response);
 
-/*! \brief When in LinSimulationMode_Default, send a response for the previously received LIN header.
+/*! \brief When initialized with SilKit_Experimental_LinController_InitDynamic, send a response for the previously received LIN header.
  *
  * \param controller The LIN controller to set the configuration.
  * \param frame The frame to send immediately.
