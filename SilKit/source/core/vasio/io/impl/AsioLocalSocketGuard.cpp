@@ -7,6 +7,7 @@
 #include "services/logging/ILoggerInternal.hpp"
 #include "services/logging/LoggerMessage.hpp"
 
+#include <memory>
 #include <mutex>
 #include <system_error>
 #include <utility>
@@ -30,6 +31,38 @@ namespace fs = std::filesystem;
 
 
 namespace VSilKit {
+
+
+auto ToLocalSocketPath(const fs::path& path) -> std::string
+{
+#if defined(_WIN32)
+    return path.u8string();
+#else
+    return path.string();
+#endif
+}
+
+auto FromLocalSocketPath(const std::string& socketPath) -> fs::path
+{
+#if defined(_WIN32)
+    return fs::u8path(socketPath);
+#else
+    return fs::path{socketPath};
+#endif
+}
+
+void RemoveLocalSocketFile(const std::string& socketPath) noexcept
+{
+    try
+    {
+        std::error_code errorCode;
+        fs::remove(FromLocalSocketPath(socketPath), errorCode);
+    }
+    catch (...)
+    {
+        // best effort
+    }
+}
 
 
 LocalSocketGuard::~LocalSocketGuard()
@@ -61,9 +94,19 @@ auto LocalSocketGuard::Acquire(const std::string& path) -> std::optional<LocalSo
     // delete access. Omitting FILE_SHARE_DELETE makes DeleteFile by anyone else fail with ERROR_SHARING_VIOLATION.
     // Connecting to the socket is not affected.
     //
-    // The narrow path is used deliberately, it is the exact same string that was passed to bind.
+    // The socket path is UTF-8, like it was passed to bind, so it must not go through CreateFileA (ANSI code page).
+    fs::path filePath;
+    try
+    {
+        filePath = FromLocalSocketPath(path);
+    }
+    catch (...)
+    {
+        return std::nullopt;
+    }
+
     const auto handle =
-        ::CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+        ::CreateFileW(filePath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
                       FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
 
     if (handle == INVALID_HANDLE_VALUE)
@@ -113,6 +156,15 @@ auto SweepStaleLocalSockets(const fs::path& directory) noexcept -> std::size_t
             return 0;
         }
 
+        struct FindCloser
+        {
+            void operator()(HANDLE handle) const noexcept
+            {
+                ::FindClose(handle);
+            }
+        };
+        const std::unique_ptr<void, FindCloser> findHandleCloser{findHandle};
+
         do
         {
             const std::wstring_view name{findData.cFileName};
@@ -134,8 +186,6 @@ auto SweepStaleLocalSockets(const fs::path& directory) noexcept -> std::size_t
                 }
             }
         } while (::FindNextFileW(findHandle, &findData));
-
-        ::FindClose(findHandle);
     }
     catch (...)
     {
@@ -184,7 +234,7 @@ void SweepStaleLocalSocketsOnce(SilKit::Services::Logging::ILoggerInternal* logg
             if (logger != nullptr)
             {
                 logger->MakeMessage(SilKit::Services::Logging::Level::Debug, SilKit::Services::Logging::Topic::Asio)
-                    .SetMessage("Removed {} stale local-domain socket file(s) from {}", removed, directory.string())
+                    .SetMessage("Removed {} stale local-domain socket file(s) from {}", removed, directory.u8string())
                     .Dispatch();
             }
         });

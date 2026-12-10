@@ -19,3 +19,11 @@
   The default socket files now live in `%TEMP%\SilKit\`, and each process removes stale files from there on startup.
   A participant and registry of different versions connect to each other over TCP instead of the local-domain
   socket. Fixes [#433](https://github.com/vectorgrp/sil-kit/issues/433).
+  - Files left in `%TEMP%` by earlier versions are not removed. Delete them once with `del %TEMP%\*.silkit` while
+    no SIL Kit process is running.
+  - A second registry started on the same URI from the same working directory no longer takes over the first
+    registry's local-domain socket. It fails to open its own instead.
+- If no local-domain socket path fits into the temporary directory (path too long), participants and the registry
+  now fall back to TCP with a warning. Before, `JoinSimulation` failed, even with `EnableDomainSockets: false`.
+- Windows: local-domain sockets now work if the temporary directory path contains non-ASCII characters. Before,
+  the socket could not be opened, and the participant fell back to TCP.

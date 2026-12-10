@@ -24,15 +24,17 @@ namespace {
 
 namespace fs = std::filesystem;
 
+using VSilKit::FromLocalSocketPath;
 using VSilKit::LocalSocketGuard;
 using VSilKit::SweepStaleLocalSockets;
+using VSilKit::ToLocalSocketPath;
 
 
 // std::filesystem::exists follows the AF_UNIX reparse point on Windows and fails, so query the entry itself.
 bool Exists(const std::string& path)
 {
 #if defined(_WIN32)
-    return ::GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+    return ::GetFileAttributesW(FromLocalSocketPath(path).c_str()) != INVALID_FILE_ATTRIBUTES;
 #else
     std::error_code errorCode;
     return fs::symlink_status(path, errorCode).type() != fs::file_type::not_found;
@@ -81,7 +83,7 @@ protected:
     auto PathOf(const std::string& name) -> std::string
     {
         createdFiles.push_back(name);
-        return (directory / name).string();
+        return ToLocalSocketPath(directory / name);
     }
 
     //! Simulates a killed process: the socket file stays behind, but nobody listens and nobody guards it.
@@ -166,6 +168,30 @@ TEST_F(Test_LocalSocketGuard, acceptor_removes_its_guarded_file_on_destruction)
 
     acceptor.reset();
     EXPECT_FALSE(Exists(path));
+}
+
+TEST_F(Test_LocalSocketGuard, guard_works_with_non_ascii_path)
+{
+    // AF_UNIX on Windows reads socket paths as UTF-8. bind and the guard must agree on the file. The CJK character is
+    // not representable in common ANSI code pages.
+    const auto subdirectory = directory / fs::path{L"\u00e4\u4e2d"};
+    const auto path = ToLocalSocketPath(subdirectory / "guarded.silkit");
+    ASSERT_TRUE(fs::create_directory(subdirectory));
+
+    {
+        auto ioContext = VSilKit::MakeAsioIoContext({});
+        auto acceptor = ioContext->MakeLocalAcceptor(path);
+        ASSERT_TRUE(Exists(path));
+        EXPECT_TRUE(CanConnect(path));
+
+        EXPECT_EQ(SweepStaleLocalSockets(subdirectory), 0u) << "the guard did not attach to the bound socket file";
+        EXPECT_TRUE(Exists(path));
+    }
+
+    EXPECT_FALSE(Exists(path));
+
+    std::error_code errorCode;
+    fs::remove(subdirectory, errorCode);
 }
 
 TEST_F(Test_LocalSocketGuard, sweep_of_missing_directory_is_harmless)

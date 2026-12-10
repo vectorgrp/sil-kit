@@ -21,6 +21,20 @@ struct ILoggerInternal;
 namespace VSilKit {
 
 
+//! Converts a filesystem path into a local-domain socket path, as passed to bind and connect.
+//!
+//! Socket paths are byte strings. On Windows, AF_UNIX interprets them as UTF-8, not in the ANSI code page that
+//! std::filesystem::path::string uses. May throw if the path cannot be converted.
+auto ToLocalSocketPath(const std::filesystem::path& path) -> std::string;
+
+//! Converts a local-domain socket path, as passed to bind and connect, into a filesystem path. Inverse of
+//! ToLocalSocketPath. May throw if the socket path is not valid UTF-8 on Windows.
+auto FromLocalSocketPath(const std::string& socketPath) -> std::filesystem::path;
+
+//! Removes the socket file at socketPath, if any. Never throws.
+void RemoveLocalSocketFile(const std::string& socketPath) noexcept;
+
+
 //! Marks a bound local-domain socket file as owned by a live process.
 //!
 //! On Windows, the guard keeps a handle on the socket file that does not allow deletion by others. While the owning

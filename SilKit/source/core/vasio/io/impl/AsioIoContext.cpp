@@ -15,7 +15,6 @@
 #include "core/vasio/io/util/TracingMacros.hpp"
 
 #include <atomic>
-#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <regex> // IsIPv4
@@ -253,8 +252,7 @@ auto AsioIoContext::MakeLocalAcceptor(const std::string& path) -> std::unique_pt
         asio::error_code errorCode;
         acceptor.close(errorCode);
 
-        std::error_code fsErrorCode;
-        std::filesystem::remove(path, fsErrorCode);
+        RemoveLocalSocketFile(path);
     }
 }
 
