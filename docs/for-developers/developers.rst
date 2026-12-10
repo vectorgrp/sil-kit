@@ -278,3 +278,19 @@ Since these are not part of the CI pipeline, compatibility with these platforms 
    * - Ubuntu 18.04
      - amd64
      -
+
+Working on the |ProductName| itself
+-----------------------------------
+
+The following pages are for people changing the |ProductName| code base rather than using it.
+
+.. toctree::
+   :maxdepth: 1
+
+   ../development/build
+   ../development/build-and-test
+   ../development/stability
+   ../development/style
+   ../development/contributing
+   ../development/release
+   ../development/rst-help

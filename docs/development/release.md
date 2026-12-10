@@ -1,8 +1,4 @@
----
-orphan: true
----
-
-# !!! Version Bumps and the Changelog
+# Version Bumps and the Changelog
 
 For maintainers.
 
