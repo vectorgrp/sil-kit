@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-labelledby="title">
+  <title id="title">SIL Kit connects simulation and test tools, simulation models, your applications, emulators, host devices and monitoring</title>
+  <style>
+    text { font-family: Helvetica, Arial, sans-serif; text-anchor: middle; }
+    .box { fill: #eeeeee; stroke: #c4c4c4; stroke-width: 1.5; }
+    .tap { stroke: #6e7781; stroke-width: 3; }
+    .name { font-size: 19px; font-weight: bold; fill: #1f2328; }
+    .example { font-size: 16px; fill: #57606a; }
+    .bus { font-size: 28px; font-weight: bold; fill: #ffffff; }
+    .service { font-size: 16px; fill: #e6eef5; }
+  </style>
+
+  <g id="taps">
+    <line class="tap" x1="168" y1="124" x2="168" y2="164"/>
+    <line class="tap" x1="480" y1="124" x2="480" y2="164"/>
+    <line class="tap" x1="792" y1="124" x2="792" y2="164"/>
+    <line class="tap" x1="168" y1="236" x2="168" y2="276"/>
+    <line class="tap" x1="480" y1="236" x2="480" y2="276"/>
+    <line class="tap" x1="792" y1="236" x2="792" y2="276"/>
+  </g>
+
+  <g id="above">
+    <rect class="box" x="24" y="28" width="288" height="96" rx="8"/>
+    <text class="name" x="168" y="66">Simulation and test tools</text>
+    <text class="example" x="168" y="94">test, analysis, network simulation</text>
+
+    <rect class="box" x="336" y="28" width="288" height="96" rx="8"/>
+    <text class="name" x="480" y="66">Simulation models</text>
+    <text class="example" x="480" y="94">FMUs via the FMU Importer</text>
+
+    <rect class="box" x="648" y="28" width="288" height="96" rx="8"/>
+    <text class="name" x="792" y="66">Your application</text>
+    <text class="example" x="792" y="94">C++ and C API</text>
+  </g>
+
+  <g id="bus">
+    <rect x="16" y="164" width="928" height="72" rx="10" fill="#1e5b88"/>
+    <text class="bus" x="480" y="201">SIL Kit</text>
+    <text class="service" x="480" y="225">CAN · Ethernet · LIN · FlexRay · Publish/Subscribe · RPC · Time synchronization · Lifecycle</text>
+    <g fill="#ffffff" stroke="#1e5b88" stroke-width="2.5">
+      <circle cx="168" cy="164" r="5"/><circle cx="480" cy="164" r="5"/><circle cx="792" cy="164" r="5"/>
+      <circle cx="168" cy="236" r="5"/><circle cx="480" cy="236" r="5"/><circle cx="792" cy="236" r="5"/>
+    </g>
+  </g>
+
+  <g id="below">
+    <rect class="box" x="24" y="276" width="288" height="96" rx="8"/>
+    <text class="name" x="168" y="314">Emulators and VMs</text>
+    <text class="example" x="168" y="342">QEMU, Android Automotive</text>
+
+    <rect class="box" x="336" y="276" width="288" height="96" rx="8"/>
+    <text class="name" x="480" y="314">Host devices and sockets</text>
+    <text class="example" x="480" y="340">SocketCAN, TAP, Linux IO,</text>
+    <text class="example" x="480" y="360">byte streams, veIPC</text>
+
+    <rect class="box" x="648" y="276" width="288" height="96" rx="8"/>
+    <text class="name" x="792" y="314">Monitoring</text>
+    <text class="example" x="792" y="342">SIL Kit Dashboard</text>
+  </g>
+</svg>
