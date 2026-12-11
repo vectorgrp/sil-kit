@@ -108,6 +108,14 @@ html_css_files = [
     'custom.css'
 ]
 
+# The version isn't in any page, so a version bump changes only
+# documentation_options.js, not every page. version.js shows it in the
+# sidebar and the window title, and on the published site switches versions.
+html_title = 'SIL Kit documentation'
+html_js_files = [
+    'version.js'
+]
+
 # Only the "View page source" link needs the copies of the sources; search
 # reads the HTML pages.
 html_copy_source = False
