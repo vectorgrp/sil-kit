@@ -87,6 +87,7 @@ Parameters
       Show the help of the |ProductName| System Controller.
     * ``-u, --connect-uri <silkitUri>``                
       The registry URI to connect to. Defaults to ``silkit://localhost:8500``.
+      See the :ref:`registry URI path reservation <sec:registry-uri-reservation>`.
     * ``-n, --name <participantName>``                 
       The participant name used to take part in the simulation. Defaults to ``SystemController``.
     * ``-c, --configuration <filePath>``               
@@ -127,6 +128,7 @@ Parameters
       Show the help of the |ProductName| Monitor.
     * ``-u, --connect-uri <silkitUri>``           
       The registry URI to connect to. Defaults to ``silkit://localhost:8500``.
+      See the :ref:`registry URI path reservation <sec:registry-uri-reservation>`.
     * ``-n, --name <participantName>``            
       The participant name used to take part in the simulation. Defaults to ``SystemMonitor``.
     * ``-c, --configuration <filePath>``          
