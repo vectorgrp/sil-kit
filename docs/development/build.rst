@@ -1,13 +1,11 @@
-:orphan:
-
 ==========================================
-!!! Getting Started as a SIL Kit Developer
+Getting Started as a SIL Kit Developer
 ==========================================
 
 .. contents::
 
 
-!!! Build Prerequisites
+Build Prerequisites
 ~~~~~~~~~~~~~~~~~~~~~~~
 To get started developing you'll need the following prerequisites:
  - `Git`_
@@ -23,7 +21,7 @@ For generating the documentation, you will require:
  - doxygen
 
 
-!!! Build Configuration
+Build Configuration
 ~~~~~~~~~~~~~~~~~~~~~~~
 The SIL Kit build system is based on CMake and can be customized at configuration time.
 The following options are available:
@@ -48,7 +46,7 @@ In general, the options can be combined and set using the CMake GUI, your IDE, o
     cmake .. -D SILKIT_BUILD_TESTS=ON -D SILKIT_BUILD_DOCS=ON 
 
 
-!!! Building Documentation
+Building Documentation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Install the required Python dependencies::
@@ -67,7 +65,7 @@ The documentation target is called *Doxygen*::
 Refer to :doc:`rst-help` for guidelines on formatting the documentation.
 
 
-!!! Packaging
+Packaging
 ~~~~~~~~~~~~~
 SIL Kit uses CPack to generate the release distributions in ZIP form.
 It can be packaged using the *package* target::
@@ -105,7 +103,7 @@ Its contents are as follows:
      - Html documentation
 
 
-!!! Building the Demos
+Building the Demos
 ~~~~~~~~~~~~~~~~~~~~~~
 
 Building the demos from within the source tree is straight forward: 
@@ -120,7 +118,7 @@ Or by changing the ``find_package(SilKit ... PATHS path/to/SilKit)`` statement d
 in the ``SilKit-Demos/CMakeLists.txt`` directory.
 
 
-!!! Running the Tests
+Running the Tests
 ~~~~~~~~~~~~~~~~~~~~~
 
 Every test suite is registered with CTest and labeled by its kind:
@@ -158,7 +156,7 @@ It reports the line coverage per component for the unit tests alone and together
 and excludes test sources, mocks and test utilities from the report.
 
 
-!!! Architecture
+Architecture
 ~~~~~~~~~~~~~~~~
 
 ..
