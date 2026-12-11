@@ -11,6 +11,10 @@
   `x86-release`/`x86-debug` on Windows, `release`/`debug` on Linux). Visual Studio ("Open Folder")
   and VS Code therefore configure the demos for the architecture of the pre-built SIL Kit, instead
   of possibly choosing a 32-bit build for a 64-bit package.
+- `demos`: the FlexRay demo's Node0 can act as a coldstart helper for a cluster with only one coldstart
+  node. Its FlexRay parameters come from the participant configuration (sample
+  `configs/FlexrayColdstartHelper.silkit.yaml`). The new options `--no-wakeup` and `--no-tx-buffers` skip the
+  wakeup and the demo's own Tx buffers. Without them, the demo behaves as before.
 - `SilKitVersionMacros.h` is now committed to the source tree instead of being generated at CMake configure time.
   It is the single source of truth for the version numbers; `SilKitVersion.cmake` reads them from it.
   `SilKit/ci/bump_version.py` bumps the version and rotates the changelog. See `docs/development/release.md`.
