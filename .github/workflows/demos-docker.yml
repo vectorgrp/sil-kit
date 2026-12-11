@@ -1,0 +1,71 @@
+name: 'Demos in Docker'
+
+# Runs the Docker sample in Demos/docker, so it keeps working.
+on:
+  pull_request:
+    branches: [ 'main', 'dev/**', 'dev_**' ]
+    paths:
+      - 'Demos/docker/**'
+      - '.github/workflows/demos-docker.yml'
+  push:
+    branches: [ 'main' ]
+    paths:
+      - 'Demos/docker/**'
+      - '.github/workflows/demos-docker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  can-demo:
+    name: CAN demo in containers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Demos/docker
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: false
+
+      - name: Build the image
+        run: docker compose build
+
+      - name: Start the simulation
+        run: docker compose up --detach
+
+      - name: Check that the CanReader receives frames
+        run: |
+          for attempt in $(seq 1 60); do
+            if docker compose logs can-reader | grep -q "Receive CAN"; then
+              echo "The CanReader receives frames."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::The CanReader received no frames within 60 seconds."
+          exit 1
+
+      - name: Check that every container stops cleanly
+        run: |
+          docker compose stop
+          exit_codes=$(docker compose ps --all --format '{{.Service}}={{.ExitCode}}')
+          echo "$exit_codes"
+          if echo "$exit_codes" | grep -v '=0$'; then
+            echo "::error::Not every container exited with 0 on SIGTERM."
+            exit 1
+          fi
+
+      - name: Logs
+        if: always()
+        run: docker compose logs --no-color
+
+      - name: Clean up
+        if: always()
+        run: docker compose down

@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 Vector Informatik GmbH
+#
+# SPDX-License-Identifier: MIT
+
+# The CAN demo across containers: a registry, a system controller, and the
+# CanReader and CanWriter demos, coordinated and synchronized. All four run the
+# same image; the command selects the role. See docs/demos/docker.rst.
+#
+#   docker compose up --build                       # SIL Kit from the release package
+#   SILKIT_FROM=source docker compose up --build    # SIL Kit built from this checkout
+
+name: sil-kit-demos
+
+x-sil-kit-image: &sil-kit-image
+  image: sil-kit-demos:${SILKIT_FROM:-release}
+  build:
+    context: .
+    target: ${SILKIT_FROM:-release}
+    additional_contexts:
+      silkit-source: ../..
+
+x-participant: &participant
+  <<: *sil-kit-image
+  depends_on:
+    registry:
+      condition: service_healthy
+
+services:
+  registry:
+    <<: *sil-kit-image
+    # Other containers connect through the container's network interface, so
+    # the registry must not listen on the loopback interface only (its default).
+    command: ["sil-kit-registry", "--listen-uri", "silkit://0.0.0.0:8500"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8500"]
+      interval: 1s
+      timeout: 1s
+      retries: 30
+
+  # Participants reach the registry by its service name.
+  system-controller:
+    <<: *participant
+    command: ["sil-kit-system-controller", "--connect-uri", "silkit://registry:8500", "CanReader", "CanWriter"]
+
+  can-reader:
+    <<: *participant
+    command: ["SilKitDemoCanReader", "--registry-uri", "silkit://registry:8500"]
+
+  can-writer:
+    <<: *participant
+    command: ["SilKitDemoCanWriter", "--registry-uri", "silkit://registry:8500"]

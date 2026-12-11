@@ -163,8 +163,7 @@ For that reason, participants may explicitly configure the listening port (or po
 
 |
 
-..
-  TODO add example for coordinated setup?
+The :ref:`Docker demo<sec:docker-demo>` runs a coordinated simulation with the registry and each participant in its own container.
 
 .. _sec:users-config:
 

@@ -15,8 +15,9 @@ This chapter describes the demo projects of the |ProductName|.
     communication.rst
     api.rst
     tool.rst
+    docker.rst
 
-The demos are organized into three categories:
+The demos are organized into four categories:
 
 .. rubric:: 1. Communication Protocols
 
@@ -72,3 +73,10 @@ Tools for performance analysis:
 
 :ref:`sec:latency-demo`
     |DemoAbstractLatency|
+
+.. rubric:: 4. Containers
+
+A simulation in containers:
+
+:ref:`sec:docker-demo`
+    |DemoAbstractDocker|
