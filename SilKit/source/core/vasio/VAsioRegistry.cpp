@@ -20,6 +20,8 @@
 
 #include "core/service/ServiceDatatypes.hpp"
 
+#include <algorithm>
+
 #include <fmt/format.h>
 
 
@@ -256,9 +258,27 @@ void VAsioRegistry::OnParticipantAnnouncement(IVAsioPeer* peer, const Participan
         const VAsioCapabilities capabilities{peerInfo.capabilities};
         if (!capabilities.HasCapability(Capabilities::RegistrySessions))
         {
-            throw SilKitError{fmt::format("Simulation '{}' requires registry-sessions support; participant '{}' "
-                                          "does not advertise it. Upgrade the participant.",
-                                          announcement.simulationName, peerInfo.participantName)};
+            // Participants without registry-sessions support derive their local-domain socket path only from stable
+            // values, so instances of different generations collide on it. A participant announces just the acceptors
+            // it actually opened, so one without a local-domain acceptor cannot collide and may join.
+            const auto announcesLocalAcceptor =
+                std::any_of(peerInfo.acceptorUris.begin(), peerInfo.acceptorUris.end(),
+                            [](const std::string& uri) { return uri.compare(0, 8, "local://") == 0; });
+            if (announcesLocalAcceptor)
+            {
+                throw SilKitError{fmt::format(
+                    "Simulation '{}' requires registry-sessions support; participant '{}' does not advertise it and "
+                    "listens on a local-domain socket. Upgrade the participant or disable domain sockets "
+                    "(Middleware.EnableDomainSockets).",
+                    announcement.simulationName, peerInfo.participantName)};
+            }
+
+            GetLoggerInternal()
+                ->MakeMessage(Log::Level::Warn, TopicOf(*this))
+                .SetMessage("Participant '{}' does not support registry-sessions but listens on TCP only; admitting it "
+                            "to simulation '{}'",
+                            peerInfo.participantName, announcement.simulationName)
+                .Dispatch();
         }
         duplicate = !GetOrCreatePlacement(announcement.simulationName)->Admit(peer, registered);
     }

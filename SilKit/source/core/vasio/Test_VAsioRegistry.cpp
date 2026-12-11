@@ -223,11 +223,12 @@ protected:
 
 constexpr char SessionSimName[]{".well-known/sil-kit/sessions/Sim"};
 
-TEST_F(Test_VAsioRegistrySimulations, session_rejects_legacy_participant_before_admission)
+TEST_F(Test_VAsioRegistrySimulations, session_rejects_legacy_participant_with_local_acceptor_before_admission)
 {
     using namespace SilKit::Core;
 
     FakeVAsioPeer peer{"A", SessionSimName};
+    peer._peerInfo.acceptorUris.insert(peer._peerInfo.acceptorUris.begin(), "local:///tmp/A1234.silkit");
     EXPECT_CALL(_listener, OnParticipantConnected(testing::_, testing::_, testing::_)).Times(0);
     EXPECT_CALL(peer, SendSilKitMsg(testing::An<SerializedMessage>())).WillOnce([](SerializedMessage message) {
         ASSERT_EQ(message.GetRegistryKind(), RegistryMessageKind::ParticipantAnnouncementReply);
@@ -241,6 +242,42 @@ TEST_F(Test_VAsioRegistrySimulations, session_rejects_legacy_participant_before_
     VAsioRegistryTestAccess::Announce(_registry, &peer, SessionSimName, false);
     EXPECT_FALSE(VAsioRegistryTestAccess::HasPlacement(_registry, SessionSimName));
     EXPECT_FALSE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, &peer));
+}
+
+TEST_F(Test_VAsioRegistrySimulations, session_admits_legacy_participant_without_local_acceptor)
+{
+    using namespace SilKit::Core;
+
+    // The default FakeVAsioPeer only announces a TCP acceptor.
+    FakeVAsioPeer peer{"A", SessionSimName};
+    EXPECT_CALL(_listener, OnGenerationCreated(SessionSimName, 1));
+    EXPECT_CALL(_listener, OnParticipantConnected(SessionSimName, "A", std::optional<uint64_t>{1}));
+    EXPECT_CALL(peer, SendSilKitMsg(testing::An<SerializedMessage>()))
+        .WillOnce([](SerializedMessage message) {
+        EXPECT_EQ(message.GetRegistryKind(), RegistryMessageKind::KnownParticipants);
+    }).WillOnce([](SerializedMessage message) {
+        ASSERT_EQ(message.GetRegistryKind(), RegistryMessageKind::ParticipantAnnouncementReply);
+        const auto reply{message.Deserialize<ParticipantAnnouncementReply>()};
+        EXPECT_EQ(reply.status, ParticipantAnnouncementReply::Status::Success);
+    });
+
+    VAsioRegistryTestAccess::Announce(_registry, &peer, SessionSimName, false);
+    EXPECT_TRUE(VAsioRegistryTestAccess::HasPlacement(_registry, SessionSimName));
+    EXPECT_TRUE(VAsioRegistryTestAccess::IsPeerRegistered(_registry, &peer));
+}
+
+TEST_F(Test_VAsioRegistrySimulations, session_places_legacy_and_current_participants_into_separate_generations)
+{
+    FakeVAsioPeer legacy{"A", SessionSimName};
+    FakeVAsioPeer current{"A", SessionSimName};
+    testing::InSequence sequence;
+    EXPECT_CALL(_listener, OnGenerationCreated(SessionSimName, 1));
+    EXPECT_CALL(_listener, OnParticipantConnected(SessionSimName, "A", std::optional<uint64_t>{1}));
+    EXPECT_CALL(_listener, OnGenerationCreated(SessionSimName, 2));
+    EXPECT_CALL(_listener, OnParticipantConnected(SessionSimName, "A", std::optional<uint64_t>{2}));
+
+    VAsioRegistryTestAccess::Announce(_registry, &legacy, SessionSimName, false);
+    VAsioRegistryTestAccess::Announce(_registry, &current, SessionSimName);
 }
 
 TEST_F(Test_VAsioRegistrySimulations, registry_confirms_session_support_only_for_session_joins)
