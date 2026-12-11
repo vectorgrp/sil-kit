@@ -4,7 +4,7 @@
 
 #include "core/vasio/io/impl/AsioCleanupEndpoint.hpp"
 
-#include <filesystem>
+#include "core/vasio/io/impl/AsioLocalSocketGuard.hpp"
 
 
 namespace VSilKit {
@@ -18,7 +18,7 @@ void CleanupEndpoint(const asio::ip::tcp::endpoint&)
 
 void CleanupEndpoint(const asio::local::stream_protocol::endpoint& ep)
 {
-    std::filesystem::remove(ep.path());
+    RemoveLocalSocketFile(ep.path());
 }
 
 

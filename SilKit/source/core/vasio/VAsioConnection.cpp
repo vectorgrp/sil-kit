@@ -15,6 +15,8 @@
 #include <filesystem>
 #include <cctype>
 #include <map>
+#include <optional>
+#include <system_error>
 
 #include "services/logging/LoggerMessage.hpp"
 
@@ -28,6 +30,7 @@
 #include "util/StringHelpers.hpp"
 
 #include "core/vasio/ConnectPeer.hpp"
+#include "core/vasio/io/impl/AsioLocalSocketGuard.hpp"
 #include "core/vasio/io/util/IpAddress.hpp"
 #include "core/vasio/io/util/TracingMacros.hpp"
 
@@ -61,8 +64,10 @@ auto printUris(const std::vector<std::string>& uris)
 //! Note that local ipc (unix domain) sockets have a path limit (108 characters, typically)
 // Using the current working directory as part of a domain socket path might result in
 // a runtime exception. We create a unique temporary file path, with a fixed length.
+// Returns nullopt if no valid path can be formed, e.g., because the temporary directory path is too long. The caller
+// then falls back to TCP.
 auto makeLocalEndpoint(const std::string& participantName, const SilKit::Core::ParticipantId& id,
-                       const std::string& uniqueValue) -> asio::local::stream_protocol::endpoint
+                       const std::string& uniqueValue) -> std::optional<asio::local::stream_protocol::endpoint>
 {
     asio::local::stream_protocol::endpoint result;
     // Ensure the participantName is in a useful encoding
@@ -77,11 +82,23 @@ auto makeLocalEndpoint(const std::string& participantName, const SilKit::Core::P
     const auto unique_id =
         std::hash<std::string>{}(participantName + std::to_string(id) + uniqueValue + fs::current_path().string());
 
-    std::stringstream path;
-    path << fs::temp_directory_path().string() << fs::path::preferred_separator << bounded_name << std::hex << unique_id
-         << ".silkit";
+    std::filesystem::path directory;
+    try
+    {
+        directory = VSilKit::DefaultLocalSocketDirectory();
+    }
+    catch (const std::system_error&)
+    {
+        return std::nullopt;
+    }
 
-    result.path(path.str());
+    const auto path = VSilKit::MakeLocalSocketPath(directory, fmt::format("{}{:x}.silkit", bounded_name, unique_id));
+    if (!path)
+    {
+        return std::nullopt;
+    }
+
+    result.path(*path);
     return result;
 }
 
@@ -99,8 +116,10 @@ auto makeLocalPeerInfo(const std::string& name, SilKit::Core::ParticipantId id, 
     SilKit::Core::VAsioPeerInfo pi;
     pi.participantName = name;
     pi.participantId = id;
-    auto localEp = makeLocalEndpoint(name, id, uniqueDetail);
-    pi.acceptorUris.emplace_back(fromAsioEndpoint(localEp).EncodedString());
+    if (const auto localEp = makeLocalEndpoint(name, id, uniqueDetail))
+    {
+        pi.acceptorUris.emplace_back(fromAsioEndpoint(*localEp).EncodedString());
+    }
     return pi;
 }
 
@@ -313,8 +332,17 @@ auto VAsioConnection::PrepareAcceptorEndpointUris(const std::string& connectUri)
         acceptorEndpointUris.emplace_back("tcp://[::]:0");
 
         // Create the default local-domain socket path.
-        auto localEndpoint = makeLocalEndpoint(_participantName, _participantId, connectUri);
-        acceptorEndpointUris.emplace_back("local://" + localEndpoint.path());
+        if (const auto localEndpoint = makeLocalEndpoint(_participantName, _participantId, connectUri))
+        {
+            acceptorEndpointUris.emplace_back("local://" + localEndpoint->path());
+        }
+        else if (_config.middleware.enableDomainSockets)
+        {
+            _logger->MakeMessage(Log::Level::Warn, TopicOf(*this))
+                .SetMessage("Unable to form a local-domain socket path in the temporary directory, it may be too "
+                            "long. Accepting TCP connections only.")
+                .Dispatch();
+        }
     }
 
     return acceptorEndpointUris;
@@ -402,7 +430,7 @@ void VAsioConnection::OpenLocalAcceptors(const std::vector<std::string>& accepto
                 .Dispatch();
 
             // file must not exist before we bind/listen on it
-            (void)fs::remove(uri.Path());
+            VSilKit::RemoveLocalSocketFile(uri.Path());
 
             try
             {
@@ -1242,10 +1270,15 @@ void VAsioConnection::StartIoWorker()
 
 void VAsioConnection::AcceptLocalConnections(const std::string& uniqueId)
 {
-    auto localEndpoint = makeLocalEndpoint(_participantName, _participantId, uniqueId);
+    const auto maybeLocalEndpoint = makeLocalEndpoint(_participantName, _participantId, uniqueId);
+    if (!maybeLocalEndpoint)
+    {
+        throw SilKitError{"Unable to form a local-domain socket path in the temporary directory, it may be too long"};
+    }
+    const auto& localEndpoint = *maybeLocalEndpoint;
 
     // file must not exist before we bind/listen on it
-    (void)fs::remove(localEndpoint.path());
+    VSilKit::RemoveLocalSocketFile(localEndpoint.path());
 
     try
     {
