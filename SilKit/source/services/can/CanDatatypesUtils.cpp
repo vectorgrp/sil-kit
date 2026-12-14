@@ -48,9 +48,37 @@ bool operator==(const CanErrorStateChangeEvent& lhs, const CanErrorStateChangeEv
 
 bool operator==(const WireCanFrameEvent& lhs, const WireCanFrameEvent& rhs)
 {
-    return ToCanFrameEvent(lhs) == ToCanFrameEvent(rhs);
+    return ToCanFrameEvent(lhs) == ToCanFrameEvent(rhs) && lhs.maxTransmitAttempts == rhs.maxTransmitAttempts;
 }
 
 } // namespace Can
 } // namespace Services
+} // namespace SilKit
+
+namespace SilKit {
+namespace Experimental {
+namespace Services {
+namespace Can {
+
+bool operator==(const CanErrorFrameEvent& lhs, const CanErrorFrameEvent& rhs)
+{
+    return lhs.timestamp == rhs.timestamp && lhs.errorType == rhs.errorType && lhs.direction == rhs.direction
+           && lhs.errorBitPosition == rhs.errorBitPosition && lhs.errorBitsDominant == rhs.errorBitsDominant
+           && lhs.errorBitsRecessive == rhs.errorBitsRecessive;
+}
+
+bool operator==(const CanErrorCountersChangeEvent& lhs, const CanErrorCountersChangeEvent& rhs)
+{
+    return lhs.timestamp == rhs.timestamp && lhs.transmitErrorCount == rhs.transmitErrorCount
+           && lhs.receiveErrorCount == rhs.receiveErrorCount;
+}
+
+bool operator==(const CanTransmitQueueConfiguration& lhs, const CanTransmitQueueConfiguration& rhs)
+{
+    return lhs.mode == rhs.mode && lhs.limit == rhs.limit;
+}
+
+} // namespace Can
+} // namespace Services
+} // namespace Experimental
 } // namespace SilKit

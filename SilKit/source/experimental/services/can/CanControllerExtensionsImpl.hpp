@@ -1,0 +1,39 @@
+// SPDX-FileCopyrightText: 2026 Vector Informatik GmbH
+//
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
+#include "silkit/services/can/ICanController.hpp"
+#include "silkit/experimental/services/can/CanDatatypesExtensions.hpp"
+
+namespace SilKit {
+namespace Experimental {
+namespace Services {
+namespace Can {
+
+auto AddErrorFrameHandlerImpl(SilKit::Services::Can::ICanController* canController,
+                              SilKit::Experimental::Services::Can::CanErrorFrameHandler handler)
+    -> SilKit::Util::HandlerId;
+
+void RemoveErrorFrameHandlerImpl(SilKit::Services::Can::ICanController* canController,
+                                 SilKit::Util::HandlerId handlerId);
+
+auto AddErrorCountersChangeHandlerImpl(SilKit::Services::Can::ICanController* canController,
+                                       SilKit::Experimental::Services::Can::CanErrorCountersChangeHandler handler)
+    -> SilKit::Util::HandlerId;
+
+void RemoveErrorCountersChangeHandlerImpl(SilKit::Services::Can::ICanController* canController,
+                                          SilKit::Util::HandlerId handlerId);
+
+void SendFrameImpl(SilKit::Services::Can::ICanController* canController, const SilKit::Services::Can::CanFrame& frame,
+                   const SilKit::Experimental::Services::Can::CanTransmitOptions& transmitOptions, void* userContext);
+
+void SetTransmitQueueConfigurationImpl(
+    SilKit::Services::Can::ICanController* canController,
+    const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& configuration);
+
+} // namespace Can
+} // namespace Services
+} // namespace Experimental
+} // namespace SilKit

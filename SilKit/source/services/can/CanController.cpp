@@ -147,6 +147,18 @@ void CanController::ChangeControllerMode(CanControllerState state)
 
 void CanController::SendFrame(const CanFrame& frame, void* userContext)
 {
+    SendFrameImpl(frame, 0, userContext);
+}
+
+void CanController::SendFrame(const CanFrame& frame,
+                              const SilKit::Experimental::Services::Can::CanTransmitOptions& transmitOptions,
+                              void* userContext)
+{
+    SendFrameImpl(frame, transmitOptions.maxTransmitAttempts, userContext);
+}
+
+void CanController::SendFrameImpl(const CanFrame& frame, uint32_t maxTransmitAttempts, void* userContext)
+{
     if (Tracing::IsReplayEnabledFor(_config.replay, Config::Replay::Direction::Send))
     {
         // do not allow user messages from the public API.
@@ -162,8 +174,16 @@ void CanController::SendFrame(const CanFrame& frame, void* userContext)
     WireCanFrameEvent wireCanFrameEvent{};
     wireCanFrameEvent.frame = MakeWireCanFrame(frame);
     wireCanFrameEvent.userContext = userContext;
+    wireCanFrameEvent.maxTransmitAttempts = maxTransmitAttempts;
 
     SendMsg(wireCanFrameEvent);
+}
+
+void CanController::SetTransmitQueueConfiguration(
+    const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& configuration)
+{
+    CanConfigureTransmitQueue msg{configuration};
+    SendMsg(msg);
 }
 
 //------------------------
@@ -203,6 +223,26 @@ void CanController::ReceiveMsg(const IServiceEndpoint* from, const WireCanFrameE
 }
 
 void CanController::ReceiveMsg(const IServiceEndpoint* from, const CanFrameTransmitEvent& msg)
+{
+    if (!AllowReception(from))
+    {
+        return;
+    }
+
+    CallHandlers(msg);
+}
+
+void CanController::ReceiveMsg(const IServiceEndpoint* from, const WireCanErrorFrameEvent& msg)
+{
+    if (!AllowReception(from))
+    {
+        return;
+    }
+
+    CallHandlers(msg);
+}
+
+void CanController::ReceiveMsg(const IServiceEndpoint* from, const WireCanErrorCountersChangeEvent& msg)
 {
     if (!AllowReception(from))
     {
@@ -354,6 +394,39 @@ void CanController::RemoveFrameTransmitHandler(HandlerId handlerId)
     {
         _participant->GetLoggerInternal()->MakeMessage(Logging::Level::Warn, TopicOf(*this))
             .SetMessage("RemoveFrameTransmitHandler failed: Unknown HandlerId.")
+            .Dispatch();
+    }
+}
+
+HandlerId CanController::AddErrorFrameHandler(SilKit::Experimental::Services::Can::CanErrorFrameHandler handler)
+{
+    return AddHandler(std::move(handler));
+}
+
+void CanController::RemoveErrorFrameHandler(HandlerId handlerId)
+{
+    if (!RemoveHandler<SilKit::Experimental::Services::Can::CanErrorFrameEvent>(handlerId))
+    {
+        _participant->GetLoggerInternal()
+            ->MakeMessage(Logging::Level::Warn, TopicOf(*this))
+            .SetMessage("RemoveErrorFrameHandler failed: Unknown HandlerId.")
+            .Dispatch();
+    }
+}
+
+HandlerId CanController::AddErrorCountersChangeHandler(
+    SilKit::Experimental::Services::Can::CanErrorCountersChangeHandler handler)
+{
+    return AddHandler(std::move(handler));
+}
+
+void CanController::RemoveErrorCountersChangeHandler(HandlerId handlerId)
+{
+    if (!RemoveHandler<SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent>(handlerId))
+    {
+        _participant->GetLoggerInternal()
+            ->MakeMessage(Logging::Level::Warn, TopicOf(*this))
+            .SetMessage("RemoveErrorCountersChangeHandler failed: Unknown HandlerId.")
             .Dispatch();
     }
 }

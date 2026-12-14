@@ -54,6 +54,15 @@ inline auto MakeSimulatedCanControllerFunctions() -> SilKit_Experimental_Simulat
         cppSimulatedController->OnSetControllerMode(std::move(cxxMsg));
     };
 
+    functions.OnSetTransmitQueueConfiguration = [](void* controller,
+                                                   const SilKit_Experimental_CanTransmitQueueConfiguration* cMsg) {
+        auto cppSimulatedController =
+            static_cast<SilKit::Experimental::NetworkSimulation::Can::ISimulatedCanController*>(controller);
+        SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration cxxMsg{};
+        assignCToCxx(cMsg, cxxMsg);
+        cppSimulatedController->OnSetTransmitQueueConfiguration(cxxMsg);
+    };
+
     return functions;
 }
 

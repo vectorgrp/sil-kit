@@ -29,6 +29,12 @@ public:
     void Produce(const SilKit::Services::Can::CanErrorStateChangeEvent& msg,
                  const SilKit::Util::Span<const ControllerDescriptor>& receivers) override;
 
+    void Produce(const SilKit::Experimental::Services::Can::CanErrorFrameEvent& msg,
+                 const SilKit::Util::Span<const ControllerDescriptor>& receivers) override;
+
+    void Produce(const SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent& msg,
+                 const SilKit::Util::Span<const ControllerDescriptor>& receivers) override;
+
 private:
     SimulatedNetworkRouter* _simulatedNetworkRouter;
 

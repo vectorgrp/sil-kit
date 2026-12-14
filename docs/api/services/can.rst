@@ -40,6 +40,8 @@ CAN Service API
 .. |Canceled| replace:: :cpp:enumerator:`CanTransmitStatus::Canceled<SilKit::Services::Can::Canceled>`
 .. |TransmitQueueFull| replace:: :cpp:enumerator:`CanTransmitStatus::TransmitQueueFull<SilKit::Services::Can::TransmitQueueFull>`
 .. |DuplicatedTransmitId| replace:: :cpp:enumerator:`CanTransmitStatus::DuplicatedTransmitId<SilKit::Services::Can::DuplicatedTransmitId>`
+.. |TransmitFailed| replace:: :cpp:enumerator:`CanTransmitStatus::TransmitFailed<SilKit::Services::Can::TransmitFailed>`
+.. |InvalidFrame| replace:: :cpp:enumerator:`CanTransmitStatus::InvalidFrame<SilKit::Services::Can::InvalidFrame>`
 
 .. |HandlerId| replace:: :cpp:class:`HandlerId<SilKit::Services::HandlerId>`
 
@@ -101,8 +103,10 @@ An optional second parameter of |AddFrameTransmitHandler| allows specifying the 
 .. admonition:: Note
 
   In a simple simulation without the network simulator, the |CanTransmitStatus| of the |CanFrameTransmitEvent| will
-  always be |Transmitted|. If a detailed simulation is used, it is possible that the transmit queue overflows
-  which causes the handler to be called with |TransmitQueueFull|, signaling a transmission failure.
+  always be |Transmitted|. If a detailed simulation is used, the network simulator can also report a failed
+  transmission: |TransmitQueueFull| if the transmit queue overflows, |Canceled| if the request was removed from the
+  transmit queue, |TransmitFailed| if the frame was not transmitted within its maximum number of transmit attempts,
+  and |InvalidFrame| if the frame is not valid on the simulated bus and was not sent.
 
 Receiving CAN Frame Events
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -154,6 +158,54 @@ is started::
    :cpp:func:`communication ready handler<SilKit::Core::synd::ILifecycleService::SetCommunicationReadyHandler()>`.
    Otherwise, it is not guaranteed that all participants are already connected, which can cause the call to have no 
    effect.
+
+Network Simulator Features (experimental)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The following functions are only effective if a network simulator simulates the CAN network. They reside in the
+``SilKit::Experimental::Services::Can`` namespace, are declared in
+``silkit/experimental/services/can/CanControllerExtensions.hpp``, and might be changed or removed in future versions.
+
+- ``SendFrame(canController, frame, transmitOptions)`` sends a frame with |_| ``CanTransmitOptions``.
+  ``maxTransmitAttempts`` limits the number of transmit attempts; ``1`` sends the frame as one-shot. If all attempts
+  fail, the frame is reported with |TransmitFailed|. ``0`` (the default) retries until the frame is transmitted.
+- ``SetTransmitQueueConfiguration(canController, configuration)`` selects the order in which the controller's
+  pending frames are sent (by CAN ID priority or first in, first out) and limits the number of pending frames.
+  Like |SetBaudRate|, it should be called in the communication ready handler.
+- ``AddErrorFrameHandler`` notifies about error frames on the bus, with the type of error, whether the controller sent
+  or received the erroneous frame, and the position of the error.
+- ``AddErrorCountersChangeHandler`` notifies about changes of the controller's transmit and receive error counters.
+
+::
+
+    using namespace SilKit::Experimental::Services::Can;
+
+    CanTransmitOptions oneShot{};
+    oneShot.maxTransmitAttempts = 1;
+    SendFrame(canController, canFrame, oneShot);
+
+    AddErrorCountersChangeHandler(canController, [](ICanController*, const CanErrorCountersChangeEvent& event) {
+        // Handle event.transmitErrorCount and event.receiveErrorCount
+    });
+
+The experimental API is defined as follows:
+
+.. doxygenfunction:: SilKit::Experimental::Services::Can::SendFrame
+.. doxygenfunction:: SilKit::Experimental::Services::Can::SetTransmitQueueConfiguration
+.. doxygenfunction:: SilKit::Experimental::Services::Can::AddErrorFrameHandler
+.. doxygenfunction:: SilKit::Experimental::Services::Can::RemoveErrorFrameHandler
+.. doxygenfunction:: SilKit::Experimental::Services::Can::AddErrorCountersChangeHandler
+.. doxygenfunction:: SilKit::Experimental::Services::Can::RemoveErrorCountersChangeHandler
+.. doxygenstruct:: SilKit::Experimental::Services::Can::CanTransmitOptions
+   :members:
+.. doxygenstruct:: SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration
+   :members:
+.. doxygenstruct:: SilKit::Experimental::Services::Can::CanErrorFrameEvent
+   :members:
+.. doxygenstruct:: SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent
+   :members:
+.. doxygenenum:: SilKit::Experimental::Services::Can::CanTransmitQueueMode
+.. doxygenenum:: SilKit::Experimental::Services::Can::CanErrorType
 
 Managing the Event Handlers
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~

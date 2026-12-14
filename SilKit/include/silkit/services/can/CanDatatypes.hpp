@@ -95,7 +95,7 @@ enum class CanErrorState : SilKit_CanErrorState
   */
     ErrorPassive = SilKit_CanErrorState_ErrorPassive,
 
-    /*! (currently not in use)
+    /*! Only reported by a network simulator.
    *
    * *AUTOSAR Doc:* Bus Off Mode, the CAN controller does not take part in communication.
   */
@@ -111,11 +111,20 @@ enum class CanTransmitStatus : CanTransmitStatusMask
     //! The message was successfully transmitted on the CAN bus.
     Transmitted = SilKit_CanTransmitStatus_Transmitted,
 
-    //! The transmit queue was reset. (currently not in use)
+    //! The transmit request was removed from the transmit queue before it was transmitted, e.g., because the transmit
+    //! requests were canceled or the controller was reset or went bus off. Only reported by a network simulator.
     Canceled = SilKit_CanTransmitStatus_Canceled,
 
     //! The transmit request was rejected, because the transmit queue is full.
     TransmitQueueFull = SilKit_CanTransmitStatus_TransmitQueueFull,
+
+    //! The frame was not transmitted within the maximum number of transmit attempts, see
+    //! SilKit::Experimental::Services::Can::CanTransmitOptions. Only reported by a network simulator.
+    TransmitFailed = SilKit_CanTransmitStatus_TransmitFailed,
+
+    //! The transmit request was rejected, because the frame is invalid, e.g., its flags or data length don't match.
+    //! Only reported by a network simulator.
+    InvalidFrame = SilKit_CanTransmitStatus_InvalidFrame,
 };
 
 /*! \brief The acknowledgment of a CAN message, sent to the controller

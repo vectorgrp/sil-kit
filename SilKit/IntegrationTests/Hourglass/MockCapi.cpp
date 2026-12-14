@@ -139,6 +139,48 @@ extern "C"
         return globalCapi->SilKit_CanController_RemoveErrorStateChangeHandler(controller, handlerId);
     }
 
+    SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_AddErrorFrameHandler(
+        SilKit_CanController* controller, void* context, SilKit_Experimental_CanErrorFrameHandler_t handler,
+        SilKit_HandlerId* outHandlerId)
+    {
+        return globalCapi->SilKit_Experimental_CanController_AddErrorFrameHandler(controller, context, handler,
+                                                                                  outHandlerId);
+    }
+
+    SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_RemoveErrorFrameHandler(
+        SilKit_CanController* controller, SilKit_HandlerId handlerId)
+    {
+        return globalCapi->SilKit_Experimental_CanController_RemoveErrorFrameHandler(controller, handlerId);
+    }
+
+    SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_AddErrorCountersChangeHandler(
+        SilKit_CanController* controller, void* context, SilKit_Experimental_CanErrorCountersChangeHandler_t handler,
+        SilKit_HandlerId* outHandlerId)
+    {
+        return globalCapi->SilKit_Experimental_CanController_AddErrorCountersChangeHandler(controller, context, handler,
+                                                                                           outHandlerId);
+    }
+
+    SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_RemoveErrorCountersChangeHandler(
+        SilKit_CanController* controller, SilKit_HandlerId handlerId)
+    {
+        return globalCapi->SilKit_Experimental_CanController_RemoveErrorCountersChangeHandler(controller, handlerId);
+    }
+
+    SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_SendFrameWithOptions(
+        SilKit_CanController* controller, SilKit_CanFrame* frame,
+        const SilKit_Experimental_CanTransmitOptions* transmitOptions, void* userContext)
+    {
+        return globalCapi->SilKit_Experimental_CanController_SendFrameWithOptions(controller, frame, transmitOptions,
+                                                                                  userContext);
+    }
+
+    SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_SetTransmitQueueConfiguration(
+        SilKit_CanController* controller, const SilKit_Experimental_CanTransmitQueueConfiguration* configuration)
+    {
+        return globalCapi->SilKit_Experimental_CanController_SetTransmitQueueConfiguration(controller, configuration);
+    }
+
     // EthernetController
 
     SilKit_ReturnCode SilKitCALL SilKit_EthernetController_Create(SilKit_EthernetController** outController,

@@ -54,6 +54,18 @@ void CanEventProducer::Produce(const SilKit::Services::Can::CanErrorStateChangeE
     _simulatedNetworkRouter->SendMsg(std::move(controllerStatus), receivers);
 }
 
+void CanEventProducer::Produce(const SilKit::Experimental::Services::Can::CanErrorFrameEvent& msg,
+                               const SilKit::Util::Span<const ControllerDescriptor>& receivers)
+{
+    _simulatedNetworkRouter->SendMsg(SilKit::Services::Can::WireCanErrorFrameEvent{msg}, receivers);
+}
+
+void CanEventProducer::Produce(const SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent& msg,
+                               const SilKit::Util::Span<const ControllerDescriptor>& receivers)
+{
+    _simulatedNetworkRouter->SendMsg(SilKit::Services::Can::WireCanErrorCountersChangeEvent{msg}, receivers);
+}
+
 } // namespace Can
 } // namespace NetworkSimulation
 } // namespace Experimental

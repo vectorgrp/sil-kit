@@ -38,6 +38,8 @@ auto SimBehaviorTrivial::AllowReception(const Core::IServiceEndpoint* /*from*/) 
 
 void SimBehaviorTrivial::SendMsg(CanConfigureBaudrate&& /*baudRate*/) {}
 
+void SimBehaviorTrivial::SendMsg(CanConfigureTransmitQueue&& /*transmitQueueConfiguration*/) {}
+
 void SimBehaviorTrivial::SendMsg(CanSetControllerMode&& mode)
 {
     CanControllerStatus newStatus{};

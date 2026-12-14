@@ -26,6 +26,7 @@ public:
     void SendMsg(CanConfigureBaudrate&& /*baudRate*/) override;
     void SendMsg(CanSetControllerMode&& mode) override;
     void SendMsg(WireCanFrameEvent&& canFrameEvent) override;
+    void SendMsg(CanConfigureTransmitQueue&& /*transmitQueueConfiguration*/) override;
 
 private:
     template <typename MsgT>

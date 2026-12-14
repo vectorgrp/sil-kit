@@ -26,3 +26,17 @@ bool operator==(const CanConfigureBaudrate& lhs, const CanConfigureBaudrate& rhs
 } // namespace Can
 } // namespace Services
 } // namespace SilKit
+
+namespace SilKit {
+namespace Experimental {
+namespace Services {
+namespace Can {
+
+bool operator==(const CanErrorFrameEvent& lhs, const CanErrorFrameEvent& rhs);
+bool operator==(const CanErrorCountersChangeEvent& lhs, const CanErrorCountersChangeEvent& rhs);
+bool operator==(const CanTransmitQueueConfiguration& lhs, const CanTransmitQueueConfiguration& rhs);
+
+} // namespace Can
+} // namespace Services
+} // namespace Experimental
+} // namespace SilKit

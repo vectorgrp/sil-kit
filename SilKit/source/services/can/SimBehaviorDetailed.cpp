@@ -31,6 +31,11 @@ void SimBehaviorDetailed::SendMsg(CanSetControllerMode&& msg)
 {
     SendMsgImpl(msg);
 }
+
+void SimBehaviorDetailed::SendMsg(CanConfigureTransmitQueue&& msg)
+{
+    SendMsgImpl(msg);
+}
 void SimBehaviorDetailed::SendMsg(WireCanFrameEvent&& msg)
 {
     _tracer->Trace(msg.direction, msg.timestamp, ToCanFrameEvent(msg));

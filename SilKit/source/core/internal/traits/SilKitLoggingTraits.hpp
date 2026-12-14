@@ -117,6 +117,10 @@ DefineSilKitLoggingTrait_Topic(SilKit::Services::Can::CanFrameTransmitEvent, Sil
 DefineSilKitLoggingTrait_Topic(SilKit::Services::Can::CanControllerStatus, SilKit::Services::Logging::Topic::Can);
 DefineSilKitLoggingTrait_Topic(SilKit::Services::Can::CanConfigureBaudrate, SilKit::Services::Logging::Topic::Can);
 DefineSilKitLoggingTrait_Topic(SilKit::Services::Can::CanSetControllerMode, SilKit::Services::Logging::Topic::Can);
+DefineSilKitLoggingTrait_Topic(SilKit::Services::Can::WireCanErrorFrameEvent, SilKit::Services::Logging::Topic::Can);
+DefineSilKitLoggingTrait_Topic(SilKit::Services::Can::WireCanErrorCountersChangeEvent,
+                               SilKit::Services::Logging::Topic::Can);
+DefineSilKitLoggingTrait_Topic(SilKit::Services::Can::CanConfigureTransmitQueue, SilKit::Services::Logging::Topic::Can);
 
 DefineSilKitLoggingTrait_Topic(SilKit::Services::Ethernet::WireEthernetFrameEvent, SilKit::Services::Logging::Topic::Ethernet);
 DefineSilKitLoggingTrait_Topic(SilKit::Services::Ethernet::EthernetFrameTransmitEvent, SilKit::Services::Logging::Topic::Ethernet);

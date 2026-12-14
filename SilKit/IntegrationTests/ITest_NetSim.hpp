@@ -30,12 +30,16 @@ struct CallCountsNetSimCan
     std::atomic_uint OnSetControllerMode{0};
     std::atomic_uint OnSetBaudrate{0};
     std::atomic_uint OnFrameRequest{0};
+    std::atomic_uint OnFrameRequestOneShot{0};
+    std::atomic_uint OnSetTransmitQueueConfiguration{0};
 
     void Reset()
     {
         OnSetControllerMode = 0;
         OnSetBaudrate = 0;
         OnFrameRequest = 0;
+        OnFrameRequestOneShot = 0;
+        OnSetTransmitQueueConfiguration = 0;
     }
 };
 
@@ -45,6 +49,8 @@ struct CallCountsSilKitHandlersCan
     std::atomic_uint FrameTransmitHandler{0};
     std::atomic_uint StateChangeHandler{0};
     std::atomic_uint ErrorStateChangeHandler{0};
+    std::atomic_uint ErrorFrameHandler{0};
+    std::atomic_uint ErrorCountersChangeHandler{0};
 
     void Reset()
     {
@@ -52,6 +58,8 @@ struct CallCountsSilKitHandlersCan
         FrameTransmitHandler = 0;
         StateChangeHandler = 0;
         ErrorStateChangeHandler = 0;
+        ErrorFrameHandler = 0;
+        ErrorCountersChangeHandler = 0;
     }
 };
 

@@ -6,6 +6,8 @@
 
 #include "silkit/services/can/CanDatatypes.hpp"
 #include "silkit/services/can/string_utils.hpp"
+#include "silkit/experimental/services/can/CanDatatypesExtensions.hpp"
+#include "silkit/experimental/services/can/string_utils.hpp"
 
 #include "util/SharedSpan.hpp"
 
@@ -42,6 +44,9 @@ struct WireCanFrameEvent
     WireCanFrame frame;                 //!< The incoming CAN Frame
     TransmitDirection direction;        //!< Receive/Transmit direction
     void* userContext;                  //!< Optional pointer provided by user when sending the frame
+    //! Maximum number of transmit attempts, cf. SilKit::Experimental::Services::Can::CanTransmitOptions. Added after
+    //! the other fields on the wire; a message without it is read as 0.
+    uint32_t maxTransmitAttempts{0};
 };
 
 inline auto ToCanFrameEvent(const WireCanFrameEvent& wireCanFrameEvent) -> CanFrameEvent;
@@ -79,6 +84,15 @@ struct CanSetControllerMode
     } flags;
     CanControllerState mode; //!< State that the CAN controller should reach.
 };
+
+//! An error frame, sent from the network simulator to the controller
+using WireCanErrorFrameEvent = SilKit::Experimental::Services::Can::CanErrorFrameEvent;
+
+//! A change of the error counters, sent from the network simulator to the controller
+using WireCanErrorCountersChangeEvent = SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent;
+
+//! The transmit queue configuration, sent from the controller to the network simulator
+using CanConfigureTransmitQueue = SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration;
 
 inline std::string to_string(const WireCanFrame& msg);
 inline std::string to_string(const CanControllerStatus& status);
@@ -119,7 +133,7 @@ auto ToCanFrameEvent(const WireCanFrameEvent& wireCanFrameEvent) -> CanFrameEven
 auto MakeWireCanFrameEvent(const CanFrameEvent& canFrameEvent) -> WireCanFrameEvent
 {
     return {canFrameEvent.timestamp, MakeWireCanFrame(canFrameEvent.frame), canFrameEvent.direction,
-            canFrameEvent.userContext};
+            canFrameEvent.userContext, 0};
 }
 
 std::string to_string(const WireCanFrame& msg)

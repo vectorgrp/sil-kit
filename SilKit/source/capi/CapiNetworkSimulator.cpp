@@ -68,9 +68,29 @@ public:
         SilKit_CanFrame canFrame;
         SilKit_Struct_Init(SilKit_CanFrame, canFrame);
         cMsg.frame = &canFrame;
+        SilKit_Experimental_CanTransmitOptions transmitOptions;
+        SilKit_Struct_Init(SilKit_Experimental_CanTransmitOptions, transmitOptions);
+        cMsg.transmitOptions = &transmitOptions;
         assignCxxToC(cxxMsg, cMsg);
 
         _functions->OnFrameRequest(_userController, &cMsg);
+    }
+
+    void OnSetTransmitQueueConfiguration(
+        const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& cxxMsg) override
+    {
+        // Callbacks compiled against an older SIL Kit header don't have this function
+        if (SK_ID_GET_VERSION(SilKit_Struct_GetId(*_functions)) < 2
+            || _functions->OnSetTransmitQueueConfiguration == nullptr)
+        {
+            return;
+        }
+
+        SilKit_Experimental_CanTransmitQueueConfiguration cMsg;
+        SilKit_Struct_Init(SilKit_Experimental_CanTransmitQueueConfiguration, cMsg);
+        assignCxxToC(cxxMsg, cMsg);
+
+        _functions->OnSetTransmitQueueConfiguration(_userController, &cMsg);
     }
 };
 
@@ -510,6 +530,20 @@ try
     {
         SilKit::Services::Can::CanErrorStateChangeEvent cxxEvent;
         assignCToCxx((SilKit_CanErrorStateChangeEvent*)cEvent, cxxEvent);
+        Produce(cxxEvent, receivers, eventProducer);
+        break;
+    }
+    case SilKit_Experimental_CanErrorFrameEvent_DATATYPE_ID:
+    {
+        SilKit::Experimental::Services::Can::CanErrorFrameEvent cxxEvent;
+        assignCToCxx((SilKit_Experimental_CanErrorFrameEvent*)cEvent, cxxEvent);
+        Produce(cxxEvent, receivers, eventProducer);
+        break;
+    }
+    case SilKit_Experimental_CanErrorCountersChangeEvent_DATATYPE_ID:
+    {
+        SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent cxxEvent;
+        assignCToCxx((SilKit_Experimental_CanErrorCountersChangeEvent*)cEvent, cxxEvent);
         Produce(cxxEvent, receivers, eventProducer);
         break;
     }

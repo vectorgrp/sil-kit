@@ -120,6 +120,17 @@ public:
      *  \param canControllerMode The new controller state.
      */
     virtual void OnSetControllerMode(const CanControllerMode& canControllerMode) = 0;
+
+    /*! \brief Incoming CAN controller message.
+     *  Triggered when a CAN controller calls \ref SilKit::Experimental::Services::Can::SetTransmitQueueConfiguration().
+     *  The default implementation ignores the configuration.
+     *  \param transmitQueueConfiguration The transmit queue configuration of the controller.
+     */
+    virtual void OnSetTransmitQueueConfiguration(
+        const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& transmitQueueConfiguration)
+    {
+        (void)transmitQueueConfiguration;
+    }
 };
 
 //! Producer for CAN events.
@@ -158,6 +169,23 @@ public:
      */
     virtual void Produce(const SilKit::Services::Can::CanErrorStateChangeEvent& errorStateChangeEvent,
                          const SilKit::Util::Span<const ControllerDescriptor>& receivers) = 0;
+
+    /*! \brief Produce a \ref SilKit::Experimental::Services::Can::CanErrorFrameEvent for a given set of receivers on
+     *  this network.
+     *  \param errorFrameEvent The produced CAN event.
+     *  \param receivers The recipients of the event as a span of controller descriptors.
+     */
+    virtual void Produce(const SilKit::Experimental::Services::Can::CanErrorFrameEvent& errorFrameEvent,
+                         const SilKit::Util::Span<const ControllerDescriptor>& receivers) = 0;
+
+    /*! \brief Produce a \ref SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent for a given set of
+     *  receivers on this network.
+     *  \param errorCountersChangeEvent The produced CAN event.
+     *  \param receivers The recipients of the event as a span of controller descriptors.
+     */
+    virtual void Produce(
+        const SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent& errorCountersChangeEvent,
+        const SilKit::Util::Span<const ControllerDescriptor>& receivers) = 0;
 };
 
 } // namespace Can

@@ -75,6 +75,28 @@ public:
     MOCK_METHOD(SilKit_ReturnCode, SilKit_CanController_RemoveErrorStateChangeHandler,
                 (SilKit_CanController * controller, SilKit_HandlerId handlerId));
 
+    MOCK_METHOD(SilKit_ReturnCode, SilKit_Experimental_CanController_AddErrorFrameHandler,
+                (SilKit_CanController * controller, void* context, SilKit_Experimental_CanErrorFrameHandler_t handler,
+                 SilKit_HandlerId* outHandlerId));
+
+    MOCK_METHOD(SilKit_ReturnCode, SilKit_Experimental_CanController_RemoveErrorFrameHandler,
+                (SilKit_CanController * controller, SilKit_HandlerId handlerId));
+
+    MOCK_METHOD(SilKit_ReturnCode, SilKit_Experimental_CanController_AddErrorCountersChangeHandler,
+                (SilKit_CanController * controller, void* context,
+                 SilKit_Experimental_CanErrorCountersChangeHandler_t handler, SilKit_HandlerId* outHandlerId));
+
+    MOCK_METHOD(SilKit_ReturnCode, SilKit_Experimental_CanController_RemoveErrorCountersChangeHandler,
+                (SilKit_CanController * controller, SilKit_HandlerId handlerId));
+
+    MOCK_METHOD(SilKit_ReturnCode, SilKit_Experimental_CanController_SendFrameWithOptions,
+                (SilKit_CanController * controller, SilKit_CanFrame* frame,
+                 const SilKit_Experimental_CanTransmitOptions* transmitOptions, void* userContext));
+
+    MOCK_METHOD(SilKit_ReturnCode, SilKit_Experimental_CanController_SetTransmitQueueConfiguration,
+                (SilKit_CanController * controller,
+                 const SilKit_Experimental_CanTransmitQueueConfiguration* configuration));
+
     // EthernetController
 
     MOCK_METHOD(SilKit_ReturnCode, SilKit_EthernetController_Create,

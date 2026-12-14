@@ -229,6 +229,17 @@ The following diagrams show the connection between this event flow for the vario
 
    : CAN event flow.
 
+Besides the events in the diagram, a simulated CAN network can use these experimental features:
+
+- |OnFrameRequest| carries the ``transmitOptions`` of the request. ``maxTransmitAttempts`` is the number of transmit
+  attempts after which the frame is reported with ``CanTransmitStatus::TransmitFailed`` (``0``: unlimited).
+- ``ISimulatedCanController::OnSetTransmitQueueConfiguration`` is called when a controller configures its transmit
+  queue mode and limit. The default implementation ignores the configuration.
+- The |ICanEventProducer| produces ``CanErrorFrameEvent`` and ``CanErrorCountersChangeEvent``, which the controllers
+  receive in the handlers added with ``SilKit::Experimental::Services::Can::AddErrorFrameHandler`` and
+  ``AddErrorCountersChangeHandler``.
+- ``CanTransmitStatus::InvalidFrame`` reports a request that cannot be sent on the bus.
+
 .. _label:netsim-api-ethernet-event-flow:
 .. figure:: ../images/netsim-api-ethernet-event-flow.svg
    :alt: : Ethernet event flow

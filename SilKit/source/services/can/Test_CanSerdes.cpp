@@ -123,3 +123,123 @@ TEST(Test_CanSerdes, SimCan_CanSetControllerMode)
     EXPECT_EQ(in.flags.cancelTransmitRequests, out.flags.cancelTransmitRequests);
     EXPECT_EQ(in.mode, out.mode);
 }
+
+TEST(Test_CanSerdes, SimCan_CanMessage_with_max_transmit_attempts)
+{
+    using namespace SilKit::Services::Can;
+    SilKit::Core::MessageBuffer buffer;
+
+    WireCanFrameEvent in{};
+    WireCanFrameEvent out{};
+
+    in.frame.canId = 7;
+    in.maxTransmitAttempts = 1;
+
+    Serialize(buffer, in);
+    Deserialize(buffer, out);
+
+    EXPECT_EQ(out.frame.canId, 7u);
+    EXPECT_EQ(out.maxTransmitAttempts, 1u);
+}
+
+TEST(Test_CanSerdes, SimCan_CanMessage_from_older_sender_has_no_max_transmit_attempts)
+{
+    using namespace SilKit::Services::Can;
+    SilKit::Core::MessageBuffer buffer;
+
+    // The fields as SIL Kit serialized them before maxTransmitAttempts was appended
+    WireCanFrameEvent in{};
+    in.timestamp = 13ns;
+    in.frame.canId = 7;
+    in.direction = SilKit::Services::TransmitDirection::TX;
+    in.userContext = (void*)((size_t)0xcafecafe);
+    buffer << in.timestamp << in.frame.canId << in.frame.flags << in.frame.dlc << in.frame.sdt << in.frame.vcid
+           << in.frame.af << in.frame.dataField << in.direction << in.userContext;
+
+    WireCanFrameEvent out{};
+    out.maxTransmitAttempts = 5;
+    Deserialize(buffer, out);
+
+    EXPECT_EQ(out.timestamp, in.timestamp);
+    EXPECT_EQ(out.frame.canId, in.frame.canId);
+    EXPECT_EQ(out.userContext, in.userContext);
+    EXPECT_EQ(out.maxTransmitAttempts, 0u);
+}
+
+TEST(Test_CanSerdes, SimCan_CanMessage_with_max_transmit_attempts_is_readable_by_older_receiver)
+{
+    using namespace SilKit::Services::Can;
+    SilKit::Core::MessageBuffer buffer;
+
+    WireCanFrameEvent in{};
+    in.timestamp = 13ns;
+    in.frame.canId = 7;
+    in.userContext = (void*)((size_t)0xcafecafe);
+    in.maxTransmitAttempts = 1;
+    Serialize(buffer, in);
+
+    // Read the fields as SIL Kit read them before maxTransmitAttempts was appended
+    WireCanFrameEvent out{};
+    buffer >> out.timestamp >> out.frame.canId >> out.frame.flags >> out.frame.dlc >> out.frame.sdt >> out.frame.vcid
+        >> out.frame.af >> out.frame.dataField >> out.direction >> out.userContext;
+
+    EXPECT_EQ(out.timestamp, in.timestamp);
+    EXPECT_EQ(out.frame.canId, in.frame.canId);
+    EXPECT_EQ(out.userContext, in.userContext);
+    EXPECT_EQ(buffer.RemainingBytesLeft(), sizeof(in.maxTransmitAttempts));
+}
+
+TEST(Test_CanSerdes, SimCan_CanErrorFrameEvent)
+{
+    using namespace SilKit::Services::Can;
+    SilKit::Core::MessageBuffer buffer;
+
+    WireCanErrorFrameEvent in{13ns,
+                              SilKit::Experimental::Services::Can::CanErrorType::StuffError,
+                              SilKit::Services::TransmitDirection::RX,
+                              21,
+                              6,
+                              8};
+    WireCanErrorFrameEvent out{};
+
+    Serialize(buffer, in);
+    Deserialize(buffer, out);
+
+    EXPECT_EQ(in.timestamp, out.timestamp);
+    EXPECT_EQ(in.errorType, out.errorType);
+    EXPECT_EQ(in.direction, out.direction);
+    EXPECT_EQ(in.errorBitPosition, out.errorBitPosition);
+    EXPECT_EQ(in.errorBitsDominant, out.errorBitsDominant);
+    EXPECT_EQ(in.errorBitsRecessive, out.errorBitsRecessive);
+}
+
+TEST(Test_CanSerdes, SimCan_CanErrorCountersChangeEvent)
+{
+    using namespace SilKit::Services::Can;
+    SilKit::Core::MessageBuffer buffer;
+
+    WireCanErrorCountersChangeEvent in{13ns, 136, 1};
+    WireCanErrorCountersChangeEvent out{};
+
+    Serialize(buffer, in);
+    Deserialize(buffer, out);
+
+    EXPECT_EQ(in.timestamp, out.timestamp);
+    EXPECT_EQ(in.transmitErrorCount, out.transmitErrorCount);
+    EXPECT_EQ(in.receiveErrorCount, out.receiveErrorCount);
+}
+
+TEST(Test_CanSerdes, SimCan_CanConfigureTransmitQueue)
+{
+    using namespace SilKit::Services::Can;
+    SilKit::Core::MessageBuffer buffer;
+
+    CanConfigureTransmitQueue in{SilKit::Experimental::Services::Can::CanTransmitQueueMode::Fifo, 32};
+    CanConfigureTransmitQueue out{};
+
+    Serialize(buffer, in);
+    Deserialize(buffer, out);
+
+    EXPECT_EQ(in.mode, out.mode);
+    EXPECT_EQ(in.limit, out.limit);
+}

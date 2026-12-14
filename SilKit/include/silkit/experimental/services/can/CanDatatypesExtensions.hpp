@@ -1,0 +1,104 @@
+// SPDX-FileCopyrightText: 2026 Vector Informatik GmbH
+//
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
+#include <chrono>
+#include <cstdint>
+
+#include "silkit/capi/Can.h"
+#include "silkit/services/can/ICanController.hpp"
+#include "silkit/services/datatypes.hpp"
+
+namespace SilKit {
+namespace Experimental {
+namespace Services {
+namespace Can {
+
+/*! \brief Kind of a CAN error, according to ISO 11898-1
+ */
+enum class CanErrorType : SilKit_Experimental_CanErrorType
+{
+    Undefined = SilKit_Experimental_CanErrorType_Undefined, //!< The error is not specified
+    BitError =
+        SilKit_Experimental_CanErrorType_BitError, //!< A node transmits a bit but sees a different level on the bus
+    StuffError = SilKit_Experimental_CanErrorType_StuffError, //!< More than five consecutive bits of the same level
+    CrcError = SilKit_Experimental_CanErrorType_CrcError, //!< A receiver calculates a CRC that does not match the frame
+    FormError = SilKit_Experimental_CanErrorType_FormError, //!< A fixed-form bit field contains an illegal bit
+    AckError =
+        SilKit_Experimental_CanErrorType_AckError, //!< The transmitter does not see a dominant bit in the ACK slot
+};
+
+/*! \brief An error frame on the CAN bus, seen by a CAN controller
+ *
+ * Only reported by a network simulator. Cf., \ref AddErrorFrameHandler
+ */
+struct CanErrorFrameEvent
+{
+    std::chrono::nanoseconds timestamp; //!< Time of the error frame
+    CanErrorType errorType;             //!< The error that caused the error frame
+    //! TX if this controller transmitted the error flag, RX if another controller did
+    SilKit::Services::TransmitDirection direction;
+    uint16_t errorBitPosition; //!< Position of the erroneous bit, counted from the start of frame, including stuff bits
+    uint16_t errorBitsDominant;  //!< Number of dominant bits of the error flag
+    uint16_t errorBitsRecessive; //!< Number of recessive bits of the error delimiter
+};
+
+/*! \brief A change of the transmit error counter (TEC) or the receive error counter (REC) of a CAN controller
+ *
+ * Only reported by a network simulator. Cf., \ref AddErrorCountersChangeHandler
+ */
+struct CanErrorCountersChangeEvent
+{
+    std::chrono::nanoseconds timestamp; //!< Time of the change
+    uint32_t transmitErrorCount;        //!< The new transmit error counter (TEC)
+    uint32_t receiveErrorCount;         //!< The new receive error counter (REC)
+};
+
+/*! \brief Options for a single transmit request
+ *
+ * Only applied by a network simulator; without one, frames are always transmitted on the first attempt.
+ * Cf., \ref SendFrame
+ */
+struct CanTransmitOptions
+{
+    //! Maximum number of attempts to transmit the frame; 0 retransmits until the frame is transmitted (the default of
+    //! CAN), 1 transmits it once (one-shot mode). A frame that is not transmitted within the attempts is reported as
+    //! SilKit::Services::Can::CanTransmitStatus::TransmitFailed.
+    uint32_t maxTransmitAttempts{0};
+};
+
+/*! \brief Order in which a CAN controller transmits its queued frames
+ */
+enum class CanTransmitQueueMode : SilKit_Experimental_CanTransmitQueueMode
+{
+    //! The queued frame with the highest priority (lowest CAN ID) is transmitted first
+    PriorityByCanId = SilKit_Experimental_CanTransmitQueueMode_PriorityByCanId,
+    //! The queued frames are transmitted in the order of the transmit requests
+    Fifo = SilKit_Experimental_CanTransmitQueueMode_Fifo,
+};
+
+/*! \brief Configuration of the transmit queue of a CAN controller
+ *
+ * Only applied by a network simulator. Cf., \ref SetTransmitQueueConfiguration
+ */
+struct CanTransmitQueueConfiguration
+{
+    CanTransmitQueueMode mode{CanTransmitQueueMode::PriorityByCanId}; //!< Order in which queued frames are transmitted
+    //! Maximum number of queued transmit requests; further requests are rejected with
+    //! SilKit::Services::Can::CanTransmitStatus::TransmitQueueFull. 0 keeps the network simulator's default.
+    uint32_t limit{0};
+};
+
+//! Callback type to indicate that the CAN controller saw an error frame. Cf., \ref AddErrorFrameHandler
+using CanErrorFrameHandler = SilKit::Services::Can::ICanController::CallbackT<CanErrorFrameEvent>;
+
+//! Callback type to indicate that the error counters of a CAN controller changed. Cf.,
+//! \ref AddErrorCountersChangeHandler
+using CanErrorCountersChangeHandler = SilKit::Services::Can::ICanController::CallbackT<CanErrorCountersChangeEvent>;
+
+} // namespace Can
+} // namespace Services
+} // namespace Experimental
+} // namespace SilKit

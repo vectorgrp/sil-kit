@@ -88,6 +88,10 @@ std::string to_string(CanTransmitStatus status)
         return "Canceled";
     case CanTransmitStatus::TransmitQueueFull:
         return "TransmitQueueFull";
+    case CanTransmitStatus::TransmitFailed:
+        return "TransmitFailed";
+    case CanTransmitStatus::InvalidFrame:
+        return "InvalidFrame";
     }
     throw SilKit::TypeConversionError{};
 }

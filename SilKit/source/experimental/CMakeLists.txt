@@ -8,6 +8,8 @@ add_subdirectory(netsim)
 add_library(O_SilKit_Experimental OBJECT
     participant/ParticipantExtensionsImpl.cpp
     participant/ParticipantExtensionsImpl.hpp
+    services/can/CanControllerExtensionsImpl.cpp
+    services/can/CanControllerExtensionsImpl.hpp
     services/lin/LinControllerExtensionsImpl.cpp
     services/lin/LinControllerExtensionsImpl.hpp
     services/orchestration/TimeSyncServiceExtensionsImpl.cpp

@@ -39,6 +39,8 @@ public:
     MOCK_METHOD(void, SendMsg, (const IServiceEndpoint*, const std::string&, const CanFrameTransmitEvent&), (override));
     MOCK_METHOD(void, SendMsg, (const IServiceEndpoint*, const std::string&, const CanConfigureBaudrate&), (override));
     MOCK_METHOD(void, SendMsg, (const IServiceEndpoint*, const std::string&, const CanSetControllerMode&), (override));
+    MOCK_METHOD(void, SendMsg, (const IServiceEndpoint*, const std::string&, const CanConfigureTransmitQueue&),
+                (override));
 };
 
 class CanControllerCallbacks
@@ -48,6 +50,9 @@ public:
     MOCK_METHOD2(StateChangeHandler, void(ICanController*, CanStateChangeEvent));
     MOCK_METHOD2(ErrorStateChangeHandler, void(ICanController*, CanErrorStateChangeEvent));
     MOCK_METHOD2(FrameTransmitHandler, void(ICanController*, CanFrameTransmitEvent));
+    MOCK_METHOD2(ErrorFrameHandler, void(ICanController*, SilKit::Experimental::Services::Can::CanErrorFrameEvent));
+    MOCK_METHOD2(ErrorCountersChangeHandler,
+                 void(ICanController*, SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent));
 };
 
 const std::string netsimName = "bussim";
@@ -178,6 +183,117 @@ TEST(Test_CanControllerDetailedSim, receive_new_controller_state)
     controllerStatus.controllerState = CanControllerState::Started;
     controllerStatus.errorState = CanErrorState::ErrorActive;
     canController.ReceiveMsg(&canControllerFrom, controllerStatus);
+}
+
+TEST(Test_CanControllerDetailedSim, send_can_message_with_transmit_options)
+{
+    MockParticipant mockParticipant;
+    CanController canController(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    canController.SetDetailedBehavior({netsimName, "n1", "c1", 8});
+    canController.SetServiceDescriptor({"p1", "n1", "c1", 8});
+
+    WireCanFrameEvent oneShotFrameEvent{};
+    oneShotFrameEvent.frame.canId = 0x12;
+    oneShotFrameEvent.userContext = (void*)3;
+    oneShotFrameEvent.maxTransmitAttempts = 1;
+
+    EXPECT_CALL(mockParticipant, SendMsg(&canController, netsimName, oneShotFrameEvent)).Times(1);
+
+    SilKit::Experimental::Services::Can::CanTransmitOptions transmitOptions{};
+    transmitOptions.maxTransmitAttempts = 1;
+    canController.SendFrame(ToCanFrame(oneShotFrameEvent.frame), transmitOptions, (void*)3);
+}
+
+TEST(Test_CanControllerDetailedSim, set_transmit_queue_configuration)
+{
+    MockParticipant mockParticipant;
+
+    CanController canController(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    canController.SetDetailedBehavior({netsimName, "n1", "c1", 8});
+    canController.SetServiceDescriptor({"p1", "n1", "c1", 8});
+
+    CanConfigureTransmitQueue configuration{SilKit::Experimental::Services::Can::CanTransmitQueueMode::Fifo, 5};
+
+    EXPECT_CALL(mockParticipant, SendMsg(&canController, netsimName, configuration)).Times(1);
+
+    canController.SetTransmitQueueConfiguration(configuration);
+}
+
+TEST(Test_CanControllerDetailedSim, transmit_queue_configuration_is_not_sent_without_network_simulator)
+{
+    MockParticipant mockParticipant;
+
+    CanController canController(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    canController.SetServiceDescriptor({"p1", "n1", "c1", 8});
+
+    EXPECT_CALL(mockParticipant, SendMsg(_, _, A<const CanConfigureTransmitQueue&>())).Times(0);
+
+    canController.SetTransmitQueueConfiguration({SilKit::Experimental::Services::Can::CanTransmitQueueMode::Fifo, 5});
+}
+
+TEST(Test_CanControllerDetailedSim, receive_error_frames_and_error_counters)
+{
+    using namespace std::placeholders;
+    using SilKit::Experimental::Services::Can::CanErrorType;
+    ServiceDescriptor busSimAddress{netsimName, "n1", "c1", 8};
+
+    MockParticipant mockParticipant;
+
+    CanController canController(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    canController.SetDetailedBehavior(busSimAddress);
+    canController.SetServiceDescriptor({"p1", "n1", "c1", 8});
+
+    CanControllerCallbacks callbackProvider;
+    canController.AddErrorFrameHandler(
+        std::bind(&CanControllerCallbacks::ErrorFrameHandler, &callbackProvider, _1, _2));
+    canController.AddErrorCountersChangeHandler(
+        std::bind(&CanControllerCallbacks::ErrorCountersChangeHandler, &callbackProvider, _1, _2));
+
+    WireCanErrorFrameEvent errorFrame{1ms, CanErrorType::AckError, SilKit::Services::TransmitDirection::TX, 33, 6, 8};
+    WireCanErrorCountersChangeEvent errorCounters{1ms, 8, 0};
+
+    EXPECT_CALL(callbackProvider, ErrorFrameHandler(&canController, errorFrame)).Times(1);
+    EXPECT_CALL(callbackProvider, ErrorCountersChangeHandler(&canController, errorCounters)).Times(1);
+
+    CanController canControllerFrom(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    canControllerFrom.SetServiceDescriptor(busSimAddress);
+
+    canController.ReceiveMsg(&canControllerFrom, errorFrame);
+    canController.ReceiveMsg(&canControllerFrom, errorCounters);
+
+    // Only the network simulator reports error frames and error counters
+    CanController otherController(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    otherController.SetServiceDescriptor({"p2", "n1", "c1", 8});
+    canController.ReceiveMsg(&otherController, errorFrame);
+    canController.ReceiveMsg(&otherController, errorCounters);
+}
+
+TEST(Test_CanControllerDetailedSim, receive_transmit_failed_and_invalid_frame_with_default_mask)
+{
+    using namespace std::placeholders;
+    ServiceDescriptor busSimAddress{netsimName, "n1", "c1", 8};
+
+    MockParticipant mockParticipant;
+
+    CanController canController(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    canController.SetDetailedBehavior(busSimAddress);
+    canController.SetServiceDescriptor({"p1", "n1", "c1", 8});
+
+    CanControllerCallbacks callbackProvider;
+    canController.AddFrameTransmitHandler(
+        std::bind(&CanControllerCallbacks::FrameTransmitHandler, &callbackProvider, _1, _2));
+
+    CanFrameTransmitEvent failed{0x12, 1ms, CanTransmitStatus::TransmitFailed, (void*)1};
+    CanFrameTransmitEvent invalid{0x13, 2ms, CanTransmitStatus::InvalidFrame, (void*)2};
+
+    EXPECT_CALL(callbackProvider, FrameTransmitHandler(&canController, failed)).Times(1);
+    EXPECT_CALL(callbackProvider, FrameTransmitHandler(&canController, invalid)).Times(1);
+
+    CanController canControllerFrom(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    canControllerFrom.SetServiceDescriptor(busSimAddress);
+
+    canController.ReceiveMsg(&canControllerFrom, failed);
+    canController.ReceiveMsg(&canControllerFrom, invalid);
 }
 
 TEST(Test_CanControllerDetailedSim, receive_ack)

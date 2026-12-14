@@ -49,6 +49,9 @@ MAKE_FORMATTER(SilKit::Services::Can::CanControllerStatus);
 MAKE_FORMATTER(SilKit::Services::Can::CanFrameTransmitEvent);
 MAKE_FORMATTER(SilKit::Services::Can::CanSetControllerMode);
 MAKE_FORMATTER(SilKit::Services::Can::WireCanFrameEvent);
+MAKE_FORMATTER(SilKit::Services::Can::WireCanErrorFrameEvent);
+MAKE_FORMATTER(SilKit::Services::Can::WireCanErrorCountersChangeEvent);
+MAKE_FORMATTER(SilKit::Services::Can::CanConfigureTransmitQueue);
 
 MAKE_FORMATTER(SilKit::Services::Ethernet::EthernetFrameTransmitEvent);
 MAKE_FORMATTER(SilKit::Services::Ethernet::EthernetSetMode);

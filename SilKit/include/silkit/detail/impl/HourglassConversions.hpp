@@ -6,6 +6,7 @@
 
 #include "silkit/capi/Can.h"
 #include "silkit/services/can/CanDatatypes.hpp"
+#include "silkit/experimental/services/can/CanDatatypesExtensions.hpp"
 
 #include "silkit/capi/Flexray.h"
 #include "silkit/services/flexray/FlexrayDatatypes.hpp"
@@ -71,6 +72,32 @@ inline void assignCxxToC(const SilKit::Services::Can::CanErrorStateChangeEvent& 
     cOut.errorState = (SilKit_CanErrorState)cxxIn.errorState;
 }
 
+inline void assignCxxToC(const SilKit::Experimental::Services::Can::CanErrorFrameEvent& cxxIn,
+                         SilKit_Experimental_CanErrorFrameEvent& cOut)
+{
+    cOut.timestamp = cxxIn.timestamp.count();
+    cOut.errorType = (SilKit_Experimental_CanErrorType)cxxIn.errorType;
+    cOut.direction = (SilKit_Direction)cxxIn.direction;
+    cOut.errorBitPosition = cxxIn.errorBitPosition;
+    cOut.errorBitsDominant = cxxIn.errorBitsDominant;
+    cOut.errorBitsRecessive = cxxIn.errorBitsRecessive;
+}
+
+inline void assignCxxToC(const SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent& cxxIn,
+                         SilKit_Experimental_CanErrorCountersChangeEvent& cOut)
+{
+    cOut.timestamp = cxxIn.timestamp.count();
+    cOut.transmitErrorCount = cxxIn.transmitErrorCount;
+    cOut.receiveErrorCount = cxxIn.receiveErrorCount;
+}
+
+inline void assignCxxToC(const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& cxxIn,
+                         SilKit_Experimental_CanTransmitQueueConfiguration& cOut)
+{
+    cOut.mode = (SilKit_Experimental_CanTransmitQueueMode)cxxIn.mode;
+    cOut.limit = cxxIn.limit;
+}
+
 // --------------------------------
 // Cxx Experimental::NetworkSimulation::Can to C
 // --------------------------------
@@ -95,6 +122,12 @@ inline void assignCxxToC(const SilKit::Experimental::NetworkSimulation::Can::Can
 {
     cOut.userContext = cxxIn.userContext;
     assignCxxToC(cxxIn.frame, *cOut.frame);
+    if (cOut.transmitOptions != nullptr)
+    {
+        // transmitOptions points to a struct the caller owns; const only for the receiver of the request
+        auto transmitOptions = const_cast<SilKit_Experimental_CanTransmitOptions*>(cOut.transmitOptions);
+        transmitOptions->maxTransmitAttempts = cxxIn.transmitOptions.maxTransmitAttempts;
+    }
 }
 
 // --------------------------------
@@ -492,6 +525,32 @@ inline void assignCToCxx(const SilKit_CanErrorStateChangeEvent* cIn,
     cxxOut.errorState = static_cast<SilKit::Services::Can::CanErrorState>(cIn->errorState);
 }
 
+inline void assignCToCxx(const SilKit_Experimental_CanErrorFrameEvent* cIn,
+                         SilKit::Experimental::Services::Can::CanErrorFrameEvent& cxxOut)
+{
+    cxxOut.timestamp = std::chrono::nanoseconds{cIn->timestamp};
+    cxxOut.errorType = static_cast<SilKit::Experimental::Services::Can::CanErrorType>(cIn->errorType);
+    cxxOut.direction = static_cast<SilKit::Services::TransmitDirection>(cIn->direction);
+    cxxOut.errorBitPosition = cIn->errorBitPosition;
+    cxxOut.errorBitsDominant = cIn->errorBitsDominant;
+    cxxOut.errorBitsRecessive = cIn->errorBitsRecessive;
+}
+
+inline void assignCToCxx(const SilKit_Experimental_CanErrorCountersChangeEvent* cIn,
+                         SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent& cxxOut)
+{
+    cxxOut.timestamp = std::chrono::nanoseconds{cIn->timestamp};
+    cxxOut.transmitErrorCount = cIn->transmitErrorCount;
+    cxxOut.receiveErrorCount = cIn->receiveErrorCount;
+}
+
+inline void assignCToCxx(const SilKit_Experimental_CanTransmitQueueConfiguration* cIn,
+                         SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& cxxOut)
+{
+    cxxOut.mode = static_cast<SilKit::Experimental::Services::Can::CanTransmitQueueMode>(cIn->mode);
+    cxxOut.limit = cIn->limit;
+}
+
 // --------------------------------
 // C to Cxx Experimental::NetworkSimulation::Can
 // --------------------------------
@@ -501,6 +560,12 @@ inline void assignCToCxx(const SilKit_Experimental_NetSim_CanFrameRequest* cIn,
 {
     cxxOut.userContext = cIn->userContext;
     assignCToCxx(cIn->frame, cxxOut.frame);
+    cxxOut.transmitOptions = {};
+    // A SIL Kit library older than the header doesn't provide the transmit options
+    if (SK_ID_GET_VERSION(SilKit_Struct_GetId(*cIn)) >= 2 && cIn->transmitOptions != nullptr)
+    {
+        cxxOut.transmitOptions.maxTransmitAttempts = cIn->transmitOptions->maxTransmitAttempts;
+    }
 }
 
 inline void assignCToCxx(const SilKit_Experimental_NetSim_CanConfigureBaudrate* cIn,

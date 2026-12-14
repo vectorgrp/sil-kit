@@ -19,8 +19,9 @@ namespace Can {
  *  Used by the Participant, implemented by the CanController
  */
 class IMsgForCanController
-    : public Core::IReceiver<WireCanFrameEvent, CanFrameTransmitEvent, CanControllerStatus>
-    , public Core::ISender<WireCanFrameEvent, CanConfigureBaudrate, CanSetControllerMode>
+    : public Core::IReceiver<WireCanFrameEvent, CanFrameTransmitEvent, CanControllerStatus, WireCanErrorFrameEvent,
+                             WireCanErrorCountersChangeEvent>
+    , public Core::ISender<WireCanFrameEvent, CanConfigureBaudrate, CanSetControllerMode, CanConfigureTransmitQueue>
 {
 };
 

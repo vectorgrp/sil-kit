@@ -28,3 +28,23 @@ void Deserialize(SilKit::Core::MessageBuffer& buffer, Services::Can::CanSetContr
 } // namespace Can
 } // namespace Services
 } // namespace SilKit
+
+// WireCanErrorFrameEvent, WireCanErrorCountersChangeEvent and CanConfigureTransmitQueue are aliases of the experimental
+// types: their serdes functions are in the types' namespace to be found by argument-dependent lookup.
+namespace SilKit {
+namespace Experimental {
+namespace Services {
+namespace Can {
+
+void Serialize(SilKit::Core::MessageBuffer& buffer, const CanErrorFrameEvent& msg);
+void Serialize(SilKit::Core::MessageBuffer& buffer, const CanErrorCountersChangeEvent& msg);
+void Serialize(SilKit::Core::MessageBuffer& buffer, const CanTransmitQueueConfiguration& msg);
+
+void Deserialize(SilKit::Core::MessageBuffer& buffer, CanErrorFrameEvent& out);
+void Deserialize(SilKit::Core::MessageBuffer& buffer, CanErrorCountersChangeEvent& out);
+void Deserialize(SilKit::Core::MessageBuffer& buffer, CanTransmitQueueConfiguration& out);
+
+} // namespace Can
+} // namespace Services
+} // namespace Experimental
+} // namespace SilKit

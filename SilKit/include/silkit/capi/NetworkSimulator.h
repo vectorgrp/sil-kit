@@ -60,6 +60,13 @@ struct SilKit_Experimental_NetSim_CanFrameRequest
     SilKit_StructHeader structHeader; //!< The interface id specifying which version of this struct was obtained
     SilKit_CanFrame* frame;           //!< The CAN Frame that corresponds to the meta data
     void* userContext;                //!< Optional pointer provided by user when sending the frame
+    /*! The options of the transmit request.
+     *
+     * ersion Check: SK_ID_GET_VERSION(SilKit_Struct_GetId(request)) >= 2
+     *
+     * You must check that the structure version is sufficient before accessing this field.
+     */
+    const SilKit_Experimental_CanTransmitOptions* transmitOptions;
 };
 typedef struct SilKit_Experimental_NetSim_CanFrameRequest SilKit_Experimental_NetSim_CanFrameRequest;
 
@@ -96,6 +103,12 @@ struct SilKit_Experimental_SimulatedCanControllerFunctions
     void (*OnSetBaudrate)(void* controller, const SilKit_Experimental_NetSim_CanConfigureBaudrate* configureBautrate);
     void (*OnFrameRequest)(void* controller, const SilKit_Experimental_NetSim_CanFrameRequest* frameRequest);
     void (*OnSetControllerMode)(void* controller, const SilKit_Experimental_NetSim_CanControllerMode* controllerMode);
+    /*! Called when the controller configures its transmit queue; may be null.
+     *
+     * Only called if SK_ID_GET_VERSION(SilKit_Struct_GetId(functions)) >= 2.
+     */
+    void (*OnSetTransmitQueueConfiguration)(
+        void* controller, const SilKit_Experimental_CanTransmitQueueConfiguration* transmitQueueConfiguration);
 };
 
 // --------------------------------

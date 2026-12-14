@@ -55,6 +55,14 @@ public:
                 (const SilKit::Services::Can::CanErrorStateChangeEvent& msg,
                  const SilKit::Util::Span<const ControllerDescriptor>& receivers),
                 (override));
+    MOCK_METHOD(void, Produce,
+                (const SilKit::Experimental::Services::Can::CanErrorFrameEvent& msg,
+                 const SilKit::Util::Span<const ControllerDescriptor>& receivers),
+                (override));
+    MOCK_METHOD(void, Produce,
+                (const SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent& msg,
+                 const SilKit::Util::Span<const ControllerDescriptor>& receivers),
+                (override));
 };
 
 class MockEthernetEventProducer : public SilKit::Experimental::NetworkSimulation::Ethernet::IEthernetEventProducer
@@ -263,6 +271,62 @@ TEST_F(Test_CapiNetsim, netsim_function_mapping)
     EXPECT_CALL(mockNetworkSimulator, Start()).Times(testing::Exactly(1));
     returnCode = SilKit_Experimental_NetworkSimulator_Start(cMockNetworkSimulator);
     EXPECT_EQ(returnCode, SilKit_ReturnCode_SUCCESS);
+}
+
+TEST_F(Test_CapiNetsim, can_event_producer_produces_error_frames_and_error_counters)
+{
+    using namespace SilKit::Experimental::Services::Can;
+
+    auto cEventProducer = (SilKit_Experimental_CanEventProducer*)&mockCanEventProducer;
+
+    SilKit_Experimental_ControllerDescriptor controllerDescriptor = 17;
+    SilKit_Experimental_EventReceivers receivers;
+    SilKit_Struct_Init(SilKit_Experimental_EventReceivers, receivers);
+    receivers.numReceivers = 1;
+    receivers.controllerDescriptors = &controllerDescriptor;
+
+    const auto hasReceiver = [](const SilKit::Util::Span<const ControllerDescriptor>& cxxReceivers) {
+        return cxxReceivers.size() == 1 && cxxReceivers[0] == 17;
+    };
+
+    SilKit_Experimental_CanErrorFrameEvent cErrorFrameEvent;
+    SilKit_Struct_Init(SilKit_Experimental_CanErrorFrameEvent, cErrorFrameEvent);
+    cErrorFrameEvent.timestamp = 42;
+    cErrorFrameEvent.errorType = SilKit_Experimental_CanErrorType_AckError;
+    cErrorFrameEvent.direction = SilKit_Direction_Send;
+    cErrorFrameEvent.errorBitPosition = 33;
+    cErrorFrameEvent.errorBitsDominant = 6;
+    cErrorFrameEvent.errorBitsRecessive = 8;
+
+    EXPECT_CALL(mockCanEventProducer,
+                Produce(testing::Matcher<const CanErrorFrameEvent&>(testing::AllOf(
+                            testing::Field(&CanErrorFrameEvent::timestamp, std::chrono::nanoseconds{42}),
+                            testing::Field(&CanErrorFrameEvent::errorType, CanErrorType::AckError),
+                            testing::Field(&CanErrorFrameEvent::direction, SilKit::Services::TransmitDirection::TX),
+                            testing::Field(&CanErrorFrameEvent::errorBitPosition, 33),
+                            testing::Field(&CanErrorFrameEvent::errorBitsDominant, 6),
+                            testing::Field(&CanErrorFrameEvent::errorBitsRecessive, 8))),
+                        testing::Truly(hasReceiver)))
+        .Times(1);
+    EXPECT_EQ(SilKit_Experimental_CanEventProducer_Produce(cEventProducer, &cErrorFrameEvent.structHeader, &receivers),
+              SilKit_ReturnCode_SUCCESS);
+
+    SilKit_Experimental_CanErrorCountersChangeEvent cErrorCountersChangeEvent;
+    SilKit_Struct_Init(SilKit_Experimental_CanErrorCountersChangeEvent, cErrorCountersChangeEvent);
+    cErrorCountersChangeEvent.timestamp = 43;
+    cErrorCountersChangeEvent.transmitErrorCount = 136;
+    cErrorCountersChangeEvent.receiveErrorCount = 1;
+
+    EXPECT_CALL(mockCanEventProducer,
+                Produce(testing::Matcher<const CanErrorCountersChangeEvent&>(testing::AllOf(
+                            testing::Field(&CanErrorCountersChangeEvent::timestamp, std::chrono::nanoseconds{43}),
+                            testing::Field(&CanErrorCountersChangeEvent::transmitErrorCount, 136u),
+                            testing::Field(&CanErrorCountersChangeEvent::receiveErrorCount, 1u))),
+                        testing::Truly(hasReceiver)))
+        .Times(1);
+    EXPECT_EQ(SilKit_Experimental_CanEventProducer_Produce(cEventProducer, &cErrorCountersChangeEvent.structHeader,
+                                                           &receivers),
+              SilKit_ReturnCode_SUCCESS);
 }
 
 } // namespace

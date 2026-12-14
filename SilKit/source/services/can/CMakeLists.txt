@@ -7,6 +7,7 @@ add_library(O_SilKit_Services_Can OBJECT
     CanDatatypesUtils.hpp
     CanController.cpp
     CanController.hpp
+    ICanControllerExtensions.hpp
     ISimBehavior.hpp
     SimBehavior.cpp
     SimBehavior.hpp

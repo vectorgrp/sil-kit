@@ -1,0 +1,151 @@
+// SPDX-FileCopyrightText: 2026 Vector Informatik GmbH
+//
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
+#include <ostream>
+#include <sstream>
+#include <string>
+
+#include "silkit/participant/exception.hpp"
+#include "silkit/services/string_utils.hpp"
+#include "silkit/experimental/services/can/CanDatatypesExtensions.hpp"
+
+namespace SilKit {
+namespace Experimental {
+namespace Services {
+namespace Can {
+
+inline std::string to_string(CanErrorType errorType);
+inline std::string to_string(CanTransmitQueueMode mode);
+inline std::string to_string(const CanErrorFrameEvent& event);
+inline std::string to_string(const CanErrorCountersChangeEvent& event);
+inline std::string to_string(const CanTransmitOptions& options);
+inline std::string to_string(const CanTransmitQueueConfiguration& configuration);
+
+inline std::ostream& operator<<(std::ostream& out, CanErrorType errorType);
+inline std::ostream& operator<<(std::ostream& out, CanTransmitQueueMode mode);
+inline std::ostream& operator<<(std::ostream& out, const CanErrorFrameEvent& event);
+inline std::ostream& operator<<(std::ostream& out, const CanErrorCountersChangeEvent& event);
+inline std::ostream& operator<<(std::ostream& out, const CanTransmitOptions& options);
+inline std::ostream& operator<<(std::ostream& out, const CanTransmitQueueConfiguration& configuration);
+
+// ================================================================================
+//  Inline Implementations
+// ================================================================================
+
+std::string to_string(CanErrorType errorType)
+{
+    switch (errorType)
+    {
+    case CanErrorType::Undefined:
+        return "Undefined";
+    case CanErrorType::BitError:
+        return "BitError";
+    case CanErrorType::StuffError:
+        return "StuffError";
+    case CanErrorType::CrcError:
+        return "CrcError";
+    case CanErrorType::FormError:
+        return "FormError";
+    case CanErrorType::AckError:
+        return "AckError";
+    }
+    throw SilKit::TypeConversionError{};
+}
+
+std::string to_string(CanTransmitQueueMode mode)
+{
+    switch (mode)
+    {
+    case CanTransmitQueueMode::PriorityByCanId:
+        return "PriorityByCanId";
+    case CanTransmitQueueMode::Fifo:
+        return "Fifo";
+    }
+    throw SilKit::TypeConversionError{};
+}
+
+std::string to_string(const CanErrorFrameEvent& event)
+{
+    std::stringstream out;
+    out << event;
+    return out.str();
+}
+
+std::string to_string(const CanErrorCountersChangeEvent& event)
+{
+    std::stringstream out;
+    out << event;
+    return out.str();
+}
+
+std::string to_string(const CanTransmitOptions& options)
+{
+    std::stringstream out;
+    out << options;
+    return out.str();
+}
+
+std::string to_string(const CanTransmitQueueConfiguration& configuration)
+{
+    std::stringstream out;
+    out << configuration;
+    return out.str();
+}
+
+std::ostream& operator<<(std::ostream& out, CanErrorType errorType)
+{
+    try
+    {
+        return out << to_string(errorType);
+    }
+    catch (const SilKit::TypeConversionError&)
+    {
+        return out << "CanErrorType{" << static_cast<uint32_t>(errorType) << "}";
+    }
+}
+
+std::ostream& operator<<(std::ostream& out, CanTransmitQueueMode mode)
+{
+    try
+    {
+        return out << to_string(mode);
+    }
+    catch (const SilKit::TypeConversionError&)
+    {
+        return out << "CanTransmitQueueMode{" << static_cast<uint32_t>(mode) << "}";
+    }
+}
+
+std::ostream& operator<<(std::ostream& out, const CanErrorFrameEvent& event)
+{
+    auto timestamp = std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(event.timestamp);
+    return out << "can::CanErrorFrameEvent{" << event.errorType << ", " << event.direction
+               << ", bitPosition=" << event.errorBitPosition << ", dominant=" << event.errorBitsDominant
+               << ", recessive=" << event.errorBitsRecessive << " @" << timestamp.count() << "ms}";
+}
+
+std::ostream& operator<<(std::ostream& out, const CanErrorCountersChangeEvent& event)
+{
+    auto timestamp = std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(event.timestamp);
+    return out << "can::CanErrorCountersChangeEvent{TEC=" << event.transmitErrorCount
+               << ", REC=" << event.receiveErrorCount << " @" << timestamp.count() << "ms}";
+}
+
+std::ostream& operator<<(std::ostream& out, const CanTransmitOptions& options)
+{
+    return out << "can::CanTransmitOptions{maxTransmitAttempts=" << options.maxTransmitAttempts << "}";
+}
+
+std::ostream& operator<<(std::ostream& out, const CanTransmitQueueConfiguration& configuration)
+{
+    return out << "can::CanTransmitQueueConfiguration{" << configuration.mode << ", limit=" << configuration.limit
+               << "}";
+}
+
+} // namespace Can
+} // namespace Services
+} // namespace Experimental
+} // namespace SilKit

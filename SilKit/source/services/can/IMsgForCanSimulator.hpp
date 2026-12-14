@@ -20,8 +20,9 @@ namespace Can {
  *  Used by the Participant
  */
 class IMsgForCanSimulator
-    : public Core::IReceiver<WireCanFrameEvent, CanConfigureBaudrate, CanSetControllerMode>
-    , public Core::ISender<WireCanFrameEvent, CanFrameTransmitEvent, CanControllerStatus>
+    : public Core::IReceiver<WireCanFrameEvent, CanConfigureBaudrate, CanSetControllerMode, CanConfigureTransmitQueue>
+    , public Core::ISender<WireCanFrameEvent, CanFrameTransmitEvent, CanControllerStatus, WireCanErrorFrameEvent,
+                           WireCanErrorCountersChangeEvent>
 {
 public:
     ~IMsgForCanSimulator() = default;

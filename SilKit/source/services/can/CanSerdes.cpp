@@ -15,6 +15,8 @@ static SilKit::Core::MessageBuffer& operator<<(SilKit::Core::MessageBuffer& buff
 {
     buffer << msg.timestamp << msg.frame.canId << msg.frame.flags << msg.frame.dlc << msg.frame.sdt << msg.frame.vcid
            << msg.frame.af << msg.frame.dataField << msg.direction << msg.userContext;
+    // Appended after the original fields: older receivers ignore it
+    buffer << msg.maxTransmitAttempts;
     return buffer;
 }
 
@@ -22,6 +24,12 @@ static SilKit::Core::MessageBuffer& operator>>(SilKit::Core::MessageBuffer& buff
 {
     buffer >> msg.timestamp >> msg.frame.canId >> msg.frame.flags >> msg.frame.dlc >> msg.frame.sdt >> msg.frame.vcid
         >> msg.frame.af >> msg.frame.dataField >> msg.direction >> msg.userContext;
+    // Older senders don't append it
+    msg.maxTransmitAttempts = 0;
+    if (buffer.RemainingBytesLeft() >= sizeof(msg.maxTransmitAttempts))
+    {
+        buffer >> msg.maxTransmitAttempts;
+    }
     return buffer;
 }
 
@@ -139,4 +147,85 @@ void Deserialize(MessageBuffer& buffer, Services::Can::CanSetControllerMode& out
 
 } // namespace Can
 } // namespace Services
+} // namespace SilKit
+
+// The experimental messages are found by argument-dependent lookup in the namespace of their types
+namespace SilKit {
+namespace Experimental {
+namespace Services {
+namespace Can {
+
+using SilKit::Core::MessageBuffer;
+
+static MessageBuffer& operator<<(MessageBuffer& buffer, const CanErrorFrameEvent& msg)
+{
+    buffer << msg.timestamp << msg.errorType << msg.direction << msg.errorBitPosition << msg.errorBitsDominant
+           << msg.errorBitsRecessive;
+    return buffer;
+}
+
+static MessageBuffer& operator>>(MessageBuffer& buffer, CanErrorFrameEvent& msg)
+{
+    buffer >> msg.timestamp >> msg.errorType >> msg.direction >> msg.errorBitPosition >> msg.errorBitsDominant
+        >> msg.errorBitsRecessive;
+    return buffer;
+}
+
+static MessageBuffer& operator<<(MessageBuffer& buffer, const CanErrorCountersChangeEvent& msg)
+{
+    buffer << msg.timestamp << msg.transmitErrorCount << msg.receiveErrorCount;
+    return buffer;
+}
+
+static MessageBuffer& operator>>(MessageBuffer& buffer, CanErrorCountersChangeEvent& msg)
+{
+    buffer >> msg.timestamp >> msg.transmitErrorCount >> msg.receiveErrorCount;
+    return buffer;
+}
+
+static MessageBuffer& operator<<(MessageBuffer& buffer, const CanTransmitQueueConfiguration& msg)
+{
+    buffer << msg.mode << msg.limit;
+    return buffer;
+}
+
+static MessageBuffer& operator>>(MessageBuffer& buffer, CanTransmitQueueConfiguration& msg)
+{
+    buffer >> msg.mode >> msg.limit;
+    return buffer;
+}
+
+void Serialize(MessageBuffer& buffer, const CanErrorFrameEvent& msg)
+{
+    buffer << msg;
+}
+
+void Serialize(MessageBuffer& buffer, const CanErrorCountersChangeEvent& msg)
+{
+    buffer << msg;
+}
+
+void Serialize(MessageBuffer& buffer, const CanTransmitQueueConfiguration& msg)
+{
+    buffer << msg;
+}
+
+void Deserialize(MessageBuffer& buffer, CanErrorFrameEvent& out)
+{
+    buffer >> out;
+}
+
+void Deserialize(MessageBuffer& buffer, CanErrorCountersChangeEvent& out)
+{
+    buffer >> out;
+}
+
+void Deserialize(MessageBuffer& buffer, CanTransmitQueueConfiguration& out)
+{
+    buffer >> out;
+}
+
+} // namespace Can
+} // namespace Services
+} // namespace Experimental
 } // namespace SilKit
