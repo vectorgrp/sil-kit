@@ -227,6 +227,7 @@ void CanController::ReceiveMsg(const IServiceEndpoint* from, const WireCanFrameE
     _tracer.Trace(msg.direction, msg.timestamp, canFrameEvent);
 
     CallHandlers(canFrameEvent);
+    CallHandlers(SilKit::Experimental::Services::Can::CanFrameEventWithChecksums{canFrameEvent, msg.checksums});
 }
 
 void CanController::ReceiveMsg(const IServiceEndpoint* from, const CanFrameTransmitEvent& msg)
@@ -444,6 +445,27 @@ void CanController::RemoveErrorCountersChangeHandler(HandlerId handlerId)
         _participant->GetLoggerInternal()
             ->MakeMessage(Logging::Level::Warn, TopicOf(*this))
             .SetMessage("RemoveErrorCountersChangeHandler failed: Unknown HandlerId.")
+            .Dispatch();
+    }
+}
+
+HandlerId CanController::AddFrameWithChecksumsHandler(
+    SilKit::Experimental::Services::Can::CanFrameWithChecksumsHandler handler, DirectionMask directionMask)
+{
+    using SilKit::Experimental::Services::Can::CanFrameEventWithChecksums;
+    auto filter = FilterT<CanFrameEventWithChecksums>{[directionMask](const CanFrameEventWithChecksums& event) {
+        return (((DirectionMask)event.frameEvent.direction & (DirectionMask)directionMask)) != 0;
+    }};
+    return AddHandler(std::move(handler), std::move(filter));
+}
+
+void CanController::RemoveFrameWithChecksumsHandler(HandlerId handlerId)
+{
+    if (!RemoveHandler<SilKit::Experimental::Services::Can::CanFrameEventWithChecksums>(handlerId))
+    {
+        _participant->GetLoggerInternal()
+            ->MakeMessage(Logging::Level::Warn, TopicOf(*this))
+            .SetMessage("RemoveFrameWithChecksumsHandler failed: Unknown HandlerId.")
             .Dispatch();
     }
 }

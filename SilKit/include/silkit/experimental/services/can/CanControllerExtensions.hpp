@@ -117,6 +117,31 @@ DETAIL_SILKIT_CPP_API auto AddErrorFrameTransmitHandler(
 DETAIL_SILKIT_CPP_API void RemoveErrorFrameTransmitHandler(SilKit::Services::Can::ICanController* canController,
                                                            SilKit::Util::HandlerId handlerId);
 
+/*! \brief Add a handler for CAN frames together with the checksum fields of their transmission.
+ *
+ * Like \ref SilKit::Services::Can::ICanController::AddFrameHandler; the checksum fields are only calculated by a
+ * network simulator.
+ *
+ * \param canController The CAN controller to add the handler.
+ * \param handler The callback that is triggered when a frame is sent or received.
+ * \param directionMask A bit mask defining the transmit direction of the frames (rx/tx).
+ *
+ * \return Returns a \ref SilKit::Util::HandlerId that can be used to remove the callback.
+ */
+DETAIL_SILKIT_CPP_API auto AddFrameWithChecksumsHandler(
+    SilKit::Services::Can::ICanController* canController,
+    SilKit::Experimental::Services::Can::CanFrameWithChecksumsHandler handler,
+    SilKit::Services::DirectionMask directionMask = (SilKit::Services::DirectionMask)
+        SilKit::Services::TransmitDirection::RX) -> SilKit::Util::HandlerId;
+
+/*! \brief Remove a frame with checksums handler by HandlerId on a given controller.
+ *
+ * \param canController The CAN controller to remove the handler.
+ * \param handlerId Identifier of the callback to be removed. Obtained upon adding to respective handler.
+ */
+DETAIL_SILKIT_CPP_API void RemoveFrameWithChecksumsHandler(SilKit::Services::Can::ICanController* canController,
+                                                           SilKit::Util::HandlerId handlerId);
+
 } // namespace Can
 } // namespace Services
 } // namespace Experimental

@@ -48,7 +48,8 @@ bool operator==(const CanErrorStateChangeEvent& lhs, const CanErrorStateChangeEv
 
 bool operator==(const WireCanFrameEvent& lhs, const WireCanFrameEvent& rhs)
 {
-    return ToCanFrameEvent(lhs) == ToCanFrameEvent(rhs) && lhs.maxTransmitAttempts == rhs.maxTransmitAttempts;
+    return ToCanFrameEvent(lhs) == ToCanFrameEvent(rhs) && lhs.maxTransmitAttempts == rhs.maxTransmitAttempts
+           && lhs.checksums == rhs.checksums;
 }
 
 bool operator==(const WireCanErrorFrameEvent& lhs, const WireCanErrorFrameEvent& rhs)
@@ -83,6 +84,17 @@ bool operator==(const CanErrorFrameRequest& lhs, const CanErrorFrameRequest& rhs
     return lhs.errorType == rhs.errorType && lhs.errorSide == rhs.errorSide
            && lhs.errorBitPosition == rhs.errorBitPosition && lhs.errorBitsDominant == rhs.errorBitsDominant
            && lhs.errorBitsRecessive == rhs.errorBitsRecessive;
+}
+
+bool operator==(const CanFrameChecksums& lhs, const CanFrameChecksums& rhs)
+{
+    return lhs.crc == rhs.crc && lhs.pcrc == rhs.pcrc && lhs.sbc == rhs.sbc && lhs.sbcParity == rhs.sbcParity
+           && lhs.fcp == rhs.fcp;
+}
+
+bool operator==(const CanFrameEventWithChecksums& lhs, const CanFrameEventWithChecksums& rhs)
+{
+    return lhs.frameEvent == rhs.frameEvent && lhs.checksums == rhs.checksums;
 }
 
 bool operator==(const CanErrorFrameTransmitEvent& lhs, const CanErrorFrameTransmitEvent& rhs)

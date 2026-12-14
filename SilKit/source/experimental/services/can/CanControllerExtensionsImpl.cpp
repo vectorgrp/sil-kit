@@ -86,6 +86,19 @@ void RemoveErrorFrameTransmitHandlerImpl(SilKit::Services::Can::ICanController* 
     GetCanControllerExtensions(canController)->RemoveErrorFrameTransmitHandler(handlerId);
 }
 
+auto AddFrameWithChecksumsHandlerImpl(SilKit::Services::Can::ICanController* canController,
+                                      SilKit::Experimental::Services::Can::CanFrameWithChecksumsHandler handler,
+                                      SilKit::Services::DirectionMask directionMask) -> SilKit::Util::HandlerId
+{
+    return GetCanControllerExtensions(canController)->AddFrameWithChecksumsHandler(std::move(handler), directionMask);
+}
+
+void RemoveFrameWithChecksumsHandlerImpl(SilKit::Services::Can::ICanController* canController,
+                                         SilKit::Util::HandlerId handlerId)
+{
+    GetCanControllerExtensions(canController)->RemoveFrameWithChecksumsHandler(handlerId);
+}
+
 } // namespace Can
 } // namespace Services
 } // namespace Experimental

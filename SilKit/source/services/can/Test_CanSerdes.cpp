@@ -143,6 +143,45 @@ TEST(Test_CanSerdes, SimCan_CanMessage_with_max_transmit_attempts)
     EXPECT_EQ(out.maxTransmitAttempts, 1u);
 }
 
+TEST(Test_CanSerdes, SimCan_CanMessage_with_checksums)
+{
+    using namespace SilKit::Services::Can;
+    SilKit::Core::MessageBuffer buffer;
+
+    WireCanFrameEvent in{};
+    in.frame.canId = 7;
+    in.maxTransmitAttempts = 1;
+    in.checksums = {0x1abcd, 0x2ff, 0x5, 1, 0xcc};
+    WireCanFrameEvent out{};
+
+    Serialize(buffer, in);
+    Deserialize(buffer, out);
+
+    EXPECT_EQ(in, out);
+    EXPECT_EQ(out.checksums.crc, 0x1abcdu);
+    EXPECT_EQ(out.checksums.fcp, 0xccu);
+}
+
+TEST(Test_CanSerdes, SimCan_CanMessage_from_sender_without_checksums_has_zero_checksums)
+{
+    using namespace SilKit::Services::Can;
+    SilKit::Core::MessageBuffer buffer;
+
+    // The fields as SIL Kit serialized them before the checksums were appended
+    WireCanFrameEvent in{};
+    in.frame.canId = 7;
+    in.maxTransmitAttempts = 1;
+    buffer << in.timestamp << in.frame.canId << in.frame.flags << in.frame.dlc << in.frame.sdt << in.frame.vcid
+           << in.frame.af << in.frame.dataField << in.direction << in.userContext << in.maxTransmitAttempts;
+
+    WireCanFrameEvent out{};
+    out.checksums.crc = 5;
+    Deserialize(buffer, out);
+
+    EXPECT_EQ(out.maxTransmitAttempts, 1u);
+    EXPECT_EQ(out.checksums, SilKit::Experimental::Services::Can::CanFrameChecksums{});
+}
+
 TEST(Test_CanSerdes, SimCan_CanMessage_from_older_sender_has_no_max_transmit_attempts)
 {
     using namespace SilKit::Services::Can;
@@ -187,7 +226,10 @@ TEST(Test_CanSerdes, SimCan_CanMessage_with_max_transmit_attempts_is_readable_by
     EXPECT_EQ(out.timestamp, in.timestamp);
     EXPECT_EQ(out.frame.canId, in.frame.canId);
     EXPECT_EQ(out.userContext, in.userContext);
-    EXPECT_EQ(buffer.RemainingBytesLeft(), sizeof(in.maxTransmitAttempts));
+    // maxTransmitAttempts and the checksum fields are left unread
+    EXPECT_EQ(buffer.RemainingBytesLeft(), sizeof(in.maxTransmitAttempts) + sizeof(in.checksums.crc)
+                                               + sizeof(in.checksums.pcrc) + sizeof(in.checksums.sbc)
+                                               + sizeof(in.checksums.sbcParity) + sizeof(in.checksums.fcp));
 }
 
 TEST(Test_CanSerdes, SimCan_CanErrorFrameRequest)

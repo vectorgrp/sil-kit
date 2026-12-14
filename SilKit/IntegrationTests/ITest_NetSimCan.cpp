@@ -61,6 +61,15 @@ struct ITest_NetSimCan : ITest_NetSim
         controller->AddFrameHandler([&callCountsSilKitHandlersCan](ICanController*, const CanFrameEvent& /*msg*/) {
             callCountsSilKitHandlersCan.FrameHandler++;
         });
+        const bool isSimulated = &callCountsSilKitHandlersCan == &callCounts.silKitHandlersCanSimulated;
+        SilKit::Experimental::Services::Can::AddFrameWithChecksumsHandler(
+            controller,
+            [&callCountsSilKitHandlersCan, isSimulated](
+                ICanController*, const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums& msg) {
+            // The network simulator in this test sets the CRC to the CAN ID; without one, the checksums are 0
+            EXPECT_EQ(msg.checksums.crc, isSimulated ? msg.frameEvent.frame.canId : 0u);
+            callCountsSilKitHandlersCan.FrameWithChecksumsHandler++;
+        });
         controller->AddFrameTransmitHandler(
             [&callCountsSilKitHandlersCan](ICanController*, const CanFrameTransmitEvent& /*msg*/) {
             callCountsSilKitHandlersCan.FrameTransmitHandler++;
@@ -250,7 +259,10 @@ void MySimulatedCanController::OnFrameRequest(const CanFrameRequest& frameReques
     std::vector<uint8_t> payloadBytes{frameRequest.frame.dataField.begin(), frameRequest.frame.dataField.end()};
 
     frameEvent.frame.dataField = SilKit::Util::ToSpan(payloadBytes);
-    _mySimulatedNetwork->GetCanEventProducer()->Produce(frameEvent, _mySimulatedNetwork->GetAllControllerDescriptors());
+    SilKit::Experimental::Services::Can::CanFrameEventWithChecksums frameEventWithChecksums{frameEvent, {}};
+    frameEventWithChecksums.checksums.crc = frameEvent.frame.canId;
+    _mySimulatedNetwork->GetCanEventProducer()->Produce(frameEventWithChecksums,
+                                                        _mySimulatedNetwork->GetAllControllerDescriptors());
 }
 
 // Testing NetSim API with CAN
@@ -375,6 +387,10 @@ TEST_F(ITest_NetSimCan, basic_networksimulation_can)
     EXPECT_EQ(callCounts.silKitHandlersCanSimulated.ErrorFrameTransmitHandler, numSimulatedCanControllers);
     EXPECT_EQ(callCounts.silKitHandlersCanTrivial.ErrorFrameTransmitHandler, 0u);
     EXPECT_EQ(callCounts.netSimCan.OnErrorFrameRequest, numSimulatedCanControllers);
+    EXPECT_EQ(callCounts.silKitHandlersCanSimulated.FrameWithChecksumsHandler,
+              callCounts.silKitHandlersCanSimulated.FrameHandler.load());
+    EXPECT_EQ(callCounts.silKitHandlersCanTrivial.FrameWithChecksumsHandler,
+              callCounts.silKitHandlersCanTrivial.FrameHandler.load());
 
     EXPECT_EQ(callCounts.netSimCan.OnFrameRequest, numSentFramesSimulated);
     EXPECT_EQ(callCounts.netSimCan.OnSetBaudrate, numSimulatedCanControllers);

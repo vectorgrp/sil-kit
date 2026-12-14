@@ -38,6 +38,9 @@ public:
     void Produce(const SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent& msg,
                  const SilKit::Util::Span<const ControllerDescriptor>& receivers) override;
 
+    void Produce(const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums& msg,
+                 const SilKit::Util::Span<const ControllerDescriptor>& receivers) override;
+
 private:
     SimulatedNetworkRouter* _simulatedNetworkRouter;
 

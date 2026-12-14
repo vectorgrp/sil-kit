@@ -86,6 +86,29 @@ struct CanErrorFrameTransmitEvent
     void* userContext; //!< Optional pointer provided by user when requesting the error frame
 };
 
+/*! \brief The checksum fields of a CAN frame transmission
+ *
+ * Only calculated by a network simulator; without one, or if it does not calculate them, all fields are 0.
+ */
+struct CanFrameChecksums
+{
+    uint32_t crc{0};      //!< CRC field
+    uint16_t pcrc{0};     //!< Preface CRC field (XL format only)
+    uint8_t sbc{0};       //!< Stuff bit count field, Gray coded (FD and XL format only)
+    uint8_t sbcParity{0}; //!< Parity bit of the stuff bit count field (FD and XL format only)
+    uint8_t fcp{0};       //!< Format check pattern (XL format only)
+};
+
+/*! \brief A CAN frame event together with the checksum fields of the transmission
+ *
+ * Cf., \ref AddFrameWithChecksumsHandler
+ */
+struct CanFrameEventWithChecksums
+{
+    SilKit::Services::Can::CanFrameEvent frameEvent; //!< The frame event
+    CanFrameChecksums checksums;                     //!< The checksum fields of the transmission
+};
+
 /*! \brief A change of the transmit error counter (TEC) or the receive error counter (REC) of a CAN controller
  *
  * Only reported by a network simulator. Cf., \ref AddErrorCountersChangeHandler
@@ -143,6 +166,10 @@ using CanErrorCountersChangeHandler = SilKit::Services::Can::ICanController::Cal
 //! Callback type to indicate the result of a request to transmit an error frame. Cf.,
 //! \ref AddErrorFrameTransmitHandler
 using CanErrorFrameTransmitHandler = SilKit::Services::Can::ICanController::CallbackT<CanErrorFrameTransmitEvent>;
+
+//! Callback type to indicate that a CAN frame was sent or received, with its checksum fields. Cf.,
+//! \ref AddFrameWithChecksumsHandler
+using CanFrameWithChecksumsHandler = SilKit::Services::Can::ICanController::CallbackT<CanFrameEventWithChecksums>;
 
 } // namespace Can
 } // namespace Services

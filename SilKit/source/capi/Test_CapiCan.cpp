@@ -142,6 +142,10 @@ public:
     MOCK_METHOD(SilKit::Services::HandlerId, AddErrorFrameTransmitHandler,
                 (SilKit::Experimental::Services::Can::CanErrorFrameTransmitHandler), (override));
     MOCK_METHOD(void, RemoveErrorFrameTransmitHandler, (SilKit::Services::HandlerId), (override));
+    MOCK_METHOD(SilKit::Services::HandlerId, AddFrameWithChecksumsHandler,
+                (SilKit::Experimental::Services::Can::CanFrameWithChecksumsHandler, SilKit::Services::DirectionMask),
+                (override));
+    MOCK_METHOD(void, RemoveFrameWithChecksumsHandler, (SilKit::Services::HandlerId), (override));
 
     auto AsCapi() -> SilKit_CanController*
     {
@@ -430,6 +434,78 @@ TEST_F(Test_CapiCan, can_controller_send_error_frame)
     EXPECT_EQ(SilKit_Experimental_CanController_SendErrorFrame(nullptr, &errorFrame, nullptr),
               SilKit_ReturnCode_BADPARAMETER);
     EXPECT_EQ(SilKit_Experimental_CanController_SendErrorFrame(controller.AsCapi(), nullptr, nullptr),
+              SilKit_ReturnCode_BADPARAMETER);
+}
+
+struct ReceivedFrameWithChecksums
+{
+    SilKit_Experimental_CanFrameEventWithChecksums event{};
+    // The frame event is only valid during the callback
+    SilKit_CanFrameEvent frameEvent{};
+    SilKit_CanFrame frame{};
+    std::vector<uint8_t> data;
+};
+
+void SilKitCALL FrameWithChecksumsHandler(void* context, SilKit_CanController* /*controller*/,
+                                          SilKit_Experimental_CanFrameEventWithChecksums* event)
+{
+    auto received = static_cast<ReceivedFrameWithChecksums*>(context);
+    received->event = *event;
+    received->event.frameEvent = nullptr;
+    received->frameEvent = *event->frameEvent;
+    received->frame = *event->frameEvent->frame;
+    received->data.assign(event->frameEvent->frame->data.data,
+                          event->frameEvent->frame->data.data + event->frameEvent->frame->data.size);
+}
+
+TEST_F(Test_CapiCan, can_controller_frame_with_checksums_handler)
+{
+    using namespace SilKit::Experimental::Services::Can;
+    using namespace std::chrono_literals;
+
+    MockCanControllerWithExtensions controller;
+    ReceivedFrameWithChecksums received;
+
+    CanFrameWithChecksumsHandler cppHandler;
+    EXPECT_CALL(controller,
+                AddFrameWithChecksumsHandler(testing::_, SilKit::Services::DirectionMask{SilKit_Direction_SendReceive}))
+        .WillOnce(testing::DoAll(testing::SaveArg<0>(&cppHandler), testing::Return(SilKit::Services::HandlerId{8})));
+
+    SilKit_HandlerId handlerId{};
+    EXPECT_EQ(SilKit_Experimental_CanController_AddFrameWithChecksumsHandler(
+                  controller.AsCapi(), &received, &FrameWithChecksumsHandler, SilKit_Direction_SendReceive, &handlerId),
+              SilKit_ReturnCode_SUCCESS);
+    EXPECT_EQ(handlerId, SilKit_HandlerId{8});
+
+    ASSERT_TRUE(cppHandler);
+    std::vector<uint8_t> payload{1, 2, 3};
+    CanFrameEventWithChecksums cppEvent{};
+    cppEvent.frameEvent.timestamp = 11ns;
+    cppEvent.frameEvent.frame.canId = 0x123;
+    cppEvent.frameEvent.frame.dlc = 3;
+    cppEvent.frameEvent.frame.dataField = payload;
+    cppEvent.frameEvent.direction = SilKit::Services::TransmitDirection::RX;
+    cppEvent.checksums = {0x1abcd, 0x2ff, 0x5, 1, 0xcc};
+    cppHandler(&controller, cppEvent);
+
+    EXPECT_EQ(received.frameEvent.timestamp, 11u);
+    EXPECT_EQ(received.frameEvent.direction, SilKit_Direction_Receive);
+    EXPECT_EQ(received.frame.id, 0x123u);
+    EXPECT_EQ(received.data, payload);
+    EXPECT_EQ(received.event.crc, 0x1abcdu);
+    EXPECT_EQ(received.event.pcrc, 0x2ffu);
+    EXPECT_EQ(received.event.sbc, 0x5u);
+    EXPECT_EQ(received.event.sbcParity, 1u);
+    EXPECT_EQ(received.event.fcp, 0xccu);
+
+    EXPECT_CALL(controller, RemoveFrameWithChecksumsHandler(SilKit::Services::HandlerId{8})).Times(1);
+    EXPECT_EQ(SilKit_Experimental_CanController_RemoveFrameWithChecksumsHandler(controller.AsCapi(), handlerId),
+              SilKit_ReturnCode_SUCCESS);
+
+    EXPECT_EQ(SilKit_Experimental_CanController_AddFrameWithChecksumsHandler(controller.AsCapi(), nullptr, nullptr,
+                                                                             SilKit_Direction_Receive, &handlerId),
+              SilKit_ReturnCode_BADPARAMETER);
+    EXPECT_EQ(SilKit_Experimental_CanController_RemoveFrameWithChecksumsHandler(nullptr, 0),
               SilKit_ReturnCode_BADPARAMETER);
 }
 

@@ -78,6 +78,7 @@ typedef struct
 #define SilKit_Experimental_CanTransmitQueueConfiguration_DATATYPE_ID 9
 #define SilKit_Experimental_CanErrorFrameRequest_DATATYPE_ID 10
 #define SilKit_Experimental_CanErrorFrameTransmitEvent_DATATYPE_ID 11
+#define SilKit_Experimental_CanFrameEventWithChecksums_DATATYPE_ID 12
 
 // CAN data type versions
 #define SilKit_CanFrame_VERSION 1
@@ -91,6 +92,7 @@ typedef struct
 #define SilKit_Experimental_CanTransmitQueueConfiguration_VERSION 1
 #define SilKit_Experimental_CanErrorFrameRequest_VERSION 1
 #define SilKit_Experimental_CanErrorFrameTransmitEvent_VERSION 1
+#define SilKit_Experimental_CanFrameEventWithChecksums_VERSION 1
 
 // CAN make versioned IDs
 #define SilKit_CanFrame_STRUCT_VERSION SK_ID_MAKE(Can, SilKit_CanFrame)
@@ -108,6 +110,8 @@ typedef struct
     SK_ID_MAKE(Can, SilKit_Experimental_CanErrorFrameRequest)
 #define SilKit_Experimental_CanErrorFrameTransmitEvent_STRUCT_VERSION \
     SK_ID_MAKE(Can, SilKit_Experimental_CanErrorFrameTransmitEvent)
+#define SilKit_Experimental_CanFrameEventWithChecksums_STRUCT_VERSION \
+    SK_ID_MAKE(Can, SilKit_Experimental_CanFrameEventWithChecksums)
 
 // Ethernet
 //

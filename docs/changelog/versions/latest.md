@@ -5,14 +5,19 @@
 - CAN: `CanTransmitStatus::TransmitFailed` and `CanTransmitStatus::InvalidFrame` (`SilKit_CanTransmitStatus_TransmitFailed`,
   `SilKit_CanTransmitStatus_InvalidFrame`), reported by a network simulator if a frame was not transmitted within its
   maximum number of transmit attempts or cannot be sent on the bus. Both are part of the default transmit status mask.
-- CAN (experimental): `SilKit::Experimental::Services::Can::SendFrame` with `CanTransmitOptions` (maximum number of
-  transmit attempts, e.g., one-shot), `SetTransmitQueueConfiguration` (transmit queue mode and limit), and handlers for
-  error frames (`AddErrorFrameHandler`, with the error side and the affected frame) and error counter changes
-  (`AddErrorCountersChangeHandler`), error frames on request (`SendErrorFrame`, like CAPL's `output(errorFrame)`, with
-  `AddErrorFrameTransmitHandler` for the result), with the matching `SilKit_Experimental_CanController_*` C functions. These only take effect with a network simulator.
+- CAN (experimental), in `SilKit::Experimental::Services::Can`, with the matching `SilKit_Experimental_CanController_*`
+  C functions; these only take effect with a network simulator:
+  - `SendFrame` with `CanTransmitOptions` (maximum number of transmit attempts, e.g., one-shot).
+  - `SetTransmitQueueConfiguration` (transmit queue mode and limit).
+  - `AddErrorFrameHandler` for error frames, with the error side and the affected frame.
+  - `AddErrorCountersChangeHandler` for changes of the error counters.
+  - `SendErrorFrame` to send an error frame, like CAPL's `output(errorFrame)`, with `AddErrorFrameTransmitHandler` for
+    the result.
+  - `AddFrameWithChecksumsHandler` for frames with the checksum fields of their transmission (CRC, preface CRC, stuff
+    bit count and its parity, format check pattern).
 - Network Simulator (experimental): `CanFrameRequest::transmitOptions`, `ISimulatedCanController::OnSetTransmitQueueConfiguration`,
   `ISimulatedCanController::OnErrorFrameRequest`, and `ICanEventProducer::Produce` for `CanErrorFrameEvent`,
-  `CanErrorCountersChangeEvent` and `CanErrorFrameTransmitEvent`.
+  `CanErrorCountersChangeEvent`, `CanErrorFrameTransmitEvent` and `CanFrameEventWithChecksums`.
 
 ## Changed
 

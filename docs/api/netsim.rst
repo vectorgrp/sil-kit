@@ -243,6 +243,9 @@ Besides the events in the diagram, a simulated CAN network can use these experim
   ``CanErrorFrameTransmitEvent``, which the controllers receive in the handlers added with
   ``SilKit::Experimental::Services::Can::AddErrorFrameHandler``, ``AddErrorCountersChangeHandler`` and
   ``AddErrorFrameTransmitHandler``.
+- The |ICanEventProducer| also produces ``CanFrameEventWithChecksums``: a frame event together with the checksum fields
+  of the transmission. The controllers' frame handlers get the frame event; the handlers added with
+  ``SilKit::Experimental::Services::Can::AddFrameWithChecksumsHandler`` also get the checksum fields.
 - ``CanTransmitStatus::InvalidFrame`` reports a request that cannot be sent on the bus.
 
 .. _label:netsim-api-ethernet-event-flow:

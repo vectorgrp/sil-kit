@@ -174,6 +174,30 @@ MATCHER_P(CanErrorFrameEventMatcher, controlEvent, "")
            && cEvent->affectedFrame != nullptr && CompareCanFrame(cppEvent.affectedFrame, cEvent->affectedFrame);
 }
 
+MATCHER_P(CanFrameEventWithChecksumsMatcher, controlEvent, "")
+{
+    *result_listener << "Matches SilKit_Experimental_CanFrameEventWithChecksums (arg, C-API) to "
+                        "SilKit::Experimental::Services::Can::CanFrameEventWithChecksums (controlEvent Cpp API)";
+    const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums cppEvent = controlEvent;
+    const auto* header = (SilKit_StructHeader*)arg;
+    if (SK_ID_GET_DATATYPE(header->version) != SilKit_Experimental_CanFrameEventWithChecksums_DATATYPE_ID)
+    {
+        return false;
+    }
+    const auto* cEvent = (SilKit_Experimental_CanFrameEventWithChecksums*)arg;
+    if (cEvent->frameEvent == nullptr)
+    {
+        return false;
+    }
+
+    return static_cast<uint64_t>(cppEvent.frameEvent.timestamp.count()) == cEvent->frameEvent->timestamp
+           && (SilKit_Direction)cppEvent.frameEvent.direction == cEvent->frameEvent->direction
+           && CompareCanFrame(cppEvent.frameEvent.frame, cEvent->frameEvent->frame)
+           && cppEvent.checksums.crc == cEvent->crc && cppEvent.checksums.pcrc == cEvent->pcrc
+           && cppEvent.checksums.sbc == cEvent->sbc && cppEvent.checksums.sbcParity == cEvent->sbcParity
+           && cppEvent.checksums.fcp == cEvent->fcp;
+}
+
 MATCHER_P(CanErrorFrameTransmitEventMatcher, controlEvent, "")
 {
     *result_listener << "Matches SilKit_Experimental_CanErrorFrameTransmitEvent (arg, C-API) to "
@@ -1373,6 +1397,20 @@ TEST_F(Test_HourglassNetSim, SilKit_Experimental_CanEventProducer_Produce_ErrorF
                           ReceiverMatcher(receivers)))
         .Times(1);
     canEventProducer.Produce(errorFrameTransmitEvent, receivers);
+
+    CanFrameEventWithChecksums frameEventWithChecksums{};
+    auto payload = std::vector<uint8_t>{7, 8};
+    frameEventWithChecksums.frameEvent.timestamp = std::chrono::nanoseconds{999};
+    frameEventWithChecksums.frameEvent.frame.canId = 0x77;
+    frameEventWithChecksums.frameEvent.frame.dlc = 2;
+    frameEventWithChecksums.frameEvent.frame.dataField = payload;
+    frameEventWithChecksums.frameEvent.direction = SilKit::Services::TransmitDirection::RX;
+    frameEventWithChecksums.checksums = {0x1abcd, 0x2ff, 0x5, 1, 0xcc};
+    EXPECT_CALL(capi, SilKit_Experimental_CanEventProducer_Produce(
+                          cCanEventProducer, CanFrameEventWithChecksumsMatcher(frameEventWithChecksums),
+                          ReceiverMatcher(receivers)))
+        .Times(1);
+    canEventProducer.Produce(frameEventWithChecksums, receivers);
 }
 
 

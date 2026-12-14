@@ -565,6 +565,16 @@ try
         Produce(cxxEvent, receivers, eventProducer);
         break;
     }
+    case SilKit_Experimental_CanFrameEventWithChecksums_DATATYPE_ID:
+    {
+        const auto* cEventWithChecksums = (SilKit_Experimental_CanFrameEventWithChecksums*)cEvent;
+        ASSERT_VALID_POINTER_PARAMETER(cEventWithChecksums->frameEvent);
+        ASSERT_VALID_POINTER_PARAMETER(cEventWithChecksums->frameEvent->frame);
+        SilKit::Experimental::Services::Can::CanFrameEventWithChecksums cxxEvent;
+        assignCToCxx(cEventWithChecksums, cxxEvent);
+        Produce(cxxEvent, receivers, eventProducer);
+        break;
+    }
     case SilKit_Experimental_CanErrorFrameTransmitEvent_DATATYPE_ID:
     {
         SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent cxxEvent;

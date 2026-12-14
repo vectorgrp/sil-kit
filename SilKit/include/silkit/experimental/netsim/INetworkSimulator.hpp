@@ -205,6 +205,16 @@ public:
      */
     virtual void Produce(const SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent& errorFrameTransmitEvent,
                          const SilKit::Util::Span<const ControllerDescriptor>& receivers) = 0;
+
+    /*! \brief Produce a \ref SilKit::Services::Can::CanFrameEvent together with the checksum fields of the
+     *  transmission for a given set of receivers on this network. The receivers' frame handlers get the frame event,
+     *  the handlers added with \ref SilKit::Experimental::Services::Can::AddFrameWithChecksumsHandler also get the
+     *  checksum fields.
+     *  \param frameEventWithChecksums The produced CAN event.
+     *  \param receivers The recipients of the event as a span of controller descriptors.
+     */
+    virtual void Produce(const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums& frameEventWithChecksums,
+                         const SilKit::Util::Span<const ControllerDescriptor>& receivers) = 0;
 };
 
 } // namespace Can

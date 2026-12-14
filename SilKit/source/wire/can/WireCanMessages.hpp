@@ -47,6 +47,9 @@ struct WireCanFrameEvent
     //! Maximum number of transmit attempts, cf. SilKit::Experimental::Services::Can::CanTransmitOptions. Added after
     //! the other fields on the wire; a message without it is read as 0.
     uint32_t maxTransmitAttempts{0};
+    //! The checksum fields of the transmission, set by a network simulator. Added after maxTransmitAttempts on the
+    //! wire; a message without them is read as 0.
+    SilKit::Experimental::Services::Can::CanFrameChecksums checksums{};
 };
 
 inline auto ToCanFrameEvent(const WireCanFrameEvent& wireCanFrameEvent) -> CanFrameEvent;
@@ -163,8 +166,12 @@ auto ToCanFrameEvent(const WireCanFrameEvent& wireCanFrameEvent) -> CanFrameEven
 
 auto MakeWireCanFrameEvent(const CanFrameEvent& canFrameEvent) -> WireCanFrameEvent
 {
-    return {canFrameEvent.timestamp, MakeWireCanFrame(canFrameEvent.frame), canFrameEvent.direction,
-            canFrameEvent.userContext, 0};
+    return {canFrameEvent.timestamp,
+            MakeWireCanFrame(canFrameEvent.frame),
+            canFrameEvent.direction,
+            canFrameEvent.userContext,
+            0,
+            {}};
 }
 
 auto ToCanErrorFrameEvent(const WireCanErrorFrameEvent& wireEvent)

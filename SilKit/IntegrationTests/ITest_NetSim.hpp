@@ -54,9 +54,11 @@ struct CallCountsSilKitHandlersCan
     std::atomic_uint ErrorFrameHandler{0};
     std::atomic_uint ErrorCountersChangeHandler{0};
     std::atomic_uint ErrorFrameTransmitHandler{0};
+    std::atomic_uint FrameWithChecksumsHandler{0};
 
     void Reset()
     {
+        FrameWithChecksumsHandler = 0;
         FrameHandler = 0;
         FrameTransmitHandler = 0;
         StateChangeHandler = 0;

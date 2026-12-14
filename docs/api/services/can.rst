@@ -182,6 +182,10 @@ The following functions are only effective if a network simulator simulates the 
   The ``CanErrorFrameRequest`` sets the error details that the other controllers see in their error frame events.
   ``AddErrorFrameTransmitHandler`` reports whether the error frame was sent, together with the ``userContext``.
   Without a network simulator, the request has no effect and no result is reported.
+- ``AddFrameWithChecksumsHandler`` works like |AddFrameHandler|, and also reports the checksum fields of the
+  transmission as calculated by the network simulator: ``crc``, ``pcrc`` (XL format only), ``sbc`` and ``sbcParity``
+  (FD and XL format only) and ``fcp`` (XL format only). Fields that the network simulator does not calculate are 0;
+  without a network simulator, all fields are 0.
 
 ::
 
@@ -206,6 +210,8 @@ The experimental API is defined as follows:
 .. doxygenfunction:: SilKit::Experimental::Services::Can::SendErrorFrame
 .. doxygenfunction:: SilKit::Experimental::Services::Can::AddErrorFrameTransmitHandler
 .. doxygenfunction:: SilKit::Experimental::Services::Can::RemoveErrorFrameTransmitHandler
+.. doxygenfunction:: SilKit::Experimental::Services::Can::AddFrameWithChecksumsHandler
+.. doxygenfunction:: SilKit::Experimental::Services::Can::RemoveFrameWithChecksumsHandler
 .. doxygenstruct:: SilKit::Experimental::Services::Can::CanTransmitOptions
    :members:
 .. doxygenstruct:: SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration
@@ -217,6 +223,10 @@ The experimental API is defined as follows:
 .. doxygenstruct:: SilKit::Experimental::Services::Can::CanErrorFrameRequest
    :members:
 .. doxygenstruct:: SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent
+   :members:
+.. doxygenstruct:: SilKit::Experimental::Services::Can::CanFrameEventWithChecksums
+   :members:
+.. doxygenstruct:: SilKit::Experimental::Services::Can::CanFrameChecksums
    :members:
 .. doxygenenum:: SilKit::Experimental::Services::Can::CanTransmitQueueMode
 .. doxygenenum:: SilKit::Experimental::Services::Can::CanErrorType

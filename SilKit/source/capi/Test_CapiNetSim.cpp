@@ -67,6 +67,10 @@ public:
                 (const SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent& msg,
                  const SilKit::Util::Span<const ControllerDescriptor>& receivers),
                 (override));
+    MOCK_METHOD(void, Produce,
+                (const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums& msg,
+                 const SilKit::Util::Span<const ControllerDescriptor>& receivers),
+                (override));
 };
 
 class MockEthernetEventProducer : public SilKit::Experimental::NetworkSimulation::Ethernet::IEthernetEventProducer
@@ -327,6 +331,39 @@ TEST_F(Test_CapiNetsim, can_event_producer_produces_error_frames_and_error_count
         .Times(1);
     EXPECT_EQ(SilKit_Experimental_CanEventProducer_Produce(cEventProducer, &cErrorFrameEvent.structHeader, &receivers),
               SilKit_ReturnCode_SUCCESS);
+
+    SilKit_CanFrame cFrame;
+    SilKit_Struct_Init(SilKit_CanFrame, cFrame);
+    cFrame.id = 0x321;
+    SilKit_CanFrameEvent cFrameEvent;
+    SilKit_Struct_Init(SilKit_CanFrameEvent, cFrameEvent);
+    cFrameEvent.timestamp = 44;
+    cFrameEvent.frame = &cFrame;
+    cFrameEvent.direction = SilKit_Direction_Receive;
+    SilKit_Experimental_CanFrameEventWithChecksums cFrameEventWithChecksums;
+    SilKit_Struct_Init(SilKit_Experimental_CanFrameEventWithChecksums, cFrameEventWithChecksums);
+    cFrameEventWithChecksums.frameEvent = &cFrameEvent;
+    cFrameEventWithChecksums.crc = 0x1abcd;
+    cFrameEventWithChecksums.sbc = 3;
+
+    const auto hasChecksums = [](const CanFrameEventWithChecksums& event) {
+        return event.frameEvent.timestamp == std::chrono::nanoseconds{44} && event.frameEvent.frame.canId == 0x321
+               && event.frameEvent.direction == SilKit::Services::TransmitDirection::RX
+               && event.checksums.crc == 0x1abcd && event.checksums.sbc == 3;
+    };
+    EXPECT_CALL(mockCanEventProducer,
+                Produce(testing::Matcher<const CanFrameEventWithChecksums&>(testing::Truly(hasChecksums)),
+                        testing::Truly(hasReceiver)))
+        .Times(1);
+    EXPECT_EQ(SilKit_Experimental_CanEventProducer_Produce(cEventProducer, &cFrameEventWithChecksums.structHeader,
+                                                           &receivers),
+              SilKit_ReturnCode_SUCCESS);
+
+    // The frame event is required
+    cFrameEventWithChecksums.frameEvent = nullptr;
+    EXPECT_EQ(SilKit_Experimental_CanEventProducer_Produce(cEventProducer, &cFrameEventWithChecksums.structHeader,
+                                                           &receivers),
+              SilKit_ReturnCode_BADPARAMETER);
 
     SilKit_Experimental_CanErrorFrameTransmitEvent cErrorFrameTransmitEvent;
     SilKit_Struct_Init(SilKit_Experimental_CanErrorFrameTransmitEvent, cErrorFrameTransmitEvent);

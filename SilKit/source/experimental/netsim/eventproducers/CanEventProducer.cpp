@@ -72,6 +72,14 @@ void CanEventProducer::Produce(const SilKit::Experimental::Services::Can::CanErr
     _simulatedNetworkRouter->SendMsg(SilKit::Services::Can::WireCanErrorFrameTransmitEvent{msg}, receivers);
 }
 
+void CanEventProducer::Produce(const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums& msg,
+                               const SilKit::Util::Span<const ControllerDescriptor>& receivers)
+{
+    auto wireMsg = SilKit::Services::Can::MakeWireCanFrameEvent(msg.frameEvent);
+    wireMsg.checksums = msg.checksums;
+    _simulatedNetworkRouter->SendMsg(std::move(wireMsg), receivers);
+}
+
 } // namespace Can
 } // namespace NetworkSimulation
 } // namespace Experimental

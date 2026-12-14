@@ -69,6 +69,8 @@ public:
     MOCK_METHOD2(StateChangeHandler, void(ICanController*, CanStateChangeEvent));
     MOCK_METHOD2(ErrorStateChangeHandler, void(ICanController*, CanErrorStateChangeEvent));
     MOCK_METHOD2(FrameTransmitHandler, void(ICanController*, CanFrameTransmitEvent));
+    MOCK_METHOD2(FrameWithChecksumsHandler,
+                 void(ICanController*, SilKit::Experimental::Services::Can::CanFrameEventWithChecksums));
 };
 
 class Test_CanControllerTrivialSim : public testing::Test
@@ -218,6 +220,32 @@ TEST(Test_CanControllerTrivialSim, receive_can_message_tx_filter1)
     canController.SendFrame(ToCanFrame(testFrameEvent.frame));
 }
 
+
+TEST(Test_CanControllerTrivialSim, frame_with_checksums_handler_gets_zero_checksums)
+{
+    using namespace std::placeholders;
+
+    MockParticipant mockParticipant;
+    CanControllerCallbacks callbackProvider;
+
+    SilKit::Config::CanController cfg;
+    CanController canController(&mockParticipant, cfg, mockParticipant.GetTimeProvider());
+    canController.AddFrameWithChecksumsHandler(
+        std::bind(&CanControllerCallbacks::FrameWithChecksumsHandler, &callbackProvider, _1, _2),
+        (SilKit::Services::DirectionMask)SilKit::Services::TransmitDirection::TX);
+    canController.Start();
+
+    WireCanFrameEvent testFrameEvent{};
+    testFrameEvent.frame.canId = 16;
+    testFrameEvent.direction = SilKit::Services::TransmitDirection::TX;
+
+    // Without a network simulator, the checksum fields are 0
+    const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums expected{ToCanFrameEvent(testFrameEvent), {}};
+    EXPECT_CALL(callbackProvider, FrameWithChecksumsHandler(&canController, expected)).Times(1);
+    EXPECT_CALL(mockParticipant.mockTimeProvider, Now()).Times(1);
+
+    canController.SendFrame(ToCanFrame(testFrameEvent.frame));
+}
 
 TEST(Test_CanControllerTrivialSim, receive_can_message_tx_filter2)
 {

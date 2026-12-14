@@ -41,6 +41,11 @@ public:
         -> SilKit::Util::HandlerId = 0;
 
     virtual void RemoveErrorFrameTransmitHandler(SilKit::Util::HandlerId handlerId) = 0;
+
+    virtual auto AddFrameWithChecksumsHandler(SilKit::Experimental::Services::Can::CanFrameWithChecksumsHandler handler,
+                                              DirectionMask directionMask) -> SilKit::Util::HandlerId = 0;
+
+    virtual void RemoveFrameWithChecksumsHandler(SilKit::Util::HandlerId handlerId) = 0;
 };
 
 } // namespace Can

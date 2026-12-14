@@ -85,6 +85,18 @@ inline void assignCxxToC(const SilKit::Experimental::Services::Can::CanErrorFram
     assignCxxToC(cxxIn.affectedFrame, *cOut.affectedFrame);
 }
 
+//! cOut.frameEvent and cOut.frameEvent->frame must point to initialized structs
+inline void assignCxxToC(const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums& cxxIn,
+                         SilKit_Experimental_CanFrameEventWithChecksums& cOut)
+{
+    assignCxxToC(cxxIn.frameEvent, *cOut.frameEvent);
+    cOut.crc = cxxIn.checksums.crc;
+    cOut.pcrc = cxxIn.checksums.pcrc;
+    cOut.sbc = cxxIn.checksums.sbc;
+    cOut.sbcParity = cxxIn.checksums.sbcParity;
+    cOut.fcp = cxxIn.checksums.fcp;
+}
+
 inline void assignCxxToC(const SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent& cxxIn,
                          SilKit_Experimental_CanErrorFrameTransmitEvent& cOut)
 {
@@ -568,6 +580,21 @@ inline void assignCToCxx(const SilKit_Experimental_CanErrorFrameEvent* cIn,
     {
         assignCToCxx(cIn->affectedFrame, cxxOut.affectedFrame);
     }
+}
+
+inline void assignCToCxx(const SilKit_Experimental_CanFrameEventWithChecksums* cIn,
+                         SilKit::Experimental::Services::Can::CanFrameEventWithChecksums& cxxOut)
+{
+    cxxOut.frameEvent = {};
+    if (cIn->frameEvent != nullptr)
+    {
+        assignCToCxx(cIn->frameEvent, cxxOut.frameEvent);
+    }
+    cxxOut.checksums.crc = cIn->crc;
+    cxxOut.checksums.pcrc = cIn->pcrc;
+    cxxOut.checksums.sbc = cIn->sbc;
+    cxxOut.checksums.sbcParity = cIn->sbcParity;
+    cxxOut.checksums.fcp = cIn->fcp;
 }
 
 inline void assignCToCxx(const SilKit_Experimental_CanErrorFrameTransmitEvent* cIn,

@@ -201,6 +201,20 @@ extern "C"
         return globalCapi->SilKit_Experimental_CanController_RemoveErrorFrameTransmitHandler(controller, handlerId);
     }
 
+    SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_AddFrameWithChecksumsHandler(
+        SilKit_CanController* controller, void* context, SilKit_Experimental_CanFrameWithChecksumsHandler_t handler,
+        SilKit_Direction directionMask, SilKit_HandlerId* outHandlerId)
+    {
+        return globalCapi->SilKit_Experimental_CanController_AddFrameWithChecksumsHandler(controller, context, handler,
+                                                                                          directionMask, outHandlerId);
+    }
+
+    SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_RemoveFrameWithChecksumsHandler(
+        SilKit_CanController* controller, SilKit_HandlerId handlerId)
+    {
+        return globalCapi->SilKit_Experimental_CanController_RemoveFrameWithChecksumsHandler(controller, handlerId);
+    }
+
     // EthernetController
 
     SilKit_ReturnCode SilKitCALL SilKit_EthernetController_Create(SilKit_EthernetController** outController,

@@ -107,6 +107,10 @@ public:
         -> HandlerId override;
     void RemoveErrorFrameTransmitHandler(HandlerId handlerId) override;
 
+    auto AddFrameWithChecksumsHandler(SilKit::Experimental::Services::Can::CanFrameWithChecksumsHandler handler,
+                                      DirectionMask directionMask) -> HandlerId override;
+    void RemoveFrameWithChecksumsHandler(HandlerId handlerId) override;
+
     // IMsgForCanController
     void ReceiveMsg(const IServiceEndpoint* from, const Services::Can::WireCanFrameEvent& msg) override;
     void ReceiveMsg(const IServiceEndpoint* from, const Services::Can::CanControllerStatus& msg) override;
@@ -210,7 +214,8 @@ private:
                FilteredCallbacks<CanErrorStateChangeEvent>, FilteredCallbacks<CanFrameTransmitEvent>,
                FilteredCallbacks<SilKit::Experimental::Services::Can::CanErrorFrameEvent>,
                FilteredCallbacks<SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent>,
-               FilteredCallbacks<SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent>>
+               FilteredCallbacks<SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent>,
+               FilteredCallbacks<SilKit::Experimental::Services::Can::CanFrameEventWithChecksums>>
         _callbacks;
 };
 

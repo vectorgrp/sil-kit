@@ -511,6 +511,24 @@ struct SilKit_Experimental_CanErrorFrameTransmitEvent
 };
 typedef struct SilKit_Experimental_CanErrorFrameTransmitEvent SilKit_Experimental_CanErrorFrameTransmitEvent;
 
+/*! \brief A CAN frame event together with the checksum fields of the transmission
+*
+* The checksum fields are only calculated by a network simulator; without one, or if it does not calculate them, they
+* are 0. A network simulator also produces frame events with this struct, cf.
+* SilKit_Experimental_CanEventProducer_Produce.
+*/
+struct SilKit_Experimental_CanFrameEventWithChecksums
+{
+    SilKit_StructHeader structHeader; //!< The interface id specifying which version of this struct was obtained
+    SilKit_CanFrameEvent* frameEvent; //!< The frame event
+    uint32_t crc;                     //!< CRC field
+    uint16_t pcrc;                    //!< Preface CRC field (XL format only)
+    uint8_t sbc;                      //!< Stuff bit count field, Gray coded (FD and XL format only)
+    uint8_t sbcParity;                //!< Parity bit of the stuff bit count field (FD and XL format only)
+    uint8_t fcp;                      //!< Format check pattern (XL format only)
+};
+typedef struct SilKit_Experimental_CanFrameEventWithChecksums SilKit_Experimental_CanFrameEventWithChecksums;
+
 /*! \brief A change of the transmit error counter (TEC) or the receive error counter (REC) of a CAN controller
 *
 * Only reported by a network simulator.
@@ -587,6 +605,14 @@ typedef void(SilKitFPTR* SilKit_Experimental_CanErrorCountersChangeHandler_t)(
 typedef void(SilKitFPTR* SilKit_Experimental_CanErrorFrameTransmitHandler_t)(
     void* context, SilKit_CanController* controller,
     SilKit_Experimental_CanErrorFrameTransmitEvent* errorFrameTransmitEvent);
+
+/*! Callback type to indicate that a CAN frame has been sent or received, together with its checksum fields.
+* \param context The by the user provided context on registration.
+* \param controller The CAN controller that sent or received the frame.
+* \param frameEvent The frame event with the checksum fields.
+*/
+typedef void(SilKitFPTR* SilKit_Experimental_CanFrameWithChecksumsHandler_t)(
+    void* context, SilKit_CanController* controller, SilKit_Experimental_CanFrameEventWithChecksums* frameEvent);
 
 /*! \brief Register a callback for error frames seen by the controller
 *
@@ -715,6 +741,35 @@ SilKitAPI SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_RemoveE
     SilKit_CanController* controller, SilKit_HandlerId handlerId);
 
 typedef SilKit_ReturnCode(SilKitFPTR* SilKit_Experimental_CanController_RemoveErrorFrameTransmitHandler_t)(
+    SilKit_CanController* controller, SilKit_HandlerId handlerId);
+
+/*! \brief Register a callback for CAN frames together with their checksum fields
+*
+* Like \ref SilKit_CanController_AddFrameHandler; the checksum fields are only calculated by a network simulator.
+*
+* \param controller The CAN controller for which the callback should be registered.
+* \param context The user provided context pointer, that is reobtained in the callback.
+* \param handler The handler to be called on reception.
+* \param directionMask A bit mask defining the transmit direction of the frames (rx/tx)
+* \param outHandlerId The handler identifier that can be used to remove the callback.
+*/
+SilKitAPI SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_AddFrameWithChecksumsHandler(
+    SilKit_CanController* controller, void* context, SilKit_Experimental_CanFrameWithChecksumsHandler_t handler,
+    SilKit_Direction directionMask, SilKit_HandlerId* outHandlerId);
+
+typedef SilKit_ReturnCode(SilKitFPTR* SilKit_Experimental_CanController_AddFrameWithChecksumsHandler_t)(
+    SilKit_CanController* controller, void* context, SilKit_Experimental_CanFrameWithChecksumsHandler_t handler,
+    SilKit_Direction directionMask, SilKit_HandlerId* outHandlerId);
+
+/*! \brief Remove a \ref SilKit_Experimental_CanFrameWithChecksumsHandler_t by SilKit_HandlerId on this controller
+*
+* \param controller The CAN controller for which the callback should be removed.
+* \param handlerId Identifier of the callback to be removed. Obtained upon adding to respective handler.
+*/
+SilKitAPI SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_RemoveFrameWithChecksumsHandler(
+    SilKit_CanController* controller, SilKit_HandlerId handlerId);
+
+typedef SilKit_ReturnCode(SilKitFPTR* SilKit_Experimental_CanController_RemoveFrameWithChecksumsHandler_t)(
     SilKit_CanController* controller, SilKit_HandlerId handlerId);
 
 

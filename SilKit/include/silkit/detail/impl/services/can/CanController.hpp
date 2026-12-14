@@ -83,6 +83,12 @@ public:
 
     inline void ExperimentalRemoveErrorFrameTransmitHandler(SilKit::Util::HandlerId handlerId);
 
+    inline auto ExperimentalAddFrameWithChecksumsHandler(
+        SilKit::Experimental::Services::Can::CanFrameWithChecksumsHandler handler,
+        SilKit::Services::DirectionMask directionMask) -> SilKit::Util::HandlerId;
+
+    inline void ExperimentalRemoveFrameWithChecksumsHandler(SilKit::Util::HandlerId handlerId);
+
 private:
     inline static auto MakeSilKitCanFrame(const SilKit::Services::Can::CanFrame& msg) -> SilKit_CanFrame;
 
@@ -107,6 +113,7 @@ private:
     HandlerDataMap<SilKit::Experimental::Services::Can::CanErrorFrameHandler> _errorFrameHandlers;
     HandlerDataMap<SilKit::Experimental::Services::Can::CanErrorCountersChangeHandler> _errorCountersChangeHandlers;
     HandlerDataMap<SilKit::Experimental::Services::Can::CanErrorFrameTransmitHandler> _errorFrameTransmitHandlers;
+    HandlerDataMap<SilKit::Experimental::Services::Can::CanFrameWithChecksumsHandler> _frameWithChecksumsHandlers;
 };
 
 } // namespace Can
@@ -539,6 +546,62 @@ void CanController::ExperimentalRemoveErrorFrameTransmitHandler(SilKit::Util::Ha
     ThrowOnError(returnCode);
 
     _errorFrameTransmitHandlers.erase(handlerId);
+}
+
+auto CanController::ExperimentalAddFrameWithChecksumsHandler(
+    SilKit::Experimental::Services::Can::CanFrameWithChecksumsHandler handler,
+    SilKit::Services::DirectionMask directionMask) -> SilKit::Util::HandlerId
+{
+    using SilKit::Experimental::Services::Can::CanFrameWithChecksumsHandler;
+
+    const auto cHandler = [](void* context, SilKit_CanController* controller,
+                             SilKit_Experimental_CanFrameEventWithChecksums* cEvent) {
+        SILKIT_UNUSED_ARG(controller);
+
+        SilKit::Experimental::Services::Can::CanFrameEventWithChecksums event{};
+        const SilKit_CanFrameEvent* frameEvent = cEvent->frameEvent;
+        event.frameEvent.timestamp = std::chrono::nanoseconds{frameEvent->timestamp};
+        event.frameEvent.frame.canId = frameEvent->frame->id;
+        event.frameEvent.frame.flags = frameEvent->frame->flags;
+        event.frameEvent.frame.dlc = frameEvent->frame->dlc;
+        event.frameEvent.frame.sdt = frameEvent->frame->sdt;
+        event.frameEvent.frame.vcid = frameEvent->frame->vcid;
+        event.frameEvent.frame.af = frameEvent->frame->af;
+        event.frameEvent.frame.dataField = SilKit::Util::ToSpan(frameEvent->frame->data);
+        event.frameEvent.direction = static_cast<SilKit::Services::TransmitDirection>(frameEvent->direction);
+        event.frameEvent.userContext = frameEvent->userContext;
+        event.checksums.crc = cEvent->crc;
+        event.checksums.pcrc = cEvent->pcrc;
+        event.checksums.sbc = cEvent->sbc;
+        event.checksums.sbcParity = cEvent->sbcParity;
+        event.checksums.fcp = cEvent->fcp;
+
+        const auto data = static_cast<HandlerData<CanFrameWithChecksumsHandler>*>(context);
+        data->handler(data->controller, event);
+    };
+
+    SilKit_HandlerId handlerId;
+
+    auto handlerData = std::make_unique<HandlerData<CanFrameWithChecksumsHandler>>();
+    handlerData->controller = this;
+    handlerData->handler = std::move(handler);
+
+    const auto returnCode = SilKit_Experimental_CanController_AddFrameWithChecksumsHandler(
+        _canController, handlerData.get(), cHandler, static_cast<SilKit_Direction>(directionMask), &handlerId);
+    ThrowOnError(returnCode);
+
+    _frameWithChecksumsHandlers.emplace(static_cast<SilKit::Util::HandlerId>(handlerId), std::move(handlerData));
+
+    return static_cast<SilKit::Services::HandlerId>(handlerId);
+}
+
+void CanController::ExperimentalRemoveFrameWithChecksumsHandler(SilKit::Util::HandlerId handlerId)
+{
+    const auto returnCode = SilKit_Experimental_CanController_RemoveFrameWithChecksumsHandler(
+        _canController, static_cast<SilKit_HandlerId>(handlerId));
+    ThrowOnError(returnCode);
+
+    _frameWithChecksumsHandlers.erase(handlerId);
 }
 
 } // namespace Can

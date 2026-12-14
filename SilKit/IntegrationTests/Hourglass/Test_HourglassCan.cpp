@@ -334,6 +334,28 @@ TEST_F(Test_HourglassCan, SilKit_Experimental_CanController_SendErrorFrame)
     SendErrorFrame(&canController);
 }
 
+TEST_F(Test_HourglassCan, SilKit_Experimental_CanController_AddRemoveFrameWithChecksumsHandler)
+{
+    SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Impl::Services::Can::CanController canController(
+        nullptr, "CanController1", "CanNetwork1");
+
+    EXPECT_CALL(capi, SilKit_Experimental_CanController_AddFrameWithChecksumsHandler(
+                          mockCanController, testing::_, testing::_, SilKit_Direction_SendReceive, testing::_))
+        .WillOnce(DoAll(SetArgPointee<4>(SilKit_HandlerId{2077}), Return(SilKit_ReturnCode_SUCCESS)));
+    const auto handlerId = SilKit::Experimental::Services::Can::AddFrameWithChecksumsHandler(
+        &canController, [](auto*, const auto&) {}, SilKit_Direction_SendReceive);
+
+    EXPECT_CALL(capi, SilKit_Experimental_CanController_RemoveFrameWithChecksumsHandler(mockCanController, 2077))
+        .Times(1);
+    SilKit::Experimental::Services::Can::RemoveFrameWithChecksumsHandler(&canController, handlerId);
+
+    // Like AddFrameHandler, the default direction mask is RX
+    EXPECT_CALL(capi, SilKit_Experimental_CanController_AddFrameWithChecksumsHandler(
+                          mockCanController, testing::_, testing::_, SilKit_Direction_Receive, testing::_))
+        .WillOnce(DoAll(SetArgPointee<4>(SilKit_HandlerId{2078}), Return(SilKit_ReturnCode_SUCCESS)));
+    SilKit::Experimental::Services::Can::AddFrameWithChecksumsHandler(&canController, [](auto*, const auto&) {});
+}
+
 TEST_F(Test_HourglassCan, SilKit_Experimental_CanController_AddRemoveErrorFrameTransmitHandler)
 {
     SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Impl::Services::Can::CanController canController(

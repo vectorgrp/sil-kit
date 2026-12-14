@@ -343,6 +343,71 @@ try
 CAPI_CATCH_EXCEPTIONS
 
 
+SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_AddFrameWithChecksumsHandler(
+    SilKit_CanController* controller, void* context, SilKit_Experimental_CanFrameWithChecksumsHandler_t callback,
+    SilKit_Direction directionMask, SilKit_HandlerId* outHandlerId)
+try
+{
+    ASSERT_VALID_POINTER_PARAMETER(controller);
+    ASSERT_VALID_HANDLER_PARAMETER(callback);
+    ASSERT_VALID_OUT_PARAMETER(outHandlerId);
+
+    auto canController = reinterpret_cast<SilKit::Services::Can::ICanController*>(controller);
+    auto cppHandlerId = SilKit::Experimental::Services::Can::AddFrameWithChecksumsHandlerImpl(
+        canController,
+        [callback, context, controller](
+            SilKit::Services::Can::ICanController* /*ctrl*/,
+            const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums& cppEvent) {
+        const auto& cppFrameEvent = cppEvent.frameEvent;
+        SilKit_CanFrame frame;
+        SilKit_Struct_Init(SilKit_CanFrame, frame);
+        frame.id = cppFrameEvent.frame.canId;
+        frame.flags = cppFrameEvent.frame.flags;
+        frame.dlc = cppFrameEvent.frame.dlc;
+        frame.sdt = cppFrameEvent.frame.sdt;
+        frame.vcid = cppFrameEvent.frame.vcid;
+        frame.af = cppFrameEvent.frame.af;
+        frame.data = ToSilKitByteVector(cppFrameEvent.frame.dataField);
+
+        SilKit_CanFrameEvent frameEvent;
+        SilKit_Struct_Init(SilKit_CanFrameEvent, frameEvent);
+        frameEvent.timestamp = cppFrameEvent.timestamp.count();
+        frameEvent.frame = &frame;
+        frameEvent.direction = static_cast<SilKit_Direction>(cppFrameEvent.direction);
+        frameEvent.userContext = cppFrameEvent.userContext;
+
+        SilKit_Experimental_CanFrameEventWithChecksums event;
+        SilKit_Struct_Init(SilKit_Experimental_CanFrameEventWithChecksums, event);
+        event.frameEvent = &frameEvent;
+        event.crc = cppEvent.checksums.crc;
+        event.pcrc = cppEvent.checksums.pcrc;
+        event.sbc = cppEvent.checksums.sbc;
+        event.sbcParity = cppEvent.checksums.sbcParity;
+        event.fcp = cppEvent.checksums.fcp;
+
+        callback(context, controller, &event);
+    },
+        static_cast<SilKit::Services::DirectionMask>(directionMask));
+    *outHandlerId = static_cast<SilKit_HandlerId>(cppHandlerId);
+    return SilKit_ReturnCode_SUCCESS;
+}
+CAPI_CATCH_EXCEPTIONS
+
+
+SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_RemoveFrameWithChecksumsHandler(
+    SilKit_CanController* controller, SilKit_HandlerId handlerId)
+try
+{
+    ASSERT_VALID_POINTER_PARAMETER(controller);
+
+    auto canController = reinterpret_cast<SilKit::Services::Can::ICanController*>(controller);
+    SilKit::Experimental::Services::Can::RemoveFrameWithChecksumsHandlerImpl(
+        canController, static_cast<SilKit::Util::HandlerId>(handlerId));
+    return SilKit_ReturnCode_SUCCESS;
+}
+CAPI_CATCH_EXCEPTIONS
+
+
 SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_RemoveErrorFrameTransmitHandler(
     SilKit_CanController* controller, SilKit_HandlerId handlerId)
 try

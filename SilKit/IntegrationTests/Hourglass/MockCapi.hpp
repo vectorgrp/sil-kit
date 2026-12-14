@@ -108,6 +108,14 @@ public:
     MOCK_METHOD(SilKit_ReturnCode, SilKit_Experimental_CanController_RemoveErrorFrameTransmitHandler,
                 (SilKit_CanController * controller, SilKit_HandlerId handlerId));
 
+    MOCK_METHOD(SilKit_ReturnCode, SilKit_Experimental_CanController_AddFrameWithChecksumsHandler,
+                (SilKit_CanController * controller, void* context,
+                 SilKit_Experimental_CanFrameWithChecksumsHandler_t handler, SilKit_Direction directionMask,
+                 SilKit_HandlerId* outHandlerId));
+
+    MOCK_METHOD(SilKit_ReturnCode, SilKit_Experimental_CanController_RemoveFrameWithChecksumsHandler,
+                (SilKit_CanController * controller, SilKit_HandlerId handlerId));
+
     // EthernetController
 
     MOCK_METHOD(SilKit_ReturnCode, SilKit_EthernetController_Create,

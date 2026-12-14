@@ -15,8 +15,10 @@ static SilKit::Core::MessageBuffer& operator<<(SilKit::Core::MessageBuffer& buff
 {
     buffer << msg.timestamp << msg.frame.canId << msg.frame.flags << msg.frame.dlc << msg.frame.sdt << msg.frame.vcid
            << msg.frame.af << msg.frame.dataField << msg.direction << msg.userContext;
-    // Appended after the original fields: older receivers ignore it
+    // Appended after the original fields: older receivers ignore them
     buffer << msg.maxTransmitAttempts;
+    buffer << msg.checksums.crc << msg.checksums.pcrc << msg.checksums.sbc << msg.checksums.sbcParity
+           << msg.checksums.fcp;
     return buffer;
 }
 
@@ -24,11 +26,19 @@ static SilKit::Core::MessageBuffer& operator>>(SilKit::Core::MessageBuffer& buff
 {
     buffer >> msg.timestamp >> msg.frame.canId >> msg.frame.flags >> msg.frame.dlc >> msg.frame.sdt >> msg.frame.vcid
         >> msg.frame.af >> msg.frame.dataField >> msg.direction >> msg.userContext;
-    // Older senders don't append it
+    // Older senders don't append them
     msg.maxTransmitAttempts = 0;
     if (buffer.RemainingBytesLeft() >= sizeof(msg.maxTransmitAttempts))
     {
         buffer >> msg.maxTransmitAttempts;
+    }
+    msg.checksums = {};
+    constexpr auto checksumsSize = sizeof(msg.checksums.crc) + sizeof(msg.checksums.pcrc) + sizeof(msg.checksums.sbc)
+                                   + sizeof(msg.checksums.sbcParity) + sizeof(msg.checksums.fcp);
+    if (buffer.RemainingBytesLeft() >= checksumsSize)
+    {
+        buffer >> msg.checksums.crc >> msg.checksums.pcrc >> msg.checksums.sbc >> msg.checksums.sbcParity
+            >> msg.checksums.fcp;
     }
     return buffer;
 }

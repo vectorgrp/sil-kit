@@ -90,6 +90,23 @@ void RemoveErrorFrameTransmitHandler(SilKit::Services::Can::ICanController* cppI
     cppCanController.ExperimentalRemoveErrorFrameTransmitHandler(handlerId);
 }
 
+auto AddFrameWithChecksumsHandler(SilKit::Services::Can::ICanController* cppICanController,
+                                  SilKit::Experimental::Services::Can::CanFrameWithChecksumsHandler handler,
+                                  SilKit::Services::DirectionMask directionMask) -> SilKit::Util::HandlerId
+{
+    auto& cppCanController = dynamic_cast<Impl::Services::Can::CanController&>(*cppICanController);
+
+    return cppCanController.ExperimentalAddFrameWithChecksumsHandler(std::move(handler), directionMask);
+}
+
+void RemoveFrameWithChecksumsHandler(SilKit::Services::Can::ICanController* cppICanController,
+                                     SilKit::Util::HandlerId handlerId)
+{
+    auto& cppCanController = dynamic_cast<Impl::Services::Can::CanController&>(*cppICanController);
+
+    cppCanController.ExperimentalRemoveFrameWithChecksumsHandler(handlerId);
+}
+
 } // namespace Can
 } // namespace Services
 } // namespace Experimental
@@ -110,6 +127,8 @@ using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::
 using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::SendErrorFrame;
 using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::AddErrorFrameTransmitHandler;
 using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::RemoveErrorFrameTransmitHandler;
+using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::AddFrameWithChecksumsHandler;
+using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::RemoveFrameWithChecksumsHandler;
 } // namespace Can
 } // namespace Services
 } // namespace Experimental

@@ -38,6 +38,8 @@ bool operator==(const CanErrorFrameEvent& lhs, const CanErrorFrameEvent& rhs);
 bool operator==(const CanErrorCountersChangeEvent& lhs, const CanErrorCountersChangeEvent& rhs);
 bool operator==(const CanErrorFrameRequest& lhs, const CanErrorFrameRequest& rhs);
 bool operator==(const CanErrorFrameTransmitEvent& lhs, const CanErrorFrameTransmitEvent& rhs);
+bool operator==(const CanFrameChecksums& lhs, const CanFrameChecksums& rhs);
+bool operator==(const CanFrameEventWithChecksums& lhs, const CanFrameEventWithChecksums& rhs);
 bool operator==(const CanTransmitQueueConfiguration& lhs, const CanTransmitQueueConfiguration& rhs);
 
 } // namespace Can

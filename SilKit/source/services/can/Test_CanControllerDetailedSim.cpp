@@ -55,6 +55,8 @@ public:
     MOCK_METHOD2(ErrorFrameHandler, void(ICanController*, SilKit::Experimental::Services::Can::CanErrorFrameEvent));
     MOCK_METHOD2(ErrorFrameTransmitHandler,
                  void(ICanController*, SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent));
+    MOCK_METHOD2(FrameWithChecksumsHandler,
+                 void(ICanController*, SilKit::Experimental::Services::Can::CanFrameEventWithChecksums));
     MOCK_METHOD2(ErrorCountersChangeHandler,
                  void(ICanController*, SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent));
 };
@@ -233,6 +235,49 @@ TEST(Test_CanControllerDetailedSim, transmit_queue_configuration_is_not_sent_wit
     EXPECT_CALL(mockParticipant, SendMsg(_, _, A<const CanConfigureTransmitQueue&>())).Times(0);
 
     canController.SetTransmitQueueConfiguration({SilKit::Experimental::Services::Can::CanTransmitQueueMode::Fifo, 5});
+}
+
+TEST(Test_CanControllerDetailedSim, receive_can_message_with_checksums)
+{
+    using namespace std::placeholders;
+    ServiceDescriptor busSimAddress{netsimName, "n1", "c1", 8};
+
+    MockParticipant mockParticipant;
+
+    CanController canController(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    canController.SetDetailedBehavior(busSimAddress);
+    canController.SetServiceDescriptor({"p1", "n1", "c1", 8});
+
+    CanControllerCallbacks callbackProvider;
+    const auto handlerId = canController.AddFrameWithChecksumsHandler(
+        std::bind(&CanControllerCallbacks::FrameWithChecksumsHandler, &callbackProvider, _1, _2),
+        (SilKit::Services::DirectionMask)SilKit::Services::TransmitDirection::RX);
+    canController.AddFrameHandler(std::bind(&CanControllerCallbacks::FrameHandler, &callbackProvider, _1, _2),
+                                  (SilKit::Services::DirectionMask)SilKit::Services::TransmitDirection::RX);
+
+    WireCanFrameEvent rxFrame{};
+    rxFrame.frame.canId = 16;
+    rxFrame.direction = SilKit::Services::TransmitDirection::RX;
+    rxFrame.checksums = {0x1abcd, 0, 0x5, 1, 0};
+    WireCanFrameEvent txFrame = rxFrame;
+    txFrame.direction = SilKit::Services::TransmitDirection::TX;
+
+    const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums expected{ToCanFrameEvent(rxFrame),
+                                                                                   rxFrame.checksums};
+    EXPECT_CALL(callbackProvider, FrameWithChecksumsHandler(&canController, expected)).Times(1);
+    // The plain frame handler is still called
+    EXPECT_CALL(callbackProvider, FrameHandler(&canController, ToCanFrameEvent(rxFrame))).Times(1);
+
+    CanController canControllerFrom(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    canControllerFrom.SetServiceDescriptor(busSimAddress);
+    canController.ReceiveMsg(&canControllerFrom, rxFrame);
+    // Filtered by the direction mask
+    canController.ReceiveMsg(&canControllerFrom, txFrame);
+
+    // A removed handler is not called anymore
+    canController.RemoveFrameWithChecksumsHandler(handlerId);
+    EXPECT_CALL(callbackProvider, FrameHandler(&canController, ToCanFrameEvent(rxFrame))).Times(1);
+    canController.ReceiveMsg(&canControllerFrom, rxFrame);
 }
 
 TEST(Test_CanControllerDetailedSim, send_error_frame)
