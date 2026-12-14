@@ -170,7 +170,9 @@ The following functions are only effective if a network simulator simulates the 
   ``maxTransmitAttempts`` limits the number of transmit attempts; ``1`` sends the frame as one-shot. If all attempts
   fail, the frame is reported with |TransmitFailed|. ``0`` (the default) retries until the frame is transmitted.
 - ``SetTransmitQueueConfiguration(canController, configuration)`` selects the order in which the controller's
-  pending frames are sent (by CAN ID priority or first in, first out) and limits the number of pending frames.
+  pending frames are sent and limits the number of pending frames. With ``CanTransmitQueueMode::PriorityByCanId``,
+  the frame with the lowest CAN ID is sent first; with ``CanTransmitQueueMode::Fifo``, the controller's frames are sent
+  in the order of their transmit requests. Between controllers, CAN arbitration (lowest CAN ID first) still applies.
   Like |SetBaudRate|, it should be called in the communication ready handler.
 - ``AddErrorFrameHandler`` notifies about error frames on the bus, with the type of error, whether the controller sent
   or received the erroneous frame, and the position of the error.

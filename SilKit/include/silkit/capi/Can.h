@@ -498,7 +498,8 @@ typedef struct SilKit_Experimental_CanTransmitOptions SilKit_Experimental_CanTra
 typedef int32_t SilKit_Experimental_CanTransmitQueueMode;
 /*! The queued frame with the highest priority (lowest CAN ID) is transmitted first. */
 #define SilKit_Experimental_CanTransmitQueueMode_PriorityByCanId ((SilKit_Experimental_CanTransmitQueueMode)0)
-/*! The queued frames are transmitted in the order of the transmit requests. */
+/*! The queued frames of this controller are transmitted in the order of their transmit requests; between
+ *  controllers, CAN arbitration (lowest CAN ID first) still applies. */
 #define SilKit_Experimental_CanTransmitQueueMode_Fifo ((SilKit_Experimental_CanTransmitQueueMode)1)
 
 /*! \brief Configuration of the transmit queue of a CAN controller

@@ -75,7 +75,8 @@ enum class CanTransmitQueueMode : SilKit_Experimental_CanTransmitQueueMode
 {
     //! The queued frame with the highest priority (lowest CAN ID) is transmitted first
     PriorityByCanId = SilKit_Experimental_CanTransmitQueueMode_PriorityByCanId,
-    //! The queued frames are transmitted in the order of the transmit requests
+    /*! The queued frames of this controller are transmitted in the order of their transmit requests; between
+     *  controllers, CAN arbitration (lowest CAN ID first) still applies. */
     Fifo = SilKit_Experimental_CanTransmitQueueMode_Fifo,
 };
 
