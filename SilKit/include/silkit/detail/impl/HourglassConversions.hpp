@@ -81,6 +81,8 @@ inline void assignCxxToC(const SilKit::Experimental::Services::Can::CanErrorFram
     cOut.errorBitPosition = cxxIn.errorBitPosition;
     cOut.errorBitsDominant = cxxIn.errorBitsDominant;
     cOut.errorBitsRecessive = cxxIn.errorBitsRecessive;
+    cOut.errorSide = (SilKit_Experimental_CanErrorSide)cxxIn.errorSide;
+    assignCxxToC(cxxIn.affectedFrame, *cOut.affectedFrame);
 }
 
 inline void assignCxxToC(const SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent& cxxIn,
@@ -534,6 +536,12 @@ inline void assignCToCxx(const SilKit_Experimental_CanErrorFrameEvent* cIn,
     cxxOut.errorBitPosition = cIn->errorBitPosition;
     cxxOut.errorBitsDominant = cIn->errorBitsDominant;
     cxxOut.errorBitsRecessive = cIn->errorBitsRecessive;
+    cxxOut.errorSide = static_cast<SilKit::Experimental::Services::Can::CanErrorSide>(cIn->errorSide);
+    cxxOut.affectedFrame = {};
+    if (cIn->affectedFrame != nullptr)
+    {
+        assignCToCxx(cIn->affectedFrame, cxxOut.affectedFrame);
+    }
 }
 
 inline void assignCToCxx(const SilKit_Experimental_CanErrorCountersChangeEvent* cIn,

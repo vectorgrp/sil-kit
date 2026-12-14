@@ -7,7 +7,7 @@
   maximum number of transmit attempts or cannot be sent on the bus. Both are part of the default transmit status mask.
 - CAN (experimental): `SilKit::Experimental::Services::Can::SendFrame` with `CanTransmitOptions` (maximum number of
   transmit attempts, e.g., one-shot), `SetTransmitQueueConfiguration` (transmit queue mode and limit), and handlers for
-  error frames (`AddErrorFrameHandler`) and error counter changes (`AddErrorCountersChangeHandler`), with the matching
+  error frames (`AddErrorFrameHandler`, with the error side and the affected frame) and error counter changes (`AddErrorCountersChangeHandler`), with the matching
   `SilKit_Experimental_CanController_*` C functions. These only take effect with a network simulator.
 - Network Simulator (experimental): `CanFrameRequest::transmitOptions`, `ISimulatedCanController::OnSetTransmitQueueConfiguration`,
   and `ICanEventProducer::Produce` for `CanErrorFrameEvent` and `CanErrorCountersChangeEvent`.

@@ -169,7 +169,9 @@ MATCHER_P(CanErrorFrameEventMatcher, controlEvent, "")
            && static_cast<SilKit_Direction>(cppEvent.direction) == cEvent->direction
            && cppEvent.errorBitPosition == cEvent->errorBitPosition
            && cppEvent.errorBitsDominant == cEvent->errorBitsDominant
-           && cppEvent.errorBitsRecessive == cEvent->errorBitsRecessive;
+           && cppEvent.errorBitsRecessive == cEvent->errorBitsRecessive
+           && static_cast<SilKit_Experimental_CanErrorSide>(cppEvent.errorSide) == cEvent->errorSide
+           && cEvent->affectedFrame != nullptr && CompareCanFrame(cppEvent.affectedFrame, cEvent->affectedFrame);
 }
 
 MATCHER_P(CanErrorCountersChangeEventMatcher, controlEvent, "")
@@ -1284,6 +1286,11 @@ TEST_F(Test_HourglassNetSim, SilKit_Experimental_CanEventProducer_Produce_ErrorF
     errorFrameEvent.errorBitPosition = 33;
     errorFrameEvent.errorBitsDominant = 6;
     errorFrameEvent.errorBitsRecessive = 8;
+    errorFrameEvent.errorSide = CanErrorSide::Tx;
+    auto affectedPayload = std::vector<uint8_t>{1, 2};
+    errorFrameEvent.affectedFrame.canId = 0x99;
+    errorFrameEvent.affectedFrame.dlc = 2;
+    errorFrameEvent.affectedFrame.dataField = affectedPayload;
 
     CanErrorCountersChangeEvent errorCountersEvent{};
     errorCountersEvent.timestamp = std::chrono::nanoseconds{456};

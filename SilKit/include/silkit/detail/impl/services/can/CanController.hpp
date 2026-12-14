@@ -364,6 +364,18 @@ auto CanController::ExperimentalAddErrorFrameHandler(SilKit::Experimental::Servi
         event.errorBitPosition = errorFrameEvent->errorBitPosition;
         event.errorBitsDominant = errorFrameEvent->errorBitsDominant;
         event.errorBitsRecessive = errorFrameEvent->errorBitsRecessive;
+        event.errorSide = static_cast<SilKit::Experimental::Services::Can::CanErrorSide>(errorFrameEvent->errorSide);
+        if (errorFrameEvent->affectedFrame != nullptr)
+        {
+            const SilKit_CanFrame& affectedFrame = *errorFrameEvent->affectedFrame;
+            event.affectedFrame.canId = affectedFrame.id;
+            event.affectedFrame.flags = affectedFrame.flags;
+            event.affectedFrame.dlc = affectedFrame.dlc;
+            event.affectedFrame.sdt = affectedFrame.sdt;
+            event.affectedFrame.vcid = affectedFrame.vcid;
+            event.affectedFrame.af = affectedFrame.af;
+            event.affectedFrame.dataField = SilKit::Util::ToSpan(affectedFrame.data);
+        }
 
         const auto data = static_cast<HandlerData<CanErrorFrameHandler>*>(context);
         data->handler(data->controller, event);

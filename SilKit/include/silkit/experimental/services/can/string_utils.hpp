@@ -18,6 +18,7 @@ namespace Services {
 namespace Can {
 
 inline std::string to_string(CanErrorType errorType);
+inline std::string to_string(CanErrorSide errorSide);
 inline std::string to_string(CanTransmitQueueMode mode);
 inline std::string to_string(const CanErrorFrameEvent& event);
 inline std::string to_string(const CanErrorCountersChangeEvent& event);
@@ -25,6 +26,7 @@ inline std::string to_string(const CanTransmitOptions& options);
 inline std::string to_string(const CanTransmitQueueConfiguration& configuration);
 
 inline std::ostream& operator<<(std::ostream& out, CanErrorType errorType);
+inline std::ostream& operator<<(std::ostream& out, CanErrorSide errorSide);
 inline std::ostream& operator<<(std::ostream& out, CanTransmitQueueMode mode);
 inline std::ostream& operator<<(std::ostream& out, const CanErrorFrameEvent& event);
 inline std::ostream& operator<<(std::ostream& out, const CanErrorCountersChangeEvent& event);
@@ -51,6 +53,20 @@ std::string to_string(CanErrorType errorType)
         return "FormError";
     case CanErrorType::AckError:
         return "AckError";
+    }
+    throw SilKit::TypeConversionError{};
+}
+
+std::string to_string(CanErrorSide errorSide)
+{
+    switch (errorSide)
+    {
+    case CanErrorSide::Undefined:
+        return "Undefined";
+    case CanErrorSide::Tx:
+        return "Tx";
+    case CanErrorSide::Rx:
+        return "Rx";
     }
     throw SilKit::TypeConversionError{};
 }
@@ -107,6 +123,18 @@ std::ostream& operator<<(std::ostream& out, CanErrorType errorType)
     }
 }
 
+std::ostream& operator<<(std::ostream& out, CanErrorSide errorSide)
+{
+    try
+    {
+        return out << to_string(errorSide);
+    }
+    catch (const SilKit::TypeConversionError&)
+    {
+        return out << "CanErrorSide{" << static_cast<uint32_t>(errorSide) << "}";
+    }
+}
+
 std::ostream& operator<<(std::ostream& out, CanTransmitQueueMode mode)
 {
     try
@@ -123,8 +151,9 @@ std::ostream& operator<<(std::ostream& out, const CanErrorFrameEvent& event)
 {
     auto timestamp = std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(event.timestamp);
     return out << "can::CanErrorFrameEvent{" << event.errorType << ", " << event.direction
-               << ", bitPosition=" << event.errorBitPosition << ", dominant=" << event.errorBitsDominant
-               << ", recessive=" << event.errorBitsRecessive << " @" << timestamp.count() << "ms}";
+               << ", side=" << event.errorSide << ", bitPosition=" << event.errorBitPosition
+               << ", dominant=" << event.errorBitsDominant << ", recessive=" << event.errorBitsRecessive
+               << ", affectedCanId=" << event.affectedFrame.canId << " @" << timestamp.count() << "ms}";
 }
 
 std::ostream& operator<<(std::ostream& out, const CanErrorCountersChangeEvent& event)

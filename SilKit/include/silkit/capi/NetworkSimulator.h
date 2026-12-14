@@ -62,7 +62,7 @@ struct SilKit_Experimental_NetSim_CanFrameRequest
     void* userContext;                //!< Optional pointer provided by user when sending the frame
     /*! The options of the transmit request.
      *
-     * ersion Check: SK_ID_GET_VERSION(SilKit_Struct_GetId(request)) >= 2
+     * \version Check: SK_ID_GET_VERSION(SilKit_Struct_GetId(request)) >= 2
      *
      * You must check that the structure version is sufficient before accessing this field.
      */

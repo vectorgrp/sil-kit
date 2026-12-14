@@ -249,10 +249,24 @@ TEST(Test_CanControllerDetailedSim, receive_error_frames_and_error_counters)
     canController.AddErrorCountersChangeHandler(
         std::bind(&CanControllerCallbacks::ErrorCountersChangeHandler, &callbackProvider, _1, _2));
 
-    WireCanErrorFrameEvent errorFrame{1ms, CanErrorType::AckError, SilKit::Services::TransmitDirection::TX, 33, 6, 8};
+    std::vector<uint8_t> affectedPayload{1, 2, 3};
+    CanFrame affectedFrame{};
+    affectedFrame.canId = 0x123;
+    affectedFrame.dlc = 3;
+    affectedFrame.dataField = affectedPayload;
+
+    WireCanErrorFrameEvent errorFrame{1ms,
+                                      CanErrorType::AckError,
+                                      SilKit::Services::TransmitDirection::TX,
+                                      33,
+                                      6,
+                                      8,
+                                      SilKit::Experimental::Services::Can::CanErrorSide::Tx,
+                                      MakeWireCanFrame(affectedFrame)};
     WireCanErrorCountersChangeEvent errorCounters{1ms, 8, 0};
 
-    EXPECT_CALL(callbackProvider, ErrorFrameHandler(&canController, errorFrame)).Times(1);
+    // The handler gets the error side and the affected frame, including its payload
+    EXPECT_CALL(callbackProvider, ErrorFrameHandler(&canController, ToCanErrorFrameEvent(errorFrame))).Times(1);
     EXPECT_CALL(callbackProvider, ErrorCountersChangeHandler(&canController, errorCounters)).Times(1);
 
     CanController canControllerFrom(&mockParticipant, {}, mockParticipant.GetTimeProvider());

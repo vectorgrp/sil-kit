@@ -314,6 +314,20 @@ try
         errorFrameEvent.errorBitPosition = cppErrorFrameEvent.errorBitPosition;
         errorFrameEvent.errorBitsDominant = cppErrorFrameEvent.errorBitsDominant;
         errorFrameEvent.errorBitsRecessive = cppErrorFrameEvent.errorBitsRecessive;
+        errorFrameEvent.errorSide = (SilKit_Experimental_CanErrorSide)cppErrorFrameEvent.errorSide;
+
+        const auto& cppAffectedFrame = cppErrorFrameEvent.affectedFrame;
+        SilKit_CanFrame affectedFrame;
+        SilKit_Struct_Init(SilKit_CanFrame, affectedFrame);
+        affectedFrame.id = cppAffectedFrame.canId;
+        affectedFrame.flags = cppAffectedFrame.flags;
+        affectedFrame.dlc = cppAffectedFrame.dlc;
+        affectedFrame.sdt = cppAffectedFrame.sdt;
+        affectedFrame.vcid = cppAffectedFrame.vcid;
+        affectedFrame.af = cppAffectedFrame.af;
+        affectedFrame.data = ToSilKitByteVector(cppAffectedFrame.dataField);
+        errorFrameEvent.affectedFrame = &affectedFrame;
+
         callback(context, controller, &errorFrameEvent);
     });
     *outHandlerId = static_cast<SilKit_HandlerId>(cppHandlerId);

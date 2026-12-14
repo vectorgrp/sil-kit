@@ -297,16 +297,29 @@ TEST_F(Test_CapiNetsim, can_event_producer_produces_error_frames_and_error_count
     cErrorFrameEvent.errorBitPosition = 33;
     cErrorFrameEvent.errorBitsDominant = 6;
     cErrorFrameEvent.errorBitsRecessive = 8;
+    cErrorFrameEvent.errorSide = SilKit_Experimental_CanErrorSide_Tx;
+    SilKit_CanFrame cAffectedFrame;
+    SilKit_Struct_Init(SilKit_CanFrame, cAffectedFrame);
+    cAffectedFrame.id = 0x55;
+    cAffectedFrame.dlc = 2;
+    uint8_t cAffectedData[2] = {4, 5};
+    cAffectedFrame.data = {cAffectedData, 2};
+    cErrorFrameEvent.affectedFrame = &cAffectedFrame;
 
-    EXPECT_CALL(mockCanEventProducer,
-                Produce(testing::Matcher<const CanErrorFrameEvent&>(testing::AllOf(
-                            testing::Field(&CanErrorFrameEvent::timestamp, std::chrono::nanoseconds{42}),
-                            testing::Field(&CanErrorFrameEvent::errorType, CanErrorType::AckError),
-                            testing::Field(&CanErrorFrameEvent::direction, SilKit::Services::TransmitDirection::TX),
-                            testing::Field(&CanErrorFrameEvent::errorBitPosition, 33),
-                            testing::Field(&CanErrorFrameEvent::errorBitsDominant, 6),
-                            testing::Field(&CanErrorFrameEvent::errorBitsRecessive, 8))),
-                        testing::Truly(hasReceiver)))
+    EXPECT_CALL(
+        mockCanEventProducer,
+        Produce(testing::Matcher<const CanErrorFrameEvent&>(testing::AllOf(
+                    testing::Field(&CanErrorFrameEvent::timestamp, std::chrono::nanoseconds{42}),
+                    testing::Field(&CanErrorFrameEvent::errorType, CanErrorType::AckError),
+                    testing::Field(&CanErrorFrameEvent::direction, SilKit::Services::TransmitDirection::TX),
+                    testing::Field(&CanErrorFrameEvent::errorBitPosition, 33),
+                    testing::Field(&CanErrorFrameEvent::errorBitsDominant, 6),
+                    testing::Field(&CanErrorFrameEvent::errorBitsRecessive, 8),
+                    testing::Field(&CanErrorFrameEvent::errorSide, CanErrorSide::Tx),
+                    testing::Field(&CanErrorFrameEvent::affectedFrame,
+                                   testing::AllOf(testing::Field(&SilKit::Services::Can::CanFrame::canId, 0x55u),
+                                                  testing::Field(&SilKit::Services::Can::CanFrame::dlc, 2))))),
+                testing::Truly(hasReceiver)))
         .Times(1);
     EXPECT_EQ(SilKit_Experimental_CanEventProducer_Produce(cEventProducer, &cErrorFrameEvent.structHeader, &receivers),
               SilKit_ReturnCode_SUCCESS);

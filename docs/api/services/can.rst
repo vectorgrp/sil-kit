@@ -174,8 +174,9 @@ The following functions are only effective if a network simulator simulates the 
   the frame with the lowest CAN ID is sent first; with ``CanTransmitQueueMode::Fifo``, the controller's frames are sent
   in the order of their transmit requests. Between controllers, CAN arbitration (lowest CAN ID first) still applies.
   Like |SetBaudRate|, it should be called in the communication ready handler.
-- ``AddErrorFrameHandler`` notifies about error frames on the bus, with the type of error, whether the controller sent
-  or received the erroneous frame, and the position of the error.
+- ``AddErrorFrameHandler`` notifies about error frames on the bus: the type and position of the error, whether this
+  controller sent the error flag, whether the transmitter or a receiver of the affected frame sent it, and the affected
+  frame itself.
 - ``AddErrorCountersChangeHandler`` notifies about changes of the controller's transmit and receive error counters.
 
 ::
@@ -208,6 +209,7 @@ The experimental API is defined as follows:
    :members:
 .. doxygenenum:: SilKit::Experimental::Services::Can::CanTransmitQueueMode
 .. doxygenenum:: SilKit::Experimental::Services::Can::CanErrorType
+.. doxygenenum:: SilKit::Experimental::Services::Can::CanErrorSide
 
 Managing the Event Handlers
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~

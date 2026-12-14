@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "services/can/CanSerdes.hpp"
+#include "services/can/CanDatatypesUtils.hpp"
 
 #include <chrono>
 
@@ -194,16 +195,29 @@ TEST(Test_CanSerdes, SimCan_CanErrorFrameEvent)
     using namespace SilKit::Services::Can;
     SilKit::Core::MessageBuffer buffer;
 
+    std::vector<uint8_t> affectedPayload{'a', 'b', 'c'};
+    CanFrame affectedFrame{};
+    affectedFrame.canId = 0x7ff;
+    affectedFrame.flags = static_cast<CanFrameFlagMask>(CanFrameFlag::Fdf);
+    affectedFrame.dlc = 3;
+    affectedFrame.dataField = affectedPayload;
+
     WireCanErrorFrameEvent in{13ns,
                               SilKit::Experimental::Services::Can::CanErrorType::StuffError,
                               SilKit::Services::TransmitDirection::RX,
                               21,
                               6,
-                              8};
+                              8,
+                              SilKit::Experimental::Services::Can::CanErrorSide::Rx,
+                              MakeWireCanFrame(affectedFrame)};
     WireCanErrorFrameEvent out{};
 
     Serialize(buffer, in);
     Deserialize(buffer, out);
+
+    EXPECT_EQ(in, out);
+    EXPECT_EQ(out.errorSide, SilKit::Experimental::Services::Can::CanErrorSide::Rx);
+    EXPECT_EQ(ToCanFrame(out.affectedFrame), affectedFrame);
 
     EXPECT_EQ(in.timestamp, out.timestamp);
     EXPECT_EQ(in.errorType, out.errorType);

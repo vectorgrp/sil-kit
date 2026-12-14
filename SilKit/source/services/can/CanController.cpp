@@ -239,7 +239,7 @@ void CanController::ReceiveMsg(const IServiceEndpoint* from, const WireCanErrorF
         return;
     }
 
-    CallHandlers(msg);
+    CallHandlers(ToCanErrorFrameEvent(msg));
 }
 
 void CanController::ReceiveMsg(const IServiceEndpoint* from, const WireCanErrorCountersChangeEvent& msg)

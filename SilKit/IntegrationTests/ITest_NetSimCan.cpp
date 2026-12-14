@@ -78,6 +78,11 @@ struct ITest_NetSimCan : ITest_NetSim
                             ICanController*, const SilKit::Experimental::Services::Can::CanErrorFrameEvent& msg) {
             EXPECT_EQ(msg.errorType, SilKit::Experimental::Services::Can::CanErrorType::AckError);
             EXPECT_EQ(msg.errorBitPosition, 33u);
+            EXPECT_EQ(msg.errorSide, SilKit::Experimental::Services::Can::CanErrorSide::Tx);
+            EXPECT_EQ(msg.affectedFrame.canId, 0x12u);
+            EXPECT_EQ(msg.affectedFrame.dlc, 1u);
+            EXPECT_EQ(std::vector<uint8_t>(msg.affectedFrame.dataField.begin(), msg.affectedFrame.dataField.end()),
+                      std::vector<uint8_t>{78});
             callCountsSilKitHandlersCan.ErrorFrameHandler++;
         });
         SilKit::Experimental::Services::Can::AddErrorCountersChangeHandler(
@@ -160,6 +165,11 @@ void MySimulatedCanController::OnSetControllerMode(const CanControllerMode& /*co
     errorFrameEvent.errorBitPosition = 33;
     errorFrameEvent.errorBitsDominant = 6;
     errorFrameEvent.errorBitsRecessive = 8;
+    errorFrameEvent.errorSide = SilKit::Experimental::Services::Can::CanErrorSide::Tx;
+    std::array<uint8_t, 1> affectedData{78};
+    errorFrameEvent.affectedFrame.canId = 0x12;
+    errorFrameEvent.affectedFrame.dlc = 1;
+    errorFrameEvent.affectedFrame.dataField = SilKit::Util::MakeSpan(affectedData);
     _mySimulatedNetwork->GetCanEventProducer()->Produce(errorFrameEvent, receiver);
 
     SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent errorCountersChangeEvent{};

@@ -33,6 +33,24 @@ static SilKit::Core::MessageBuffer& operator>>(SilKit::Core::MessageBuffer& buff
     return buffer;
 }
 
+static SilKit::Core::MessageBuffer& operator<<(SilKit::Core::MessageBuffer& buffer, const WireCanErrorFrameEvent& msg)
+{
+    buffer << msg.timestamp << msg.errorType << msg.direction << msg.errorBitPosition << msg.errorBitsDominant
+           << msg.errorBitsRecessive << msg.errorSide << msg.affectedFrame.canId << msg.affectedFrame.flags
+           << msg.affectedFrame.dlc << msg.affectedFrame.sdt << msg.affectedFrame.vcid << msg.affectedFrame.af
+           << msg.affectedFrame.dataField;
+    return buffer;
+}
+
+static SilKit::Core::MessageBuffer& operator>>(SilKit::Core::MessageBuffer& buffer, WireCanErrorFrameEvent& msg)
+{
+    buffer >> msg.timestamp >> msg.errorType >> msg.direction >> msg.errorBitPosition >> msg.errorBitsDominant
+        >> msg.errorBitsRecessive >> msg.errorSide >> msg.affectedFrame.canId >> msg.affectedFrame.flags
+        >> msg.affectedFrame.dlc >> msg.affectedFrame.sdt >> msg.affectedFrame.vcid >> msg.affectedFrame.af
+        >> msg.affectedFrame.dataField;
+    return buffer;
+}
+
 static SilKit::Core::MessageBuffer& operator<<(SilKit::Core::MessageBuffer& buffer, const CanFrameTransmitEvent& ack)
 {
     buffer << ack.canId << ack.timestamp << ack.status << ack.userContext;
@@ -116,6 +134,11 @@ void Serialize(MessageBuffer& buffer, const Services::Can::CanSetControllerMode&
     buffer << msg;
 }
 
+void Serialize(MessageBuffer& buffer, const Services::Can::WireCanErrorFrameEvent& msg)
+{
+    buffer << msg;
+}
+
 //////////////////////////////////////////////////////////////////////
 // Deserialize
 //////////////////////////////////////////////////////////////////////
@@ -145,6 +168,11 @@ void Deserialize(MessageBuffer& buffer, Services::Can::CanSetControllerMode& out
     buffer >> out;
 }
 
+void Deserialize(MessageBuffer& buffer, Services::Can::WireCanErrorFrameEvent& out)
+{
+    buffer >> out;
+}
+
 } // namespace Can
 } // namespace Services
 } // namespace SilKit
@@ -156,20 +184,6 @@ namespace Services {
 namespace Can {
 
 using SilKit::Core::MessageBuffer;
-
-static MessageBuffer& operator<<(MessageBuffer& buffer, const CanErrorFrameEvent& msg)
-{
-    buffer << msg.timestamp << msg.errorType << msg.direction << msg.errorBitPosition << msg.errorBitsDominant
-           << msg.errorBitsRecessive;
-    return buffer;
-}
-
-static MessageBuffer& operator>>(MessageBuffer& buffer, CanErrorFrameEvent& msg)
-{
-    buffer >> msg.timestamp >> msg.errorType >> msg.direction >> msg.errorBitPosition >> msg.errorBitsDominant
-        >> msg.errorBitsRecessive;
-    return buffer;
-}
 
 static MessageBuffer& operator<<(MessageBuffer& buffer, const CanErrorCountersChangeEvent& msg)
 {
@@ -195,11 +209,6 @@ static MessageBuffer& operator>>(MessageBuffer& buffer, CanTransmitQueueConfigur
     return buffer;
 }
 
-void Serialize(MessageBuffer& buffer, const CanErrorFrameEvent& msg)
-{
-    buffer << msg;
-}
-
 void Serialize(MessageBuffer& buffer, const CanErrorCountersChangeEvent& msg)
 {
     buffer << msg;
@@ -208,11 +217,6 @@ void Serialize(MessageBuffer& buffer, const CanErrorCountersChangeEvent& msg)
 void Serialize(MessageBuffer& buffer, const CanTransmitQueueConfiguration& msg)
 {
     buffer << msg;
-}
-
-void Deserialize(MessageBuffer& buffer, CanErrorFrameEvent& out)
-{
-    buffer >> out;
 }
 
 void Deserialize(MessageBuffer& buffer, CanErrorCountersChangeEvent& out)

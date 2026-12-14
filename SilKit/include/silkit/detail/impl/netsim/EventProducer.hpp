@@ -241,6 +241,9 @@ void CanEventProducer::Produce(
 {
     SilKit_Experimental_CanErrorFrameEvent cEvent;
     SilKit_Struct_Init(SilKit_Experimental_CanErrorFrameEvent, cEvent);
+    SilKit_CanFrame affectedFrame;
+    SilKit_Struct_Init(SilKit_CanFrame, affectedFrame);
+    cEvent.affectedFrame = &affectedFrame;
     assignCxxToC(cxxEvent, cEvent);
 
     SilKit_Experimental_EventReceivers receivers = assignReceivers(cxxReceivers);

@@ -446,6 +446,16 @@ typedef int32_t SilKit_Experimental_CanErrorType;
 /*! The transmitter does not see a dominant bit in the ACK slot. */
 #define SilKit_Experimental_CanErrorType_AckError ((SilKit_Experimental_CanErrorType)5)
 
+/*! \brief The side of a frame transmission that sent an error flag
+*/
+typedef int32_t SilKit_Experimental_CanErrorSide;
+/*! The side is not specified. */
+#define SilKit_Experimental_CanErrorSide_Undefined ((SilKit_Experimental_CanErrorSide)0)
+/*! The transmitter of the affected frame sent the error flag. */
+#define SilKit_Experimental_CanErrorSide_Tx ((SilKit_Experimental_CanErrorSide)1)
+/*! A receiver of the affected frame sent the error flag. */
+#define SilKit_Experimental_CanErrorSide_Rx ((SilKit_Experimental_CanErrorSide)2)
+
 /*! \brief An error frame on the CAN bus, seen by a CAN controller
 *
 * Only reported by a network simulator.
@@ -463,6 +473,11 @@ struct SilKit_Experimental_CanErrorFrameEvent
     uint16_t errorBitPosition;
     uint16_t errorBitsDominant;  //!< Number of dominant bits of the error flag
     uint16_t errorBitsRecessive; //!< Number of recessive bits of the error delimiter
+    //! Whether the transmitter or a receiver of the affected frame sent the error flag
+    SilKit_Experimental_CanErrorSide errorSide;
+    /*! The frame the error occurred on; never null. All fields are 0 and the data is empty if the error is not tied
+     *  to a frame. */
+    SilKit_CanFrame* affectedFrame;
 };
 typedef struct SilKit_Experimental_CanErrorFrameEvent SilKit_Experimental_CanErrorFrameEvent;
 

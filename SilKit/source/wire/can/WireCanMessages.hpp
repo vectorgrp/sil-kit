@@ -86,7 +86,22 @@ struct CanSetControllerMode
 };
 
 //! An error frame, sent from the network simulator to the controller
-using WireCanErrorFrameEvent = SilKit::Experimental::Services::Can::CanErrorFrameEvent;
+struct WireCanErrorFrameEvent
+{
+    std::chrono::nanoseconds timestamp;                          //!< Time of the error frame
+    SilKit::Experimental::Services::Can::CanErrorType errorType; //!< The error that caused the error frame
+    TransmitDirection direction;                                 //!< TX if this controller sent the error flag
+    uint16_t errorBitPosition;                                   //!< Position of the erroneous bit
+    uint16_t errorBitsDominant;                                  //!< Number of dominant bits of the error flag
+    uint16_t errorBitsRecessive;                                 //!< Number of recessive bits of the error delimiter
+    SilKit::Experimental::Services::Can::CanErrorSide errorSide; //!< Side that sent the error flag
+    WireCanFrame affectedFrame;                                  //!< The frame the error occurred on
+};
+
+inline auto ToCanErrorFrameEvent(const WireCanErrorFrameEvent& wireEvent)
+    -> SilKit::Experimental::Services::Can::CanErrorFrameEvent;
+inline auto MakeWireCanErrorFrameEvent(const SilKit::Experimental::Services::Can::CanErrorFrameEvent& event)
+    -> WireCanErrorFrameEvent;
 
 //! A change of the error counters, sent from the network simulator to the controller
 using WireCanErrorCountersChangeEvent = SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent;
@@ -100,6 +115,7 @@ inline std::string to_string(const CanConfigureBaudrate& rate);
 inline std::string to_string(const CanSetControllerMode& mode);
 
 inline std::ostream& operator<<(std::ostream& out, const WireCanFrameEvent& msg);
+inline std::ostream& operator<<(std::ostream& out, const WireCanErrorFrameEvent& msg);
 inline std::ostream& operator<<(std::ostream& out, const CanControllerStatus& status);
 inline std::ostream& operator<<(std::ostream& out, const CanConfigureBaudrate& rate);
 inline std::ostream& operator<<(std::ostream& out, const CanSetControllerMode& mode);
@@ -136,6 +152,34 @@ auto MakeWireCanFrameEvent(const CanFrameEvent& canFrameEvent) -> WireCanFrameEv
             canFrameEvent.userContext, 0};
 }
 
+auto ToCanErrorFrameEvent(const WireCanErrorFrameEvent& wireEvent)
+    -> SilKit::Experimental::Services::Can::CanErrorFrameEvent
+{
+    SilKit::Experimental::Services::Can::CanErrorFrameEvent event{};
+    event.timestamp = wireEvent.timestamp;
+    event.errorType = wireEvent.errorType;
+    event.direction = wireEvent.direction;
+    event.errorBitPosition = wireEvent.errorBitPosition;
+    event.errorBitsDominant = wireEvent.errorBitsDominant;
+    event.errorBitsRecessive = wireEvent.errorBitsRecessive;
+    event.errorSide = wireEvent.errorSide;
+    event.affectedFrame = ToCanFrame(wireEvent.affectedFrame);
+    return event;
+}
+
+auto MakeWireCanErrorFrameEvent(const SilKit::Experimental::Services::Can::CanErrorFrameEvent& event)
+    -> WireCanErrorFrameEvent
+{
+    return {event.timestamp,
+            event.errorType,
+            event.direction,
+            event.errorBitPosition,
+            event.errorBitsDominant,
+            event.errorBitsRecessive,
+            event.errorSide,
+            MakeWireCanFrame(event.affectedFrame)};
+}
+
 std::string to_string(const WireCanFrame& msg)
 {
     return to_string(ToCanFrame(msg));
@@ -165,6 +209,11 @@ std::string to_string(const CanSetControllerMode& mode)
 std::ostream& operator<<(std::ostream& out, const WireCanFrameEvent& msg)
 {
     return out << ToCanFrameEvent(msg);
+}
+
+std::ostream& operator<<(std::ostream& out, const WireCanErrorFrameEvent& msg)
+{
+    return out << ToCanErrorFrameEvent(msg);
 }
 
 std::ostream& operator<<(std::ostream& out, const CanControllerStatus& status)

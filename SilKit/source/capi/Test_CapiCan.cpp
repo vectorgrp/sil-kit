@@ -404,6 +404,9 @@ TEST_F(Test_CapiCan, can_controller_set_transmit_queue_configuration)
 struct ReceivedErrorEvents
 {
     SilKit_Experimental_CanErrorFrameEvent errorFrameEvent{};
+    // The affected frame is only valid during the callback
+    SilKit_CanFrame affectedFrame{};
+    std::vector<uint8_t> affectedData;
     SilKit_Experimental_CanErrorCountersChangeEvent errorCountersChangeEvent{};
     SilKit_CanController* controller{nullptr};
 };
@@ -414,6 +417,13 @@ void SilKitCALL ErrorFrameHandler(void* context, SilKit_CanController* controlle
     auto received = static_cast<ReceivedErrorEvents*>(context);
     received->errorFrameEvent = *event;
     received->controller = controller;
+    if (event->affectedFrame != nullptr)
+    {
+        received->affectedFrame = *event->affectedFrame;
+        received->affectedData.assign(event->affectedFrame->data.data,
+                                      event->affectedFrame->data.data + event->affectedFrame->data.size);
+    }
+    received->errorFrameEvent.affectedFrame = nullptr;
 }
 
 void SilKitCALL ErrorCountersChangeHandler(void* context, SilKit_CanController* controller,
@@ -443,8 +453,17 @@ TEST_F(Test_CapiCan, can_controller_error_frame_handler)
     EXPECT_EQ(handlerId, SilKit_HandlerId{3});
 
     ASSERT_TRUE(cppHandler);
-    cppHandler(&controller,
-               CanErrorFrameEvent{5ns, CanErrorType::BitError, SilKit::Services::TransmitDirection::RX, 17, 6, 8});
+    std::vector<uint8_t> affectedPayload{9, 8, 7};
+    CanErrorFrameEvent cppEvent{5ns, CanErrorType::BitError, SilKit::Services::TransmitDirection::RX, 17, 6, 8};
+    cppEvent.errorSide = CanErrorSide::Rx;
+    cppEvent.affectedFrame.canId = 0x42;
+    cppEvent.affectedFrame.dlc = 3;
+    cppEvent.affectedFrame.dataField = affectedPayload;
+    cppHandler(&controller, cppEvent);
+    EXPECT_EQ(received.errorFrameEvent.errorSide, SilKit_Experimental_CanErrorSide_Rx);
+    EXPECT_EQ(received.affectedFrame.id, 0x42u);
+    EXPECT_EQ(received.affectedFrame.dlc, 3u);
+    EXPECT_EQ(received.affectedData, affectedPayload);
     EXPECT_EQ(received.controller, controller.AsCapi());
     EXPECT_EQ(received.errorFrameEvent.timestamp, 5u);
     EXPECT_EQ(received.errorFrameEvent.errorType, SilKit_Experimental_CanErrorType_BitError);

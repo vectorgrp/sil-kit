@@ -30,6 +30,15 @@ enum class CanErrorType : SilKit_Experimental_CanErrorType
         SilKit_Experimental_CanErrorType_AckError, //!< The transmitter does not see a dominant bit in the ACK slot
 };
 
+/*! \brief The side of a frame transmission that sent an error flag
+ */
+enum class CanErrorSide : SilKit_Experimental_CanErrorSide
+{
+    Undefined = SilKit_Experimental_CanErrorSide_Undefined, //!< The side is not specified
+    Tx = SilKit_Experimental_CanErrorSide_Tx,               //!< The transmitter of the affected frame
+    Rx = SilKit_Experimental_CanErrorSide_Rx,               //!< A receiver of the affected frame
+};
+
 /*! \brief An error frame on the CAN bus, seen by a CAN controller
  *
  * Only reported by a network simulator. Cf., \ref AddErrorFrameHandler
@@ -43,6 +52,11 @@ struct CanErrorFrameEvent
     uint16_t errorBitPosition; //!< Position of the erroneous bit, counted from the start of frame, including stuff bits
     uint16_t errorBitsDominant;  //!< Number of dominant bits of the error flag
     uint16_t errorBitsRecessive; //!< Number of recessive bits of the error delimiter
+    //! Whether the transmitter or a receiver of the affected frame sent the error flag
+    CanErrorSide errorSide;
+    /*! The frame the error occurred on. All fields are 0 and the data field is empty if the error is not tied to a
+     *  frame. The data field is only valid during the callback. */
+    SilKit::Services::Can::CanFrame affectedFrame;
 };
 
 /*! \brief A change of the transmit error counter (TEC) or the receive error counter (REC) of a CAN controller
