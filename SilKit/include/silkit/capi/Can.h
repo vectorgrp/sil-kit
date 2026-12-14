@@ -511,11 +511,21 @@ struct SilKit_Experimental_CanErrorFrameTransmitEvent
 };
 typedef struct SilKit_Experimental_CanErrorFrameTransmitEvent SilKit_Experimental_CanErrorFrameTransmitEvent;
 
+/*! \brief Bit mask of the checksum fields of a CAN frame transmission, cf. SilKit_Experimental_CanFrameEventWithChecksums
+*/
+typedef uint8_t SilKit_Experimental_CanChecksumFields;
+
+#define SilKit_Experimental_CanChecksumField_Crc ((SilKit_Experimental_CanChecksumFields)0x01)       //!< crc
+#define SilKit_Experimental_CanChecksumField_Pcrc ((SilKit_Experimental_CanChecksumFields)0x02)      //!< pcrc
+#define SilKit_Experimental_CanChecksumField_Sbc ((SilKit_Experimental_CanChecksumFields)0x04)       //!< sbc
+#define SilKit_Experimental_CanChecksumField_SbcParity ((SilKit_Experimental_CanChecksumFields)0x08) //!< sbcParity
+#define SilKit_Experimental_CanChecksumField_Fcp ((SilKit_Experimental_CanChecksumFields)0x10)       //!< fcp
+
 /*! \brief A CAN frame event together with the checksum fields of the transmission
 *
-* The checksum fields are only calculated by a network simulator; without one, or if it does not calculate them, they
-* are 0. A network simulator also produces frame events with this struct, cf.
-* SilKit_Experimental_CanEventProducer_Produce.
+* The checksum fields are only calculated by a network simulator. validFields tells which of them are set: a field
+* that is not in validFields was not calculated and is 0. Without a network simulator, validFields is 0. A network
+* simulator also produces frame events with this struct, cf. SilKit_Experimental_CanEventProducer_Produce.
 */
 struct SilKit_Experimental_CanFrameEventWithChecksums
 {
@@ -526,6 +536,8 @@ struct SilKit_Experimental_CanFrameEventWithChecksums
     uint8_t sbc;                      //!< Stuff bit count field, Gray coded (FD and XL format only)
     uint8_t sbcParity;                //!< Parity bit of the stuff bit count field (FD and XL format only)
     uint8_t fcp;                      //!< Format check pattern (XL format only)
+    //! The fields above that were calculated, a combination of SilKit_Experimental_CanChecksumField_*
+    SilKit_Experimental_CanChecksumFields validFields;
 };
 typedef struct SilKit_Experimental_CanFrameEventWithChecksums SilKit_Experimental_CanFrameEventWithChecksums;
 
@@ -748,7 +760,8 @@ typedef SilKit_ReturnCode(SilKitFPTR* SilKit_Experimental_CanController_RemoveEr
 
 /*! \brief Register a callback for CAN frames together with their checksum fields
 *
-* Like \ref SilKit_CanController_AddFrameHandler; the checksum fields are only calculated by a network simulator.
+* Like \ref SilKit_CanController_AddFrameHandler; the checksum fields are only calculated by a network simulator, and
+* validFields tells which of them are set.
 *
 * \param controller The CAN controller for which the callback should be registered.
 * \param context The user provided context pointer, that is reobtained in the callback.

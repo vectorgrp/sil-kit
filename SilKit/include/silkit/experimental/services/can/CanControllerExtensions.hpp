@@ -123,7 +123,7 @@ DETAIL_SILKIT_CPP_API void RemoveErrorFrameTransmitHandler(SilKit::Services::Can
 /*! \brief Add a handler for CAN frames together with the checksum fields of their transmission.
  *
  * Like \ref SilKit::Services::Can::ICanController::AddFrameHandler; the checksum fields are only calculated by a
- * network simulator.
+ * network simulator, and CanFrameChecksums::validFields tells which of them are set.
  *
  * \param canController The CAN controller to add the handler.
  * \param handler The callback that is triggered when a frame is sent or received.

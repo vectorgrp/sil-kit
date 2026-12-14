@@ -87,9 +87,21 @@ struct CanErrorFrameTransmitEvent
     void* userContext; //!< Optional pointer provided by user when requesting the error frame
 };
 
+/*! \brief The checksum fields of a CAN frame transmission, used in CanFrameChecksums::validFields
+ */
+enum class CanChecksumField : SilKit_Experimental_CanChecksumFields
+{
+    Crc = SilKit_Experimental_CanChecksumField_Crc,             //!< CanFrameChecksums::crc
+    Pcrc = SilKit_Experimental_CanChecksumField_Pcrc,           //!< CanFrameChecksums::pcrc
+    Sbc = SilKit_Experimental_CanChecksumField_Sbc,             //!< CanFrameChecksums::sbc
+    SbcParity = SilKit_Experimental_CanChecksumField_SbcParity, //!< CanFrameChecksums::sbcParity
+    Fcp = SilKit_Experimental_CanChecksumField_Fcp,             //!< CanFrameChecksums::fcp
+};
+
 /*! \brief The checksum fields of a CAN frame transmission
  *
- * Only calculated by a network simulator; without one, or if it does not calculate them, all fields are 0.
+ * Only calculated by a network simulator. validFields tells which fields were calculated; a field that is not valid
+ * is 0. Without a network simulator, no field is valid. Use IsValid to test a field.
  */
 struct CanFrameChecksums
 {
@@ -98,6 +110,14 @@ struct CanFrameChecksums
     uint8_t sbc{0};       //!< Stuff bit count field, Gray coded (FD and XL format only)
     uint8_t sbcParity{0}; //!< Parity bit of the stuff bit count field (FD and XL format only)
     uint8_t fcp{0};       //!< Format check pattern (XL format only)
+    //! The fields above that were calculated, a combination of the CanChecksumField bits
+    SilKit_Experimental_CanChecksumFields validFields{0};
+
+    //! True if the given field was calculated
+    auto IsValid(CanChecksumField field) const -> bool
+    {
+        return (validFields & static_cast<SilKit_Experimental_CanChecksumFields>(field)) != 0;
+    }
 };
 
 /*! \brief A CAN frame event together with the checksum fields of the transmission

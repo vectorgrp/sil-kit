@@ -485,7 +485,7 @@ TEST_F(Test_CapiCan, can_controller_frame_with_checksums_handler)
     cppEvent.frameEvent.frame.dlc = 3;
     cppEvent.frameEvent.frame.dataField = payload;
     cppEvent.frameEvent.direction = SilKit::Services::TransmitDirection::RX;
-    cppEvent.checksums = {0x1abcd, 0x2ff, 0x5, 1, 0xcc};
+    cppEvent.checksums = {0x1abcd, 0x2ff, 0x5, 1, 0xcc, 0x1f};
     cppHandler(&controller, cppEvent);
 
     EXPECT_EQ(received.frameEvent.timestamp, 11u);
@@ -498,6 +498,7 @@ TEST_F(Test_CapiCan, can_controller_frame_with_checksums_handler)
     EXPECT_EQ(received.event.sbcParity, 1u);
     EXPECT_EQ(received.event.fcp, 0xccu);
 
+    EXPECT_EQ(received.event.validFields, 0x1fu);
     EXPECT_CALL(controller, RemoveFrameWithChecksumsHandler(SilKit::Services::HandlerId{8})).Times(1);
     EXPECT_EQ(SilKit_Experimental_CanController_RemoveFrameWithChecksumsHandler(controller.AsCapi(), handlerId),
               SilKit_ReturnCode_SUCCESS);

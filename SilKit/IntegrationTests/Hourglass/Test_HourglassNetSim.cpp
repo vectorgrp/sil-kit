@@ -195,7 +195,7 @@ MATCHER_P(CanFrameEventWithChecksumsMatcher, controlEvent, "")
            && CompareCanFrame(cppEvent.frameEvent.frame, cEvent->frameEvent->frame)
            && cppEvent.checksums.crc == cEvent->crc && cppEvent.checksums.pcrc == cEvent->pcrc
            && cppEvent.checksums.sbc == cEvent->sbc && cppEvent.checksums.sbcParity == cEvent->sbcParity
-           && cppEvent.checksums.fcp == cEvent->fcp;
+           && cppEvent.checksums.fcp == cEvent->fcp && cppEvent.checksums.validFields == cEvent->validFields;
 }
 
 MATCHER_P(CanErrorFrameTransmitEventMatcher, controlEvent, "")
@@ -1405,7 +1405,7 @@ TEST_F(Test_HourglassNetSim, SilKit_Experimental_CanEventProducer_Produce_ErrorF
     frameEventWithChecksums.frameEvent.frame.dlc = 2;
     frameEventWithChecksums.frameEvent.frame.dataField = payload;
     frameEventWithChecksums.frameEvent.direction = SilKit::Services::TransmitDirection::RX;
-    frameEventWithChecksums.checksums = {0x1abcd, 0x2ff, 0x5, 1, 0xcc};
+    frameEventWithChecksums.checksums = {0x1abcd, 0x2ff, 0x5, 1, 0xcc, 0x1f};
     EXPECT_CALL(capi, SilKit_Experimental_CanEventProducer_Produce(
                           cCanEventProducer, CanFrameEventWithChecksumsMatcher(frameEventWithChecksums),
                           ReceiverMatcher(receivers)))

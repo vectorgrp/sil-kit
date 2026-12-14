@@ -89,7 +89,7 @@ bool operator==(const CanErrorFrameRequest& lhs, const CanErrorFrameRequest& rhs
 bool operator==(const CanFrameChecksums& lhs, const CanFrameChecksums& rhs)
 {
     return lhs.crc == rhs.crc && lhs.pcrc == rhs.pcrc && lhs.sbc == rhs.sbc && lhs.sbcParity == rhs.sbcParity
-           && lhs.fcp == rhs.fcp;
+           && lhs.fcp == rhs.fcp && lhs.validFields == rhs.validFields;
 }
 
 bool operator==(const CanFrameEventWithChecksums& lhs, const CanFrameEventWithChecksums& rhs)

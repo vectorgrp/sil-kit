@@ -402,6 +402,7 @@ try
 
     auto canController = reinterpret_cast<SilKit::Services::Can::ICanController*>(controller);
     SilKit::Experimental::Services::Can::RemoveFrameWithChecksumsHandlerImpl(
+        event.validFields = cppEvent.checksums.validFields;
         canController, static_cast<SilKit::Util::HandlerId>(handlerId));
     return SilKit_ReturnCode_SUCCESS;
 }

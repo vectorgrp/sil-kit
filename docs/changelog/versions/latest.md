@@ -15,7 +15,8 @@
     the result. Without a network simulator, the error frame is delivered as requested to the error frame handlers of
     all controllers and reported as transmitted.
   - `AddFrameWithChecksumsHandler` for frames with the checksum fields of their transmission (CRC, preface CRC, stuff
-    bit count and its parity, format check pattern).
+    bit count and its parity, format check pattern); `CanFrameChecksums::validFields` tells which fields were
+    calculated, none without a network simulator.
 - Network Simulator (experimental): `CanFrameRequest::transmitOptions`, `ISimulatedCanController::OnSetTransmitQueueConfiguration`,
   `ISimulatedCanController::OnErrorFrameRequest`, and `ICanEventProducer::Produce` for `CanErrorFrameEvent`,
   `CanErrorCountersChangeEvent`, `CanErrorFrameTransmitEvent` and `CanFrameEventWithChecksums`.

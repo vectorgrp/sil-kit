@@ -18,7 +18,7 @@ static SilKit::Core::MessageBuffer& operator<<(SilKit::Core::MessageBuffer& buff
     // Appended after the original fields: older receivers ignore them
     buffer << msg.maxTransmitAttempts;
     buffer << msg.checksums.crc << msg.checksums.pcrc << msg.checksums.sbc << msg.checksums.sbcParity
-           << msg.checksums.fcp;
+           << msg.checksums.fcp << msg.checksums.validFields;
     return buffer;
 }
 
@@ -34,11 +34,12 @@ static SilKit::Core::MessageBuffer& operator>>(SilKit::Core::MessageBuffer& buff
     }
     msg.checksums = {};
     constexpr auto checksumsSize = sizeof(msg.checksums.crc) + sizeof(msg.checksums.pcrc) + sizeof(msg.checksums.sbc)
-                                   + sizeof(msg.checksums.sbcParity) + sizeof(msg.checksums.fcp);
+                                   + sizeof(msg.checksums.sbcParity) + sizeof(msg.checksums.fcp)
+                                   + sizeof(msg.checksums.validFields);
     if (buffer.RemainingBytesLeft() >= checksumsSize)
     {
         buffer >> msg.checksums.crc >> msg.checksums.pcrc >> msg.checksums.sbc >> msg.checksums.sbcParity
-            >> msg.checksums.fcp;
+            >> msg.checksums.fcp >> msg.checksums.validFields;
     }
     return buffer;
 }

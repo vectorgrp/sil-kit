@@ -151,7 +151,7 @@ TEST(Test_CanSerdes, SimCan_CanMessage_with_checksums)
     WireCanFrameEvent in{};
     in.frame.canId = 7;
     in.maxTransmitAttempts = 1;
-    in.checksums = {0x1abcd, 0x2ff, 0x5, 1, 0xcc};
+    in.checksums = {0x1abcd, 0x2ff, 0x5, 1, 0xcc, 0x1f};
     WireCanFrameEvent out{};
 
     Serialize(buffer, in);
@@ -160,6 +160,27 @@ TEST(Test_CanSerdes, SimCan_CanMessage_with_checksums)
     EXPECT_EQ(in, out);
     EXPECT_EQ(out.checksums.crc, 0x1abcdu);
     EXPECT_EQ(out.checksums.fcp, 0xccu);
+    EXPECT_TRUE(out.checksums.IsValid(SilKit::Experimental::Services::Can::CanChecksumField::Fcp));
+}
+
+TEST(Test_CanSerdes, SimCan_CanMessage_with_only_some_valid_checksums)
+{
+    using namespace SilKit::Services::Can;
+    using SilKit::Experimental::Services::Can::CanChecksumField;
+    SilKit::Core::MessageBuffer buffer;
+
+    WireCanFrameEvent in{};
+    in.frame.canId = 7;
+    in.checksums.crc = 0; // a calculated CRC that happens to be 0 is still valid
+    in.checksums.validFields = static_cast<uint8_t>(CanChecksumField::Crc);
+    WireCanFrameEvent out{};
+
+    Serialize(buffer, in);
+    Deserialize(buffer, out);
+
+    EXPECT_EQ(in, out);
+    EXPECT_TRUE(out.checksums.IsValid(CanChecksumField::Crc));
+    EXPECT_FALSE(out.checksums.IsValid(CanChecksumField::Pcrc));
 }
 
 TEST(Test_CanSerdes, SimCan_CanMessage_from_sender_without_checksums_has_zero_checksums)
@@ -229,7 +250,8 @@ TEST(Test_CanSerdes, SimCan_CanMessage_with_max_transmit_attempts_is_readable_by
     // maxTransmitAttempts and the checksum fields are left unread
     EXPECT_EQ(buffer.RemainingBytesLeft(), sizeof(in.maxTransmitAttempts) + sizeof(in.checksums.crc)
                                                + sizeof(in.checksums.pcrc) + sizeof(in.checksums.sbc)
-                                               + sizeof(in.checksums.sbcParity) + sizeof(in.checksums.fcp));
+                                               + sizeof(in.checksums.sbcParity) + sizeof(in.checksums.fcp)
+                                               + sizeof(in.checksums.validFields));
 }
 
 TEST(Test_CanSerdes, SimCan_CanErrorFrameRequest)

@@ -208,10 +208,34 @@ std::ostream& operator<<(std::ostream& out, const CanErrorFrameTransmitEvent& ev
 
 std::ostream& operator<<(std::ostream& out, const CanFrameChecksums& checksums)
 {
-    return out << "can::CanFrameChecksums{crc=0x" << std::hex << checksums.crc << ", pcrc=0x" << checksums.pcrc
-               << ", sbc=0x" << static_cast<uint32_t>(checksums.sbc) << std::dec
-               << ", sbcParity=" << static_cast<uint32_t>(checksums.sbcParity) << ", fcp=0x" << std::hex
-               << static_cast<uint32_t>(checksums.fcp) << std::dec << "}";
+    // Only the fields that were calculated are printed
+    out << "can::CanFrameChecksums{";
+    const char* separator = "";
+    if (checksums.IsValid(CanChecksumField::Crc))
+    {
+        out << separator << "crc=0x" << std::hex << checksums.crc << std::dec;
+        separator = ", ";
+    }
+    if (checksums.IsValid(CanChecksumField::Pcrc))
+    {
+        out << separator << "pcrc=0x" << std::hex << checksums.pcrc << std::dec;
+        separator = ", ";
+    }
+    if (checksums.IsValid(CanChecksumField::Sbc))
+    {
+        out << separator << "sbc=0x" << std::hex << static_cast<uint32_t>(checksums.sbc) << std::dec;
+        separator = ", ";
+    }
+    if (checksums.IsValid(CanChecksumField::SbcParity))
+    {
+        out << separator << "sbcParity=" << static_cast<uint32_t>(checksums.sbcParity);
+        separator = ", ";
+    }
+    if (checksums.IsValid(CanChecksumField::Fcp))
+    {
+        out << separator << "fcp=0x" << std::hex << static_cast<uint32_t>(checksums.fcp) << std::dec;
+    }
+    return out << "}";
 }
 
 std::ostream& operator<<(std::ostream& out, const CanFrameEventWithChecksums& event)

@@ -95,6 +95,7 @@ inline void assignCxxToC(const SilKit::Experimental::Services::Can::CanFrameEven
     cOut.sbc = cxxIn.checksums.sbc;
     cOut.sbcParity = cxxIn.checksums.sbcParity;
     cOut.fcp = cxxIn.checksums.fcp;
+    cOut.validFields = cxxIn.checksums.validFields;
 }
 
 inline void assignCxxToC(const SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent& cxxIn,
@@ -597,6 +598,7 @@ inline void assignCToCxx(const SilKit_Experimental_CanFrameEventWithChecksums* c
     cxxOut.checksums.fcp = cIn->fcp;
 }
 
+    cxxOut.checksums.validFields = cIn->validFields;
 inline void assignCToCxx(const SilKit_Experimental_CanErrorFrameTransmitEvent* cIn,
                          SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent& cxxOut)
 {

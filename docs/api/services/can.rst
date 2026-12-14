@@ -186,8 +186,8 @@ The following functions are only effective if a network simulator simulates the 
   and does not change the error counters.
 - ``AddFrameWithChecksumsHandler`` works like |AddFrameHandler|, and also reports the checksum fields of the
   transmission as calculated by the network simulator: ``crc``, ``pcrc`` (XL format only), ``sbc`` and ``sbcParity``
-  (FD and XL format only) and ``fcp`` (XL format only). Fields that the network simulator does not calculate are 0;
-  without a network simulator, all fields are 0.
+  (FD and XL format only) and ``fcp`` (XL format only). ``validFields`` tells which fields were calculated, cf.
+  ``CanFrameChecksums::IsValid``; a field that is not valid is 0. Without a network simulator, no field is valid.
 
 ::
 
@@ -236,6 +236,7 @@ The experimental API is defined as follows:
 
 Managing the Event Handlers
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.. doxygenenum:: SilKit::Experimental::Services::Can::CanChecksumField
 
 Adding a handler will return a |HandlerId|. This ID can be used to remove the handler via:
 

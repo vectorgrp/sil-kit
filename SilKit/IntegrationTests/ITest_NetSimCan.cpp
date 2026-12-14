@@ -66,7 +66,10 @@ struct ITest_NetSimCan : ITest_NetSim
             controller,
             [&callCountsSilKitHandlersCan, isSimulated](
                 ICanController*, const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums& msg) {
-            // The network simulator in this test sets the CRC to the CAN ID; without one, the checksums are 0
+            // The network simulator in this test sets the CRC to the CAN ID; without one, no checksum is valid
+            using SilKit::Experimental::Services::Can::CanChecksumField;
+            EXPECT_EQ(msg.checksums.IsValid(CanChecksumField::Crc), isSimulated);
+            EXPECT_FALSE(msg.checksums.IsValid(CanChecksumField::Pcrc));
             EXPECT_EQ(msg.checksums.crc, isSimulated ? msg.frameEvent.frame.canId : 0u);
             callCountsSilKitHandlersCan.FrameWithChecksumsHandler++;
         });
@@ -265,6 +268,8 @@ void MySimulatedCanController::OnFrameRequest(const CanFrameRequest& frameReques
                                                         _mySimulatedNetwork->GetAllControllerDescriptors());
 }
 
+    frameEventWithChecksums.checksums.validFields =
+        static_cast<uint8_t>(SilKit::Experimental::Services::Can::CanChecksumField::Crc);
 // Testing NetSim API with CAN
 // Covers:
 // - Trivial and simulated CanControllers in one simulation

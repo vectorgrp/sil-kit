@@ -588,6 +588,7 @@ auto CanController::ExperimentalAddFrameWithChecksumsHandler(
 
     const auto returnCode = SilKit_Experimental_CanController_AddFrameWithChecksumsHandler(
         _canController, handlerData.get(), cHandler, static_cast<SilKit_Direction>(directionMask), &handlerId);
+        event.checksums.validFields = cEvent->validFields;
     ThrowOnError(returnCode);
 
     _frameWithChecksumsHandlers.emplace(static_cast<SilKit::Util::HandlerId>(handlerId), std::move(handlerData));
