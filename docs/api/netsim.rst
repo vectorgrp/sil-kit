@@ -245,7 +245,13 @@ Besides the events in the diagram, a simulated CAN network can use these experim
   ``AddErrorFrameTransmitHandler``.
 - The |ICanEventProducer| also produces ``CanFrameEventWithChecksums``: a frame event together with the checksum fields
   of the transmission. The controllers' frame handlers get the frame event; the handlers added with
-  ``SilKit::Experimental::Services::Can::AddFrameWithChecksumsHandler`` also get the checksum fields.
+  ``SilKit::Experimental::Services::Can::AddFrameWithChecksumsHandler`` also get the checksum fields. A network
+  simulator must set ``CanFrameChecksums::validFields`` to the fields it calculated (``crc``, ``pcrc``, ``sbc``,
+  ``sbcParity``, ``fcp``); fields that are not marked valid are reported as not calculated, even if they are non-zero.
+- In the C API, the structs ``SilKit_Experimental_NetSim_CanFrameRequest`` and
+  ``SilKit_Experimental_SimulatedCanControllerFunctions`` are at version 2, which adds ``transmitOptions`` and the
+  functions ``OnSetTransmitQueueConfiguration`` and ``OnErrorFrameRequest``. A network simulator that sets version 1
+  keeps working; the new members are only used if the version says they are present.
 - ``CanTransmitStatus::InvalidFrame`` reports a request that cannot be sent on the bus.
 
 .. _label:netsim-api-ethernet-event-flow:

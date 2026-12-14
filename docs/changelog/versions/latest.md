@@ -33,6 +33,14 @@
   `x86-release`/`x86-debug` on Windows, `release`/`debug` on Linux). Visual Studio ("Open Folder")
   and VS Code therefore configure the demos for the architecture of the pre-built SIL Kit, instead
   of possibly choosing a 32-bit build for a 64-bit package.
+- CAN: `SilKit_CanTransmitStatus_DefaultMask` now includes `SilKit_CanTransmitStatus_TransmitFailed` and
+  `SilKit_CanTransmitStatus_InvalidFrame`, so a frame transmit handler registered with the default mask is also called
+  for these statuses. They are only reported by a network simulator, so simulations without one are not affected.
+- CAN: `CanTransmitStatus::Canceled` and `BusOff` were marked as not in use; they are now documented as reported by a
+  network simulator.
+- Network Simulator (experimental, C API): `SilKit_Experimental_NetSim_CanFrameRequest` and
+  `SilKit_Experimental_SimulatedCanControllerFunctions` are at struct version 2 (`transmitOptions`,
+  `OnSetTransmitQueueConfiguration`, `OnErrorFrameRequest`). Version 1 callers keep working.
 - `SilKitVersionMacros.h` is now committed to the source tree instead of being generated at CMake configure time.
   It is the single source of truth for the version numbers; `SilKitVersion.cmake` reads them from it.
   `SilKit/ci/bump_version.py` bumps the version and rotates the changelog. See `docs/development/release.md`.
