@@ -29,6 +29,9 @@ A pull request to `main` or to a `dev/**` or `dev_**` branch must pass:
 The clang-format and clang-tidy jobs only report; they do not block a merge. clang-format versions disagree, so
 format only the lines you write (see [C++ Style](style.md)).
 
+The lifetime-safety job also only reports: it builds with Clang 23 and `-Wlifetime-safety-permissive` and lists
+the warnings in its job summary. They point at a pointer, reference or view that outlives its object.
+
 ## Tests
 
 **CTest registers one entry per test source file and runs `--gtest_filter=<file stem>.*`. A suite named

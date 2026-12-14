@@ -1,0 +1,81 @@
+name: 'Linux + Clang Lifetime Safety'
+on:
+  workflow_call:
+    inputs:
+      run_build:
+        required: true
+        type: boolean
+
+  push:
+    branches: [ 'main' ]
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Pinned: the warning groups still change between releases. Clang 24 renames
+  # -Wlifetime-safety-invalidation, for example.
+  CLANG_VERSION: 23
+  # Only the permissive group: it reports nothing on main. The strict group and the
+  # invalidation check warn about correct code, such as a raw pointer taken from a
+  # unique_ptr before the unique_ptr is moved into its container.
+  LIFETIME_FLAGS: "-Wlifetime-safety-permissive"
+  # false: the job only reports. true: it fails on a warning in SIL Kit code.
+  LIFETIME_GATE: false
+
+jobs:
+  clang-lifetime-safety:
+    name: Clang Lifetime Safety
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    if: (inputs.run_build == true) || (github.event_name == 'push') || (github.event_name == 'workflow_dispatch')
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Install Clang from apt.llvm.org
+        run: |
+          sudo install -d /etc/apt/keyrings
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/keyrings/apt.llvm.org.asc > /dev/null
+          echo "deb [signed-by=/etc/apt/keyrings/apt.llvm.org.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-${CLANG_VERSION} main" \
+            | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update
+          sudo apt-get install -y clang-${CLANG_VERSION} ninja-build
+          clang++-${CLANG_VERSION} --version
+        shell: bash
+
+      # The analysis runs while compiling, so the tests are built but not run. Other warnings
+      # do not fail this build: the sanitizer builds compile with warnings as errors.
+      - name: Build
+        run: |
+          cmake -S . -B _build/lifetime -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_COMPILER=clang-${CLANG_VERSION} \
+            -DCMAKE_CXX_COMPILER=clang++-${CLANG_VERSION} \
+            -DCMAKE_CXX_FLAGS="${LIFETIME_FLAGS}" \
+            -DSILKIT_BUILD_TESTS=ON -DSILKIT_BUILD_DEMOS=ON -DSILKIT_BUILD_UTILITIES=ON \
+            -DSILKIT_WARNINGS_AS_ERRORS=OFF
+          cmake --build _build/lifetime -- -k 0 2>&1 | tee lifetime-build.log
+        shell: bash
+
+      - name: Summarize the warnings
+        if: ${{ !cancelled() }}
+        run: |
+          gate_option=""
+          if [[ "${LIFETIME_GATE}" == "true" ]]; then
+            gate_option="--fail-on-warnings"
+          fi
+          python3 ./SilKit/ci/lifetime_safety_summary.py ${gate_option} \
+            --source-root "${GITHUB_WORKSPACE}" lifetime-build.log >> "${GITHUB_STEP_SUMMARY}"
+        shell: bash
+
+      - name: Upload the build log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lifetime-safety-build-log
+          path: lifetime-build.log
+          retention-days: 7

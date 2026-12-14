@@ -121,6 +121,13 @@ jobs:
     with:
       run_build: ${{ needs.check-run-builds.outputs.run_builds == 'true' }}
 
+  clang-lifetime-safety:
+    name: Clang Lifetime Safety Analysis
+    needs: [check-licenses, check-run-builds, check-formatting, check-dco-signed]
+    uses: ./.github/workflows/linux-lifetime-safety.yml
+    with:
+      run_build: ${{ needs.check-run-builds.outputs.run_builds == 'true' }}
+
   ubuntu-release-builds:
     uses: ./.github/workflows/build-linux.yml
     needs: [check-licenses, check-run-builds, check-formatting, check-dco-signed]
