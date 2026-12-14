@@ -328,6 +328,26 @@ TEST(Test_CanControllerTrivialSim, send_error_frame_is_ignored_if_controller_is_
     canController.SendErrorFrame({}, nullptr);
 }
 
+TEST(Test_CanControllerTrivialSim, frame_with_checksums_handler_is_not_called_after_removal)
+{
+    using namespace std::placeholders;
+
+    MockParticipant mockParticipant;
+    CanControllerCallbacks callbackProvider;
+    SilKit::Config::CanController cfg;
+
+    CanController canController(&mockParticipant, cfg, mockParticipant.GetTimeProvider());
+    const auto handlerId = canController.AddFrameWithChecksumsHandler(
+        std::bind(&CanControllerCallbacks::FrameWithChecksumsHandler, &callbackProvider, _1, _2),
+        (SilKit::Services::DirectionMask)SilKit::Services::TransmitDirection::TX);
+    canController.RemoveFrameWithChecksumsHandler(handlerId);
+    canController.Start();
+
+    EXPECT_CALL(callbackProvider, FrameWithChecksumsHandler(testing::_, testing::_)).Times(0);
+
+    canController.SendFrame(CanFrame{});
+}
+
 TEST(Test_CanControllerTrivialSim, receive_can_message_tx_filter2)
 {
     using namespace std::placeholders;

@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <tuple>
 #include <vector>
 #include <map>
@@ -219,6 +220,9 @@ private:
                FilteredCallbacks<SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent>,
                FilteredCallbacks<SilKit::Experimental::Services::Can::CanFrameEventWithChecksums>>
         _callbacks;
+
+    //! Number of registered frame handlers with checksums; lets the frame reception skip them without locking
+    std::atomic<size_t> _checksumHandlerCount{0};
 
     //! The error counters as of the last change reported by a network simulator
     mutable std::mutex _errorCountersMutex;
