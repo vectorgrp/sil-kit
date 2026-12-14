@@ -41,7 +41,8 @@ enum class CanErrorSide : SilKit_Experimental_CanErrorSide
 
 /*! \brief An error frame on the CAN bus, seen by a CAN controller
  *
- * Only reported by a network simulator. Cf., \ref AddErrorFrameHandler
+ * Reported by a network simulator, or for the error frames requested with \ref SendErrorFrame without one.
+ * Cf., \ref AddErrorFrameHandler
  */
 struct CanErrorFrameEvent
 {
@@ -61,8 +62,8 @@ struct CanErrorFrameEvent
 
 /*! \brief A request to transmit an error frame, like CAPL's output(errorFrame)
  *
- * Only applied by a network simulator, which reports the error frame to the other controllers with these values.
- * Cf., \ref SendErrorFrame
+ * The error frame is reported to the other controllers with these values, by a network simulator, or directly
+ * without one. Cf., \ref SendErrorFrame
  */
 struct CanErrorFrameRequest
 {
@@ -76,7 +77,7 @@ struct CanErrorFrameRequest
 
 /*! \brief The result of a request to transmit an error frame
  *
- * Only reported by a network simulator. Cf., \ref AddErrorFrameTransmitHandler
+ * Reported by a network simulator, or directly without one. Cf., \ref AddErrorFrameTransmitHandler
  */
 struct CanErrorFrameTransmitEvent
 {

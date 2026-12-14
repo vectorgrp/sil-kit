@@ -60,6 +60,7 @@ public:
     MOCK_METHOD2(SendMsg, void(const IServiceEndpoint*, const CanFrameTransmitEvent&));
     MOCK_METHOD2(SendMsg, void(const IServiceEndpoint*, const CanConfigureBaudrate&));
     MOCK_METHOD2(SendMsg, void(const IServiceEndpoint*, const CanSetControllerMode&));
+    MOCK_METHOD2(SendMsg, void(const IServiceEndpoint*, const WireCanErrorFrameEvent&));
 };
 
 class CanControllerCallbacks
@@ -71,6 +72,9 @@ public:
     MOCK_METHOD2(FrameTransmitHandler, void(ICanController*, CanFrameTransmitEvent));
     MOCK_METHOD2(FrameWithChecksumsHandler,
                  void(ICanController*, SilKit::Experimental::Services::Can::CanFrameEventWithChecksums));
+    MOCK_METHOD2(ErrorFrameHandler, void(ICanController*, SilKit::Experimental::Services::Can::CanErrorFrameEvent));
+    MOCK_METHOD2(ErrorFrameTransmitHandler,
+                 void(ICanController*, SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent));
 };
 
 class Test_CanControllerTrivialSim : public testing::Test
@@ -245,6 +249,83 @@ TEST(Test_CanControllerTrivialSim, frame_with_checksums_handler_gets_zero_checks
     EXPECT_CALL(mockParticipant.mockTimeProvider, Now()).Times(1);
 
     canController.SendFrame(ToCanFrame(testFrameEvent.frame));
+}
+
+TEST(Test_CanControllerTrivialSim, send_error_frame_is_delivered_to_others_and_to_self_without_network_simulator)
+{
+    using namespace std::placeholders;
+    using SilKit::Experimental::Services::Can::CanErrorFrameRequest;
+    using SilKit::Experimental::Services::Can::CanErrorSide;
+    using SilKit::Experimental::Services::Can::CanErrorType;
+
+    MockParticipant mockParticipant;
+    CanControllerCallbacks callbackProvider;
+    SilKit::Config::CanController cfg;
+
+    CanController canController(&mockParticipant, cfg, mockParticipant.GetTimeProvider());
+    canController.AddErrorFrameHandler(
+        std::bind(&CanControllerCallbacks::ErrorFrameHandler, &callbackProvider, _1, _2));
+    canController.AddErrorFrameTransmitHandler(
+        std::bind(&CanControllerCallbacks::ErrorFrameTransmitHandler, &callbackProvider, _1, _2));
+    canController.Start();
+
+    CanErrorFrameRequest request{};
+    request.errorType = CanErrorType::CrcError;
+    request.errorSide = CanErrorSide::Rx;
+    request.errorBitPosition = 33;
+    request.errorBitsDominant = 6;
+    request.errorBitsRecessive = 8;
+    void* const userContext = reinterpret_cast<void*>(0x2076);
+
+    // The others get the error frame as RX, as requested
+    EXPECT_CALL(mockParticipant,
+                SendMsg(&canController,
+                        testing::Matcher<const WireCanErrorFrameEvent&>(testing::AllOf(
+                            testing::Field(&WireCanErrorFrameEvent::direction, SilKit::Services::TransmitDirection::RX),
+                            testing::Field(&WireCanErrorFrameEvent::errorType, CanErrorType::CrcError),
+                            testing::Field(&WireCanErrorFrameEvent::errorSide, CanErrorSide::Rx),
+                            testing::Field(&WireCanErrorFrameEvent::errorBitPosition, 33),
+                            testing::Field(&WireCanErrorFrameEvent::errorBitsDominant, 6),
+                            testing::Field(&WireCanErrorFrameEvent::errorBitsRecessive, 8)))))
+        .Times(1);
+    // The sender gets it as TX, and the result of the request
+    EXPECT_CALL(callbackProvider,
+                ErrorFrameHandler(&canController,
+                                  testing::Field(&SilKit::Experimental::Services::Can::CanErrorFrameEvent::direction,
+                                                 SilKit::Services::TransmitDirection::TX)))
+        .Times(1);
+    EXPECT_CALL(
+        callbackProvider,
+        ErrorFrameTransmitHandler(
+            &canController,
+            testing::AllOf(testing::Field(&SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent::status,
+                                          CanTransmitStatus::Transmitted),
+                           testing::Field(&SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent::userContext,
+                                          userContext))))
+        .Times(1);
+
+    canController.SendErrorFrame(request, userContext);
+}
+
+TEST(Test_CanControllerTrivialSim, send_error_frame_is_ignored_if_controller_is_not_started)
+{
+    using namespace std::placeholders;
+
+    MockParticipant mockParticipant;
+    CanControllerCallbacks callbackProvider;
+    SilKit::Config::CanController cfg;
+
+    CanController canController(&mockParticipant, cfg, mockParticipant.GetTimeProvider());
+    canController.AddErrorFrameHandler(
+        std::bind(&CanControllerCallbacks::ErrorFrameHandler, &callbackProvider, _1, _2));
+    canController.AddErrorFrameTransmitHandler(
+        std::bind(&CanControllerCallbacks::ErrorFrameTransmitHandler, &callbackProvider, _1, _2));
+
+    EXPECT_CALL(mockParticipant, SendMsg(testing::_, testing::An<const WireCanErrorFrameEvent&>())).Times(0);
+    EXPECT_CALL(callbackProvider, ErrorFrameHandler(testing::_, testing::_)).Times(0);
+    EXPECT_CALL(callbackProvider, ErrorFrameTransmitHandler(testing::_, testing::_)).Times(0);
+
+    canController.SendErrorFrame({}, nullptr);
 }
 
 TEST(Test_CanControllerTrivialSim, receive_can_message_tx_filter2)

@@ -6,13 +6,14 @@
   `SilKit_CanTransmitStatus_InvalidFrame`), reported by a network simulator if a frame was not transmitted within its
   maximum number of transmit attempts or cannot be sent on the bus. Both are part of the default transmit status mask.
 - CAN (experimental), in `SilKit::Experimental::Services::Can`, with the matching `SilKit_Experimental_CanController_*`
-  C functions; these only take effect with a network simulator:
+  C functions; except for `SendErrorFrame`, these only take effect with a network simulator:
   - `SendFrame` with `CanTransmitOptions` (maximum number of transmit attempts, e.g., one-shot).
   - `SetTransmitQueueConfiguration` (transmit queue mode and limit).
   - `AddErrorFrameHandler` for error frames, with the error side and the affected frame.
   - `AddErrorCountersChangeHandler` for changes of the error counters.
   - `SendErrorFrame` to send an error frame, like CAPL's `output(errorFrame)`, with `AddErrorFrameTransmitHandler` for
-    the result.
+    the result. Without a network simulator, the error frame is delivered as requested to the error frame handlers of
+    all controllers and reported as transmitted.
   - `AddFrameWithChecksumsHandler` for frames with the checksum fields of their transmission (CRC, preface CRC, stuff
     bit count and its parity, format check pattern).
 - Network Simulator (experimental): `CanFrameRequest::transmitOptions`, `ISimulatedCanController::OnSetTransmitQueueConfiguration`,

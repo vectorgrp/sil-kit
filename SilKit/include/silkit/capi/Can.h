@@ -616,7 +616,8 @@ typedef void(SilKitFPTR* SilKit_Experimental_CanFrameWithChecksumsHandler_t)(
 
 /*! \brief Register a callback for error frames seen by the controller
 *
-* Error frames are only reported by a network simulator.
+* Error frames on the bus are only reported by a network simulator. Without one, the handler is only called for the
+* error frames that controllers request with SilKit_Experimental_CanController_SendErrorFrame.
 *
 * \param controller The CAN controller for which the callback should be registered.
 * \param context The user provided context pointer, that is reobtained in the callback.
@@ -703,9 +704,11 @@ typedef SilKit_ReturnCode(SilKitFPTR* SilKit_Experimental_CanController_SetTrans
 
 /*! \brief Request the transmission of an error frame
 *
-* Only applied by a network simulator, which reports the result to the handlers added with
-* \ref SilKit_Experimental_CanController_AddErrorFrameTransmitHandler. Without a network simulator, the request has no
-* effect.
+* A network simulator reports the error frame to the other controllers and the result to the handlers added with
+* \ref SilKit_Experimental_CanController_AddErrorFrameTransmitHandler. Without a network simulator, the controller must
+* be started; the error frame is then delivered as requested to the error frame handlers of all controllers (as TX to
+* the sender, as RX to the others), and reported as SilKit_CanTransmitStatus_Transmitted. It takes no bus time and does
+* not change the error counters.
 *
 * \param controller The CAN controller that should send the error frame.
 * \param errorFrame The error frame to transmit.

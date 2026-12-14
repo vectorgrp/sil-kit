@@ -181,7 +181,9 @@ The following functions are only effective if a network simulator simulates the 
 - ``SendErrorFrame(canController, errorFrame, userContext)`` sends an error frame, like CAPL's ``output(errorFrame)``.
   The ``CanErrorFrameRequest`` sets the error details that the other controllers see in their error frame events.
   ``AddErrorFrameTransmitHandler`` reports whether the error frame was sent, together with the ``userContext``.
-  Without a network simulator, the request has no effect and no result is reported.
+  Without a network simulator, the controller must be started; the error frame is then delivered as requested to the
+  error frame handlers (as TX to the sender, as RX to the others) and reported as |Transmitted|. It takes no bus time
+  and does not change the error counters.
 - ``AddFrameWithChecksumsHandler`` works like |AddFrameHandler|, and also reports the checksum fields of the
   transmission as calculated by the network simulator: ``crc``, ``pcrc`` (XL format only), ``sbc`` and ``sbcParity``
   (FD and XL format only) and ``fcp`` (XL format only). Fields that the network simulator does not calculate are 0;

@@ -18,7 +18,8 @@ namespace Can {
 
 /*! \brief Add a handler for the error frames that the controller sees on the bus.
  *
- * Error frames are only reported by a network simulator.
+ * Error frames on the bus are only reported by a network simulator. Without one, the handler is only called for the
+ * error frames that controllers request with \ref SendErrorFrame.
  *
  * \param canController The CAN controller to add the handler.
  * \param handler The callback that is triggered for each error frame.
@@ -87,8 +88,10 @@ DETAIL_SILKIT_CPP_API void SetTransmitQueueConfiguration(
 
 /*! \brief Request the transmission of an error frame, like CAPL's output(errorFrame).
  *
- * Only applied by a network simulator, which reports the result to the handlers added with
- * \ref AddErrorFrameTransmitHandler. Without a network simulator, the request has no effect.
+ * A network simulator reports the error frame to the other controllers and the result to the handlers added with
+ * \ref AddErrorFrameTransmitHandler. Without a network simulator, the controller must be started; the error frame is
+ * then delivered as requested to the error frame handlers of all controllers (as TX to the sender, as RX to the
+ * others), and reported as CanTransmitStatus::Transmitted. It takes no bus time and does not change error counters.
  *
  * \param canController The CAN controller that should send the error frame.
  * \param errorFrame The error frame to transmit.

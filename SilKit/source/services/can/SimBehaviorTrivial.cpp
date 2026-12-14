@@ -38,10 +38,52 @@ auto SimBehaviorTrivial::AllowReception(const Core::IServiceEndpoint* /*from*/) 
 
 void SimBehaviorTrivial::SendMsg(CanConfigureBaudrate&& /*baudRate*/) {}
 
-void SimBehaviorTrivial::SendMsg(CanConfigureTransmitQueue&& /*transmitQueueConfiguration*/) {}
+void SimBehaviorTrivial::SendMsg(CanConfigureTransmitQueue&& /*transmitQueueConfiguration*/)
+{
+    // The transmit queue is only modeled by a network simulator
+    _participant->GetLoggerInternal()
+        ->MakeMessage(SilKit::Services::Logging::Level::Debug, TopicOf(*this))
+        .SetMessage("The transmit queue configuration has no effect without a network simulator.")
+        .Dispatch();
+}
 
-// Error frames only exist on a simulated bus: without a network simulator, the request has no effect
-void SimBehaviorTrivial::SendMsg(WireCanErrorFrameRequest&& /*errorFrameRequest*/) {}
+void SimBehaviorTrivial::SendMsg(WireCanErrorFrameRequest&& errorFrameRequest)
+{
+    if (_parentController->GetState() != CanControllerState::Started)
+    {
+        _participant->GetLoggerInternal()
+            ->MakeMessage(SilKit::Services::Logging::Level::Warn, TopicOf(*this))
+            .SetMessage("SendErrorFrame is called although can controller is not in state CanController::Started.")
+            .Dispatch();
+        return;
+    }
+
+    const auto now = _timeProvider->Now();
+
+    // There is no bus and no frame the error could belong to: the error frame is delivered as requested
+    WireCanErrorFrameEvent errorFrameEvent{};
+    errorFrameEvent.timestamp = now;
+    errorFrameEvent.errorType = errorFrameRequest.errorFrame.errorType;
+    errorFrameEvent.errorBitPosition = errorFrameRequest.errorFrame.errorBitPosition;
+    errorFrameEvent.errorBitsDominant = errorFrameRequest.errorFrame.errorBitsDominant;
+    errorFrameEvent.errorBitsRecessive = errorFrameRequest.errorFrame.errorBitsRecessive;
+    errorFrameEvent.errorSide = errorFrameRequest.errorFrame.errorSide;
+
+    // Send to others as RX
+    errorFrameEvent.direction = TransmitDirection::RX;
+    _participant->SendMsg(_parentServiceEndpoint, errorFrameEvent);
+
+    // Self delivery as TX
+    errorFrameEvent.direction = TransmitDirection::TX;
+    ReceiveMsg(errorFrameEvent);
+
+    // Self acknowledge
+    WireCanErrorFrameTransmitEvent ack{};
+    ack.timestamp = now;
+    ack.status = CanTransmitStatus::Transmitted;
+    ack.userContext = errorFrameRequest.userContext;
+    ReceiveMsg(ack);
+}
 
 void SimBehaviorTrivial::SendMsg(CanSetControllerMode&& mode)
 {
