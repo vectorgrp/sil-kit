@@ -229,7 +229,9 @@ MATCHER_P(CanErrorCountersChangeEventMatcher, controlEvent, "")
 
     return static_cast<uint64_t>(cppEvent.timestamp.count()) == cEvent->timestamp
            && cppEvent.transmitErrorCount == cEvent->transmitErrorCount
-           && cppEvent.receiveErrorCount == cEvent->receiveErrorCount;
+           && cppEvent.receiveErrorCount == cEvent->receiveErrorCount
+           && cppEvent.lastTransmitErrorCount == cEvent->lastTransmitErrorCount
+           && cppEvent.lastReceiveErrorCount == cEvent->lastReceiveErrorCount;
 }
 
 MATCHER_P(NetSimCanConfigureBaudrateMatcher, controlMsg, "")
@@ -1372,6 +1374,8 @@ TEST_F(Test_HourglassNetSim, SilKit_Experimental_CanEventProducer_Produce_ErrorF
     errorCountersEvent.timestamp = std::chrono::nanoseconds{456};
     errorCountersEvent.transmitErrorCount = 8;
     errorCountersEvent.receiveErrorCount = 1;
+    errorCountersEvent.lastTransmitErrorCount = 0;
+    errorCountersEvent.lastReceiveErrorCount = 0;
 
     std::array<ControllerDescriptor, 3> receiverArray{1, 2, 3};
     auto receivers = SilKit::Util::MakeSpan(receiverArray);

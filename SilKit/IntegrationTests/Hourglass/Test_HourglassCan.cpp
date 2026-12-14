@@ -356,6 +356,18 @@ TEST_F(Test_HourglassCan, SilKit_Experimental_CanController_AddRemoveFrameWithCh
     SilKit::Experimental::Services::Can::AddFrameWithChecksumsHandler(&canController, [](auto*, const auto&) {});
 }
 
+TEST_F(Test_HourglassCan, SilKit_Experimental_CanController_GetErrorCounters)
+{
+    SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Impl::Services::Can::CanController canController(
+        nullptr, "CanController1", "CanNetwork1");
+
+    EXPECT_CALL(capi, SilKit_Experimental_CanController_GetErrorCounters(mockCanController, testing::_, testing::_))
+        .WillOnce(DoAll(SetArgPointee<1>(136u), SetArgPointee<2>(1u), Return(SilKit_ReturnCode_SUCCESS)));
+    const auto errorCounters = SilKit::Experimental::Services::Can::GetErrorCounters(&canController);
+    EXPECT_EQ(errorCounters.transmitErrorCount, 136u);
+    EXPECT_EQ(errorCounters.receiveErrorCount, 1u);
+}
+
 TEST_F(Test_HourglassCan, SilKit_Experimental_CanController_AddRemoveErrorFrameTransmitHandler)
 {
     SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Impl::Services::Can::CanController canController(

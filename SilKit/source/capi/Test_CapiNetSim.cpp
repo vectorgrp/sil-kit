@@ -388,12 +388,16 @@ TEST_F(Test_CapiNetsim, can_event_producer_produces_error_frames_and_error_count
     cErrorCountersChangeEvent.timestamp = 43;
     cErrorCountersChangeEvent.transmitErrorCount = 136;
     cErrorCountersChangeEvent.receiveErrorCount = 1;
+    cErrorCountersChangeEvent.lastTransmitErrorCount = 128;
+    cErrorCountersChangeEvent.lastReceiveErrorCount = 0;
 
     EXPECT_CALL(mockCanEventProducer,
                 Produce(testing::Matcher<const CanErrorCountersChangeEvent&>(testing::AllOf(
                             testing::Field(&CanErrorCountersChangeEvent::timestamp, std::chrono::nanoseconds{43}),
                             testing::Field(&CanErrorCountersChangeEvent::transmitErrorCount, 136u),
-                            testing::Field(&CanErrorCountersChangeEvent::receiveErrorCount, 1u))),
+                            testing::Field(&CanErrorCountersChangeEvent::receiveErrorCount, 1u),
+                            testing::Field(&CanErrorCountersChangeEvent::lastTransmitErrorCount, 128u),
+                            testing::Field(&CanErrorCountersChangeEvent::lastReceiveErrorCount, 0u))),
                         testing::Truly(hasReceiver)))
         .Times(1);
     EXPECT_EQ(SilKit_Experimental_CanEventProducer_Produce(cEventProducer, &cErrorCountersChangeEvent.structHeader,

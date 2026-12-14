@@ -67,6 +67,12 @@ void SetTransmitQueueConfigurationImpl(
     GetCanControllerExtensions(canController)->SetTransmitQueueConfiguration(configuration);
 }
 
+auto GetErrorCountersImpl(SilKit::Services::Can::ICanController* canController)
+    -> SilKit::Experimental::Services::Can::CanErrorCounters
+{
+    return GetCanControllerExtensions(canController)->GetErrorCounters();
+}
+
 void SendErrorFrameImpl(SilKit::Services::Can::ICanController* canController,
                         const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame, void* userContext)
 {

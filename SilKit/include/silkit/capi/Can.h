@@ -551,6 +551,8 @@ struct SilKit_Experimental_CanErrorCountersChangeEvent
     SilKit_NanosecondsTime timestamp; //!< Time of the change
     uint32_t transmitErrorCount;      //!< The new transmit error counter (TEC)
     uint32_t receiveErrorCount;       //!< The new receive error counter (REC)
+    uint32_t lastTransmitErrorCount;  //!< The transmit error counter (TEC) before the change
+    uint32_t lastReceiveErrorCount;   //!< The receive error counter (REC) before the change
 };
 typedef struct SilKit_Experimental_CanErrorCountersChangeEvent SilKit_Experimental_CanErrorCountersChangeEvent;
 
@@ -713,6 +715,21 @@ SilKitAPI SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_SetTran
 
 typedef SilKit_ReturnCode(SilKitFPTR* SilKit_Experimental_CanController_SetTransmitQueueConfiguration_t)(
     SilKit_CanController* controller, const SilKit_Experimental_CanTransmitQueueConfiguration* configuration);
+
+/*! \brief Get the current transmit and receive error counters of the controller
+*
+* The counters are the values of the last SilKit_Experimental_CanErrorCountersChangeEvent. They are 0 until the first
+* change, and always 0 without a network simulator.
+*
+* \param controller The CAN controller whose error counters should be returned.
+* \param outTransmitErrorCount Pointer that receives the transmit error counter (TEC).
+* \param outReceiveErrorCount Pointer that receives the receive error counter (REC).
+*/
+SilKitAPI SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_GetErrorCounters(
+    SilKit_CanController* controller, uint32_t* outTransmitErrorCount, uint32_t* outReceiveErrorCount);
+
+typedef SilKit_ReturnCode(SilKitFPTR* SilKit_Experimental_CanController_GetErrorCounters_t)(
+    SilKit_CanController* controller, uint32_t* outTransmitErrorCount, uint32_t* outReceiveErrorCount);
 
 /*! \brief Request the transmission of an error frame
 *

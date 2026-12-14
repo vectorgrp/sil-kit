@@ -130,6 +130,8 @@ inline void assignCxxToC(const SilKit::Experimental::Services::Can::CanErrorCoun
     cOut.timestamp = cxxIn.timestamp.count();
     cOut.transmitErrorCount = cxxIn.transmitErrorCount;
     cOut.receiveErrorCount = cxxIn.receiveErrorCount;
+    cOut.lastTransmitErrorCount = cxxIn.lastTransmitErrorCount;
+    cOut.lastReceiveErrorCount = cxxIn.lastReceiveErrorCount;
 }
 
 inline void assignCxxToC(const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& cxxIn,
@@ -596,9 +598,9 @@ inline void assignCToCxx(const SilKit_Experimental_CanFrameEventWithChecksums* c
     cxxOut.checksums.sbc = cIn->sbc;
     cxxOut.checksums.sbcParity = cIn->sbcParity;
     cxxOut.checksums.fcp = cIn->fcp;
+    cxxOut.checksums.validFields = cIn->validFields;
 }
 
-    cxxOut.checksums.validFields = cIn->validFields;
 inline void assignCToCxx(const SilKit_Experimental_CanErrorFrameTransmitEvent* cIn,
                          SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent& cxxOut)
 {
@@ -634,6 +636,8 @@ inline void assignCToCxx(const SilKit_Experimental_CanErrorCountersChangeEvent* 
     cxxOut.timestamp = std::chrono::nanoseconds{cIn->timestamp};
     cxxOut.transmitErrorCount = cIn->transmitErrorCount;
     cxxOut.receiveErrorCount = cIn->receiveErrorCount;
+    cxxOut.lastTransmitErrorCount = cIn->lastTransmitErrorCount;
+    cxxOut.lastReceiveErrorCount = cIn->lastReceiveErrorCount;
 }
 
 inline void assignCToCxx(const SilKit_Experimental_CanTransmitQueueConfiguration* cIn,

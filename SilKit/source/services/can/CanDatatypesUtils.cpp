@@ -105,7 +105,8 @@ bool operator==(const CanErrorFrameTransmitEvent& lhs, const CanErrorFrameTransm
 bool operator==(const CanErrorCountersChangeEvent& lhs, const CanErrorCountersChangeEvent& rhs)
 {
     return lhs.timestamp == rhs.timestamp && lhs.transmitErrorCount == rhs.transmitErrorCount
-           && lhs.receiveErrorCount == rhs.receiveErrorCount;
+           && lhs.receiveErrorCount == rhs.receiveErrorCount && lhs.lastTransmitErrorCount == rhs.lastTransmitErrorCount
+           && lhs.lastReceiveErrorCount == rhs.lastReceiveErrorCount;
 }
 
 bool operator==(const CanTransmitQueueConfiguration& lhs, const CanTransmitQueueConfiguration& rhs)

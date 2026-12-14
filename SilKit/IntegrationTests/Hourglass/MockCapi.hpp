@@ -97,6 +97,9 @@ public:
                 (SilKit_CanController * controller,
                  const SilKit_Experimental_CanTransmitQueueConfiguration* configuration));
 
+    MOCK_METHOD(SilKit_ReturnCode, SilKit_Experimental_CanController_GetErrorCounters,
+                (SilKit_CanController * controller, uint32_t* outTransmitErrorCount, uint32_t* outReceiveErrorCount));
+
     MOCK_METHOD(SilKit_ReturnCode, SilKit_Experimental_CanController_SendErrorFrame,
                 (SilKit_CanController * controller, const SilKit_Experimental_CanErrorFrameRequest* errorFrame,
                  void* userContext));

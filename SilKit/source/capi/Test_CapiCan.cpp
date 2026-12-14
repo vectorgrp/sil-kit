@@ -137,6 +137,7 @@ public:
                 (const CanFrame&, const SilKit::Experimental::Services::Can::CanTransmitOptions&, void*), (override));
     MOCK_METHOD(void, SetTransmitQueueConfiguration,
                 (const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration&), (override));
+    MOCK_METHOD(SilKit::Experimental::Services::Can::CanErrorCounters, GetErrorCounters, (), (const, override));
     MOCK_METHOD(void, SendErrorFrame, (const SilKit::Experimental::Services::Can::CanErrorFrameRequest&, void*),
                 (override));
     MOCK_METHOD(SilKit::Services::HandlerId, AddErrorFrameTransmitHandler,
@@ -497,8 +498,8 @@ TEST_F(Test_CapiCan, can_controller_frame_with_checksums_handler)
     EXPECT_EQ(received.event.sbc, 0x5u);
     EXPECT_EQ(received.event.sbcParity, 1u);
     EXPECT_EQ(received.event.fcp, 0xccu);
-
     EXPECT_EQ(received.event.validFields, 0x1fu);
+
     EXPECT_CALL(controller, RemoveFrameWithChecksumsHandler(SilKit::Services::HandlerId{8})).Times(1);
     EXPECT_EQ(SilKit_Experimental_CanController_RemoveFrameWithChecksumsHandler(controller.AsCapi(), handlerId),
               SilKit_ReturnCode_SUCCESS);
@@ -638,6 +639,29 @@ TEST_F(Test_CapiCan, can_controller_error_frame_handler)
               SilKit_ReturnCode_SUCCESS);
 }
 
+TEST_F(Test_CapiCan, can_controller_get_error_counters)
+{
+    using namespace SilKit::Experimental::Services::Can;
+
+    MockCanControllerWithExtensions controller;
+    EXPECT_CALL(controller, GetErrorCounters()).WillOnce(testing::Return(CanErrorCounters{136, 1}));
+
+    uint32_t transmitErrorCount{};
+    uint32_t receiveErrorCount{};
+    EXPECT_EQ(SilKit_Experimental_CanController_GetErrorCounters(controller.AsCapi(), &transmitErrorCount,
+                                                                 &receiveErrorCount),
+              SilKit_ReturnCode_SUCCESS);
+    EXPECT_EQ(transmitErrorCount, 136u);
+    EXPECT_EQ(receiveErrorCount, 1u);
+
+    EXPECT_EQ(SilKit_Experimental_CanController_GetErrorCounters(nullptr, &transmitErrorCount, &receiveErrorCount),
+              SilKit_ReturnCode_BADPARAMETER);
+    EXPECT_EQ(SilKit_Experimental_CanController_GetErrorCounters(controller.AsCapi(), nullptr, &receiveErrorCount),
+              SilKit_ReturnCode_BADPARAMETER);
+    EXPECT_EQ(SilKit_Experimental_CanController_GetErrorCounters(controller.AsCapi(), &transmitErrorCount, nullptr),
+              SilKit_ReturnCode_BADPARAMETER);
+}
+
 TEST_F(Test_CapiCan, can_controller_error_counters_change_handler)
 {
     using namespace SilKit::Experimental::Services::Can;
@@ -657,11 +681,13 @@ TEST_F(Test_CapiCan, can_controller_error_counters_change_handler)
     EXPECT_EQ(handlerId, SilKit_HandlerId{4});
 
     ASSERT_TRUE(cppHandler);
-    cppHandler(&controller, CanErrorCountersChangeEvent{6ns, 128, 3});
+    cppHandler(&controller, CanErrorCountersChangeEvent{6ns, 128, 3, 120, 2});
     EXPECT_EQ(received.controller, controller.AsCapi());
     EXPECT_EQ(received.errorCountersChangeEvent.timestamp, 6u);
     EXPECT_EQ(received.errorCountersChangeEvent.transmitErrorCount, 128u);
     EXPECT_EQ(received.errorCountersChangeEvent.receiveErrorCount, 3u);
+    EXPECT_EQ(received.errorCountersChangeEvent.lastTransmitErrorCount, 120u);
+    EXPECT_EQ(received.errorCountersChangeEvent.lastReceiveErrorCount, 2u);
 
     EXPECT_CALL(controller, RemoveErrorCountersChangeHandler(SilKit::Services::HandlerId{4})).Times(1);
     EXPECT_EQ(SilKit_Experimental_CanController_RemoveErrorCountersChangeHandler(controller.AsCapi(), handlerId),

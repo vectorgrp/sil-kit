@@ -234,13 +234,15 @@ static MessageBuffer& operator>>(MessageBuffer& buffer, CanErrorFrameTransmitEve
 
 static MessageBuffer& operator<<(MessageBuffer& buffer, const CanErrorCountersChangeEvent& msg)
 {
-    buffer << msg.timestamp << msg.transmitErrorCount << msg.receiveErrorCount;
+    buffer << msg.timestamp << msg.transmitErrorCount << msg.receiveErrorCount << msg.lastTransmitErrorCount
+           << msg.lastReceiveErrorCount;
     return buffer;
 }
 
 static MessageBuffer& operator>>(MessageBuffer& buffer, CanErrorCountersChangeEvent& msg)
 {
-    buffer >> msg.timestamp >> msg.transmitErrorCount >> msg.receiveErrorCount;
+    buffer >> msg.timestamp >> msg.transmitErrorCount >> msg.receiveErrorCount >> msg.lastTransmitErrorCount
+        >> msg.lastReceiveErrorCount;
     return buffer;
 }
 

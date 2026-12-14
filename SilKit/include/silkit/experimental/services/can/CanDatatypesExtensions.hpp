@@ -139,6 +139,16 @@ struct CanErrorCountersChangeEvent
     std::chrono::nanoseconds timestamp; //!< Time of the change
     uint32_t transmitErrorCount;        //!< The new transmit error counter (TEC)
     uint32_t receiveErrorCount;         //!< The new receive error counter (REC)
+    uint32_t lastTransmitErrorCount;    //!< The transmit error counter (TEC) before the change
+    uint32_t lastReceiveErrorCount;     //!< The receive error counter (REC) before the change
+};
+
+/*! \brief The current transmit and receive error counters of a CAN controller, cf. \ref GetErrorCounters
+ */
+struct CanErrorCounters
+{
+    uint32_t transmitErrorCount{0}; //!< The transmit error counter (TEC)
+    uint32_t receiveErrorCount{0};  //!< The receive error counter (REC)
 };
 
 /*! \brief Options for a single transmit request

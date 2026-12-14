@@ -176,8 +176,10 @@ The following functions are only effective if a network simulator simulates the 
   Like |SetBaudRate|, it should be called in the communication ready handler.
 - ``AddErrorFrameHandler`` notifies about error frames on the bus: the type and position of the error, whether this
   controller sent the error flag, whether the transmitter or a receiver of the affected frame sent it, and the affected
-  frame itself.
-- ``AddErrorCountersChangeHandler`` notifies about changes of the controller's transmit and receive error counters.
+  frame itself. Error frames on the bus are only reported by a network simulator.
+- ``AddErrorCountersChangeHandler`` notifies about changes of the controller's transmit and receive error counters,
+  together with their previous values. ``GetErrorCounters`` returns the counters of the last change: 0 until the first
+  change, and always 0 without a network simulator.
 - ``SendErrorFrame(canController, errorFrame, userContext)`` sends an error frame, like CAPL's ``output(errorFrame)``.
   The ``CanErrorFrameRequest`` sets the error details that the other controllers see in their error frame events.
   ``AddErrorFrameTransmitHandler`` reports whether the error frame was sent, together with the ``userContext``.
@@ -198,7 +200,7 @@ The following functions are only effective if a network simulator simulates the 
     SendFrame(canController, canFrame, oneShot);
 
     AddErrorCountersChangeHandler(canController, [](ICanController*, const CanErrorCountersChangeEvent& event) {
-        // Handle event.transmitErrorCount and event.receiveErrorCount
+        // Handle event.transmitErrorCount and event.receiveErrorCount (and their previous values)
     });
 
 The experimental API is defined as follows:
@@ -209,6 +211,7 @@ The experimental API is defined as follows:
 .. doxygenfunction:: SilKit::Experimental::Services::Can::RemoveErrorFrameHandler
 .. doxygenfunction:: SilKit::Experimental::Services::Can::AddErrorCountersChangeHandler
 .. doxygenfunction:: SilKit::Experimental::Services::Can::RemoveErrorCountersChangeHandler
+.. doxygenfunction:: SilKit::Experimental::Services::Can::GetErrorCounters
 .. doxygenfunction:: SilKit::Experimental::Services::Can::SendErrorFrame
 .. doxygenfunction:: SilKit::Experimental::Services::Can::AddErrorFrameTransmitHandler
 .. doxygenfunction:: SilKit::Experimental::Services::Can::RemoveErrorFrameTransmitHandler
@@ -222,6 +225,8 @@ The experimental API is defined as follows:
    :members:
 .. doxygenstruct:: SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent
    :members:
+.. doxygenstruct:: SilKit::Experimental::Services::Can::CanErrorCounters
+   :members:
 .. doxygenstruct:: SilKit::Experimental::Services::Can::CanErrorFrameRequest
    :members:
 .. doxygenstruct:: SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent
@@ -231,12 +236,12 @@ The experimental API is defined as follows:
 .. doxygenstruct:: SilKit::Experimental::Services::Can::CanFrameChecksums
    :members:
 .. doxygenenum:: SilKit::Experimental::Services::Can::CanTransmitQueueMode
+.. doxygenenum:: SilKit::Experimental::Services::Can::CanChecksumField
 .. doxygenenum:: SilKit::Experimental::Services::Can::CanErrorType
 .. doxygenenum:: SilKit::Experimental::Services::Can::CanErrorSide
 
 Managing the Event Handlers
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
-.. doxygenenum:: SilKit::Experimental::Services::Can::CanChecksumField
 
 Adding a handler will return a |HandlerId|. This ID can be used to remove the handler via:
 

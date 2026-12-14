@@ -292,6 +292,24 @@ try
 CAPI_CATCH_EXCEPTIONS
 
 
+SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_GetErrorCounters(SilKit_CanController* controller,
+                                                                                uint32_t* outTransmitErrorCount,
+                                                                                uint32_t* outReceiveErrorCount)
+try
+{
+    ASSERT_VALID_POINTER_PARAMETER(controller);
+    ASSERT_VALID_OUT_PARAMETER(outTransmitErrorCount);
+    ASSERT_VALID_OUT_PARAMETER(outReceiveErrorCount);
+
+    auto canController = reinterpret_cast<SilKit::Services::Can::ICanController*>(controller);
+    const auto errorCounters = SilKit::Experimental::Services::Can::GetErrorCountersImpl(canController);
+    *outTransmitErrorCount = errorCounters.transmitErrorCount;
+    *outReceiveErrorCount = errorCounters.receiveErrorCount;
+    return SilKit_ReturnCode_SUCCESS;
+}
+CAPI_CATCH_EXCEPTIONS
+
+
 SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_SendErrorFrame(
     SilKit_CanController* controller, const SilKit_Experimental_CanErrorFrameRequest* errorFrame, void* userContext)
 try
@@ -384,6 +402,7 @@ try
         event.sbc = cppEvent.checksums.sbc;
         event.sbcParity = cppEvent.checksums.sbcParity;
         event.fcp = cppEvent.checksums.fcp;
+        event.validFields = cppEvent.checksums.validFields;
 
         callback(context, controller, &event);
     },
@@ -402,7 +421,6 @@ try
 
     auto canController = reinterpret_cast<SilKit::Services::Can::ICanController*>(controller);
     SilKit::Experimental::Services::Can::RemoveFrameWithChecksumsHandlerImpl(
-        event.validFields = cppEvent.checksums.validFields;
         canController, static_cast<SilKit::Util::HandlerId>(handlerId));
     return SilKit_ReturnCode_SUCCESS;
 }
@@ -501,6 +519,8 @@ try
         errorCountersChangeEvent.timestamp = cppErrorCountersChangeEvent.timestamp.count();
         errorCountersChangeEvent.transmitErrorCount = cppErrorCountersChangeEvent.transmitErrorCount;
         errorCountersChangeEvent.receiveErrorCount = cppErrorCountersChangeEvent.receiveErrorCount;
+        errorCountersChangeEvent.lastTransmitErrorCount = cppErrorCountersChangeEvent.lastTransmitErrorCount;
+        errorCountersChangeEvent.lastReceiveErrorCount = cppErrorCountersChangeEvent.lastReceiveErrorCount;
         callback(context, controller, &errorCountersChangeEvent);
     });
     *outHandlerId = static_cast<SilKit_HandlerId>(cppHandlerId);

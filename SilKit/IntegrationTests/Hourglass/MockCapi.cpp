@@ -181,6 +181,14 @@ extern "C"
         return globalCapi->SilKit_Experimental_CanController_SetTransmitQueueConfiguration(controller, configuration);
     }
 
+    SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_GetErrorCounters(SilKit_CanController* controller,
+                                                                                    uint32_t* outTransmitErrorCount,
+                                                                                    uint32_t* outReceiveErrorCount)
+    {
+        return globalCapi->SilKit_Experimental_CanController_GetErrorCounters(controller, outTransmitErrorCount,
+                                                                              outReceiveErrorCount);
+    }
+
     SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_SendErrorFrame(
         SilKit_CanController* controller, const SilKit_Experimental_CanErrorFrameRequest* errorFrame, void* userContext)
     {

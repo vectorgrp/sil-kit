@@ -65,6 +65,14 @@ void SetTransmitQueueConfiguration(
     cppCanController.ExperimentalSetTransmitQueueConfiguration(configuration);
 }
 
+auto GetErrorCounters(SilKit::Services::Can::ICanController* cppICanController)
+    -> SilKit::Experimental::Services::Can::CanErrorCounters
+{
+    auto& cppCanController = dynamic_cast<Impl::Services::Can::CanController&>(*cppICanController);
+
+    return cppCanController.ExperimentalGetErrorCounters();
+}
+
 void SendErrorFrame(SilKit::Services::Can::ICanController* cppICanController,
                     const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame, void* userContext)
 {
@@ -124,6 +132,7 @@ using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::
 using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::RemoveErrorCountersChangeHandler;
 using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::SendFrame;
 using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::SetTransmitQueueConfiguration;
+using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::GetErrorCounters;
 using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::SendErrorFrame;
 using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::AddErrorFrameTransmitHandler;
 using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::RemoveErrorFrameTransmitHandler;

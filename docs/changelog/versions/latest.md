@@ -10,7 +10,8 @@
   - `SendFrame` with `CanTransmitOptions` (maximum number of transmit attempts, e.g., one-shot).
   - `SetTransmitQueueConfiguration` (transmit queue mode and limit).
   - `AddErrorFrameHandler` for error frames, with the error side and the affected frame.
-  - `AddErrorCountersChangeHandler` for changes of the error counters.
+  - `AddErrorCountersChangeHandler` for changes of the error counters and their previous values, and
+    `GetErrorCounters` for the counters of the last change.
   - `SendErrorFrame` to send an error frame, like CAPL's `output(errorFrame)`, with `AddErrorFrameTransmitHandler` for
     the result. Without a network simulator, the error frame is delivered as requested to the error frame handlers of
     all controllers and reported as transmitted.

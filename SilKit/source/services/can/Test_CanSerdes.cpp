@@ -326,7 +326,7 @@ TEST(Test_CanSerdes, SimCan_CanErrorCountersChangeEvent)
     using namespace SilKit::Services::Can;
     SilKit::Core::MessageBuffer buffer;
 
-    WireCanErrorCountersChangeEvent in{13ns, 136, 1};
+    WireCanErrorCountersChangeEvent in{13ns, 136, 1, 128, 0};
     WireCanErrorCountersChangeEvent out{};
 
     Serialize(buffer, in);
@@ -335,6 +335,8 @@ TEST(Test_CanSerdes, SimCan_CanErrorCountersChangeEvent)
     EXPECT_EQ(in.timestamp, out.timestamp);
     EXPECT_EQ(in.transmitErrorCount, out.transmitErrorCount);
     EXPECT_EQ(in.receiveErrorCount, out.receiveErrorCount);
+    EXPECT_EQ(in.lastTransmitErrorCount, out.lastTransmitErrorCount);
+    EXPECT_EQ(in.lastReceiveErrorCount, out.lastReceiveErrorCount);
 }
 
 TEST(Test_CanSerdes, SimCan_CanConfigureTransmitQueue)

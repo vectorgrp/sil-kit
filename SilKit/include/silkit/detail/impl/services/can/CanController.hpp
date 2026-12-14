@@ -75,6 +75,8 @@ public:
     inline void ExperimentalSetTransmitQueueConfiguration(
         const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& configuration);
 
+    inline auto ExperimentalGetErrorCounters() const -> SilKit::Experimental::Services::Can::CanErrorCounters;
+
     inline void ExperimentalSendErrorFrame(const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame,
                                            void* userContext);
 
@@ -434,6 +436,8 @@ auto CanController::ExperimentalAddErrorCountersChangeHandler(
         event.timestamp = std::chrono::nanoseconds{errorCountersChangeEvent->timestamp};
         event.transmitErrorCount = errorCountersChangeEvent->transmitErrorCount;
         event.receiveErrorCount = errorCountersChangeEvent->receiveErrorCount;
+        event.lastTransmitErrorCount = errorCountersChangeEvent->lastTransmitErrorCount;
+        event.lastReceiveErrorCount = errorCountersChangeEvent->lastReceiveErrorCount;
 
         const auto data = static_cast<HandlerData<CanErrorCountersChangeHandler>*>(context);
         data->handler(data->controller, event);
@@ -489,6 +493,15 @@ void CanController::ExperimentalSetTransmitQueueConfiguration(
     const auto returnCode =
         SilKit_Experimental_CanController_SetTransmitQueueConfiguration(_canController, &cConfiguration);
     ThrowOnError(returnCode);
+}
+
+auto CanController::ExperimentalGetErrorCounters() const -> SilKit::Experimental::Services::Can::CanErrorCounters
+{
+    SilKit::Experimental::Services::Can::CanErrorCounters errorCounters{};
+    const auto returnCode = SilKit_Experimental_CanController_GetErrorCounters(
+        _canController, &errorCounters.transmitErrorCount, &errorCounters.receiveErrorCount);
+    ThrowOnError(returnCode);
+    return errorCounters;
 }
 
 void CanController::ExperimentalSendErrorFrame(
@@ -575,6 +588,7 @@ auto CanController::ExperimentalAddFrameWithChecksumsHandler(
         event.checksums.sbc = cEvent->sbc;
         event.checksums.sbcParity = cEvent->sbcParity;
         event.checksums.fcp = cEvent->fcp;
+        event.checksums.validFields = cEvent->validFields;
 
         const auto data = static_cast<HandlerData<CanFrameWithChecksumsHandler>*>(context);
         data->handler(data->controller, event);
@@ -588,7 +602,6 @@ auto CanController::ExperimentalAddFrameWithChecksumsHandler(
 
     const auto returnCode = SilKit_Experimental_CanController_AddFrameWithChecksumsHandler(
         _canController, handlerData.get(), cHandler, static_cast<SilKit_Direction>(directionMask), &handlerId);
-        event.checksums.validFields = cEvent->validFields;
     ThrowOnError(returnCode);
 
     _frameWithChecksumsHandlers.emplace(static_cast<SilKit::Util::HandlerId>(handlerId), std::move(handlerData));

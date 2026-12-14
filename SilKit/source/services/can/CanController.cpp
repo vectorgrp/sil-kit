@@ -186,6 +186,12 @@ void CanController::SetTransmitQueueConfiguration(
     SendMsg(msg);
 }
 
+auto CanController::GetErrorCounters() const -> SilKit::Experimental::Services::Can::CanErrorCounters
+{
+    std::lock_guard<std::mutex> lock{_errorCountersMutex};
+    return _errorCounters;
+}
+
 void CanController::SendErrorFrame(const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame,
                                    void* userContext)
 {
@@ -255,6 +261,12 @@ void CanController::ReceiveMsg(const IServiceEndpoint* from, const WireCanErrorC
     if (!AllowReception(from))
     {
         return;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock{_errorCountersMutex};
+        _errorCounters.transmitErrorCount = msg.transmitErrorCount;
+        _errorCounters.receiveErrorCount = msg.receiveErrorCount;
     }
 
     CallHandlers(msg);

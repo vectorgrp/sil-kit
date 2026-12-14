@@ -100,6 +100,8 @@ public:
     void SetTransmitQueueConfiguration(
         const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& configuration) override;
 
+    auto GetErrorCounters() const -> SilKit::Experimental::Services::Can::CanErrorCounters override;
+
     void SendErrorFrame(const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame,
                         void* userContext) override;
 
@@ -217,6 +219,10 @@ private:
                FilteredCallbacks<SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent>,
                FilteredCallbacks<SilKit::Experimental::Services::Can::CanFrameEventWithChecksums>>
         _callbacks;
+
+    //! The error counters as of the last change reported by a network simulator
+    mutable std::mutex _errorCountersMutex;
+    SilKit::Experimental::Services::Can::CanErrorCounters _errorCounters{};
 };
 
 // ================================================================================

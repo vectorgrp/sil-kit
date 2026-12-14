@@ -34,6 +34,8 @@ public:
     virtual void SetTransmitQueueConfiguration(
         const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& configuration) = 0;
 
+    virtual auto GetErrorCounters() const -> SilKit::Experimental::Services::Can::CanErrorCounters = 0;
+
     virtual void SendErrorFrame(const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame,
                                 void* userContext) = 0;
 

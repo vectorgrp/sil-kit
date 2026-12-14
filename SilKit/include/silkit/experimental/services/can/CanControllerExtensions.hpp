@@ -86,6 +86,18 @@ DETAIL_SILKIT_CPP_API void SetTransmitQueueConfiguration(
     SilKit::Services::Can::ICanController* canController,
     const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& configuration);
 
+/*! \brief Get the current transmit and receive error counters (TEC, REC) of the controller.
+ *
+ * The counters are the values of the last change reported to the handlers added with
+ * \ref AddErrorCountersChangeHandler. They are 0 until the first change, and always 0 without a network simulator.
+ *
+ * \param canController The CAN controller whose error counters should be returned.
+ *
+ * \return The error counters of the controller.
+ */
+DETAIL_SILKIT_CPP_API auto GetErrorCounters(SilKit::Services::Can::ICanController* canController)
+    -> SilKit::Experimental::Services::Can::CanErrorCounters;
+
 /*! \brief Request the transmission of an error frame, like CAPL's output(errorFrame).
  *
  * A network simulator reports the error frame to the other controllers and the result to the handlers added with

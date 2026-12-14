@@ -103,6 +103,8 @@ struct ITest_NetSimCan : ITest_NetSim
                 ICanController*, const SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent& msg) {
             EXPECT_EQ(msg.transmitErrorCount, 256u);
             EXPECT_EQ(msg.receiveErrorCount, 0u);
+            EXPECT_EQ(msg.lastTransmitErrorCount, 248u);
+            EXPECT_EQ(msg.lastReceiveErrorCount, 0u);
             callCountsSilKitHandlersCan.ErrorCountersChangeHandler++;
         });
         SilKit::Experimental::Services::Can::AddErrorFrameTransmitHandler(
@@ -203,6 +205,8 @@ void MySimulatedCanController::OnSetControllerMode(const CanControllerMode& /*co
     SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent errorCountersChangeEvent{};
     errorCountersChangeEvent.transmitErrorCount = 256;
     errorCountersChangeEvent.receiveErrorCount = 0;
+    errorCountersChangeEvent.lastTransmitErrorCount = 248;
+    errorCountersChangeEvent.lastReceiveErrorCount = 0;
     _mySimulatedNetwork->GetCanEventProducer()->Produce(errorCountersChangeEvent, receiver);
 }
 
@@ -264,12 +268,12 @@ void MySimulatedCanController::OnFrameRequest(const CanFrameRequest& frameReques
     frameEvent.frame.dataField = SilKit::Util::ToSpan(payloadBytes);
     SilKit::Experimental::Services::Can::CanFrameEventWithChecksums frameEventWithChecksums{frameEvent, {}};
     frameEventWithChecksums.checksums.crc = frameEvent.frame.canId;
+    frameEventWithChecksums.checksums.validFields =
+        static_cast<uint8_t>(SilKit::Experimental::Services::Can::CanChecksumField::Crc);
     _mySimulatedNetwork->GetCanEventProducer()->Produce(frameEventWithChecksums,
                                                         _mySimulatedNetwork->GetAllControllerDescriptors());
 }
 
-    frameEventWithChecksums.checksums.validFields =
-        static_cast<uint8_t>(SilKit::Experimental::Services::Can::CanChecksumField::Crc);
 // Testing NetSim API with CAN
 // Covers:
 // - Trivial and simulated CanControllers in one simulation

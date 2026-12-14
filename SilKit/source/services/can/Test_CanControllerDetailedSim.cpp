@@ -375,7 +375,7 @@ TEST(Test_CanControllerDetailedSim, receive_error_frames_and_error_counters)
                                       8,
                                       SilKit::Experimental::Services::Can::CanErrorSide::Tx,
                                       MakeWireCanFrame(affectedFrame)};
-    WireCanErrorCountersChangeEvent errorCounters{1ms, 8, 0};
+    WireCanErrorCountersChangeEvent errorCounters{1ms, 8, 0, 0, 0};
 
     // The handler gets the error side and the affected frame, including its payload
     EXPECT_CALL(callbackProvider, ErrorFrameHandler(&canController, ToCanErrorFrameEvent(errorFrame))).Times(1);
@@ -384,8 +384,15 @@ TEST(Test_CanControllerDetailedSim, receive_error_frames_and_error_counters)
     CanController canControllerFrom(&mockParticipant, {}, mockParticipant.GetTimeProvider());
     canControllerFrom.SetServiceDescriptor(busSimAddress);
 
+    // Without a change, the counters are 0
+    EXPECT_EQ(canController.GetErrorCounters().transmitErrorCount, 0u);
+
     canController.ReceiveMsg(&canControllerFrom, errorFrame);
     canController.ReceiveMsg(&canControllerFrom, errorCounters);
+
+    // The controller remembers the counters of the last change
+    EXPECT_EQ(canController.GetErrorCounters().transmitErrorCount, 8u);
+    EXPECT_EQ(canController.GetErrorCounters().receiveErrorCount, 0u);
 
     // Only the network simulator reports error frames and error counters
     CanController otherController(&mockParticipant, {}, mockParticipant.GetTimeProvider());

@@ -246,8 +246,9 @@ std::ostream& operator<<(std::ostream& out, const CanFrameEventWithChecksums& ev
 std::ostream& operator<<(std::ostream& out, const CanErrorCountersChangeEvent& event)
 {
     auto timestamp = std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(event.timestamp);
-    return out << "can::CanErrorCountersChangeEvent{TEC=" << event.transmitErrorCount
-               << ", REC=" << event.receiveErrorCount << " @" << timestamp.count() << "ms}";
+    return out << "can::CanErrorCountersChangeEvent{TEC=" << event.lastTransmitErrorCount << "->"
+               << event.transmitErrorCount << ", REC=" << event.lastReceiveErrorCount << "->" << event.receiveErrorCount
+               << " @" << timestamp.count() << "ms}";
 }
 
 std::ostream& operator<<(std::ostream& out, const CanTransmitOptions& options)
