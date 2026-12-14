@@ -47,6 +47,11 @@ public:
     void OnSetControllerMode(const CanControllerMode&) override {}
     void OnSetBaudrate(const CanConfigureBaudrate&) override {}
     void OnFrameRequest(const CanFrameRequest&) override {}
+    void OnSetTransmitQueueConfiguration(
+        const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration&) override
+    {
+    }
+    void OnErrorFrameRequest(const CanErrorFrameRequest&) override {}
 };
 
 class MinimalSimulatedCanNetwork : public ISimulatedNetwork

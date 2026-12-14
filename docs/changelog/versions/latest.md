@@ -24,6 +24,9 @@
 
 ## Changed
 
+- **Breaking:** Network Simulator (experimental): `ISimulatedCanController` has the new pure virtual methods
+  `OnSetTransmitQueueConfiguration` and `OnErrorFrameRequest`. A simulated CAN controller has to implement them,
+  e.g., with an empty body if it does not model a transmit queue or error frames.
 - Add Integration Test for Timestamp Behavior
 - The documentation now lists every third party dependency found in the source tree with its
   version and license on the Licenses page, followed by the full license text of each component

@@ -234,11 +234,10 @@ Besides the events in the diagram, a simulated CAN network can use these experim
 - |OnFrameRequest| carries the ``transmitOptions`` of the request. ``maxTransmitAttempts`` is the number of transmit
   attempts after which the frame is reported with ``CanTransmitStatus::TransmitFailed`` (``0``: unlimited).
 - ``ISimulatedCanController::OnSetTransmitQueueConfiguration`` is called when a controller configures its transmit
-  queue mode and limit. The default implementation ignores the configuration.
+  queue mode and limit.
 - ``ISimulatedCanController::OnErrorFrameRequest`` is called when a controller requests an error frame with
   ``SilKit::Experimental::Services::Can::SendErrorFrame``. The network simulator reports the result with a
-  ``CanErrorFrameTransmitEvent`` that carries the request's ``userContext``. The default implementation ignores the
-  request.
+  ``CanErrorFrameTransmitEvent`` that carries the request's ``userContext``.
 - The |ICanEventProducer| produces ``CanErrorFrameEvent``, ``CanErrorCountersChangeEvent`` and
   ``CanErrorFrameTransmitEvent``, which the controllers receive in the handlers added with
   ``SilKit::Experimental::Services::Can::AddErrorFrameHandler``, ``AddErrorCountersChangeHandler`` and

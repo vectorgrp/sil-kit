@@ -123,25 +123,18 @@ public:
 
     /*! \brief Incoming CAN controller message.
      *  Triggered when a CAN controller calls \ref SilKit::Experimental::Services::Can::SetTransmitQueueConfiguration().
-     *  The default implementation ignores the configuration.
      *  \param transmitQueueConfiguration The transmit queue configuration of the controller.
      */
     virtual void OnSetTransmitQueueConfiguration(
-        const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& transmitQueueConfiguration)
-    {
-        (void)transmitQueueConfiguration;
-    }
+        const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& transmitQueueConfiguration) = 0;
 
     /*! \brief Incoming CAN controller message.
      *  Triggered when a CAN controller calls \ref SilKit::Experimental::Services::Can::SendErrorFrame(). The result
      *  is reported with a \ref SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent, which carries the
-     *  request's user context. The default implementation ignores the request.
+     *  request's user context.
      *  \param errorFrameRequest The error frame requested to be sent.
      */
-    virtual void OnErrorFrameRequest(const CanErrorFrameRequest& errorFrameRequest)
-    {
-        (void)errorFrameRequest;
-    }
+    virtual void OnErrorFrameRequest(const CanErrorFrameRequest& errorFrameRequest) = 0;
 };
 
 //! Producer for CAN events.
