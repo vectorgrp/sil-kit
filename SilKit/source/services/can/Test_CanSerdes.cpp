@@ -183,6 +183,26 @@ TEST(Test_CanSerdes, SimCan_CanMessage_with_only_some_valid_checksums)
     EXPECT_FALSE(out.checksums.IsValid(CanChecksumField::Pcrc));
 }
 
+TEST(Test_CanSerdes, SimCan_CanMessage_without_transmit_options_and_checksums_keeps_its_size)
+{
+    using namespace SilKit::Services::Can;
+
+    WireCanFrameEvent in{};
+    in.timestamp = 13ns;
+    in.frame.canId = 7;
+    in.direction = SilKit::Services::TransmitDirection::TX;
+
+    // The fields as SIL Kit serialized them before maxTransmitAttempts and the checksums were appended
+    SilKit::Core::MessageBuffer expected;
+    expected << in.timestamp << in.frame.canId << in.frame.flags << in.frame.dlc << in.frame.sdt << in.frame.vcid
+             << in.frame.af << in.frame.dataField << in.direction << in.userContext;
+
+    SilKit::Core::MessageBuffer buffer;
+    Serialize(buffer, in);
+
+    EXPECT_EQ(buffer.RemainingBytesLeft(), expected.RemainingBytesLeft());
+}
+
 TEST(Test_CanSerdes, SimCan_CanMessage_from_sender_without_checksums_has_zero_checksums)
 {
     using namespace SilKit::Services::Can;
@@ -247,11 +267,8 @@ TEST(Test_CanSerdes, SimCan_CanMessage_with_max_transmit_attempts_is_readable_by
     EXPECT_EQ(out.timestamp, in.timestamp);
     EXPECT_EQ(out.frame.canId, in.frame.canId);
     EXPECT_EQ(out.userContext, in.userContext);
-    // maxTransmitAttempts and the checksum fields are left unread
-    EXPECT_EQ(buffer.RemainingBytesLeft(), sizeof(in.maxTransmitAttempts) + sizeof(in.checksums.crc)
-                                               + sizeof(in.checksums.pcrc) + sizeof(in.checksums.sbc)
-                                               + sizeof(in.checksums.sbcParity) + sizeof(in.checksums.fcp)
-                                               + sizeof(in.checksums.validFields));
+    // maxTransmitAttempts is left unread; the checksum fields are not written as none is valid
+    EXPECT_EQ(buffer.RemainingBytesLeft(), sizeof(in.maxTransmitAttempts));
 }
 
 TEST(Test_CanSerdes, SimCan_CanErrorFrameRequest)

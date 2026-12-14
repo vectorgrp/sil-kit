@@ -15,10 +15,17 @@ static SilKit::Core::MessageBuffer& operator<<(SilKit::Core::MessageBuffer& buff
 {
     buffer << msg.timestamp << msg.frame.canId << msg.frame.flags << msg.frame.dlc << msg.frame.sdt << msg.frame.vcid
            << msg.frame.af << msg.frame.dataField << msg.direction << msg.userContext;
-    // Appended after the original fields: older receivers ignore them
-    buffer << msg.maxTransmitAttempts;
-    buffer << msg.checksums.crc << msg.checksums.pcrc << msg.checksums.sbc << msg.checksums.sbcParity
-           << msg.checksums.fcp << msg.checksums.validFields;
+    // Appended after the original fields: older receivers ignore them. They are only written if they carry
+    // information, so the frames of a simulation without network simulator keep their size.
+    if (msg.maxTransmitAttempts != 0 || msg.checksums.validFields != 0)
+    {
+        buffer << msg.maxTransmitAttempts;
+    }
+    if (msg.checksums.validFields != 0)
+    {
+        buffer << msg.checksums.crc << msg.checksums.pcrc << msg.checksums.sbc << msg.checksums.sbcParity
+               << msg.checksums.fcp << msg.checksums.validFields;
+    }
     return buffer;
 }
 
@@ -26,7 +33,7 @@ static SilKit::Core::MessageBuffer& operator>>(SilKit::Core::MessageBuffer& buff
 {
     buffer >> msg.timestamp >> msg.frame.canId >> msg.frame.flags >> msg.frame.dlc >> msg.frame.sdt >> msg.frame.vcid
         >> msg.frame.af >> msg.frame.dataField >> msg.direction >> msg.userContext;
-    // Older senders don't append them
+    // Absent if older senders don't append them, or if they carry no information
     msg.maxTransmitAttempts = 0;
     if (buffer.RemainingBytesLeft() >= sizeof(msg.maxTransmitAttempts))
     {

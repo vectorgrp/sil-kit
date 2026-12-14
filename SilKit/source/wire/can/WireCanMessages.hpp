@@ -48,7 +48,8 @@ struct WireCanFrameEvent
     //! the other fields on the wire; a message without it is read as 0.
     uint32_t maxTransmitAttempts{0};
     //! The checksum fields of the transmission, set by a network simulator. Added after maxTransmitAttempts on the
-    //! wire; a message without them is read as 0 (no field valid).
+    //! wire; a message without them is read as 0 (no field valid). The trailing fields are not written if
+    //! maxTransmitAttempts is 0 and no checksum field is valid.
     SilKit::Experimental::Services::Can::CanFrameChecksums checksums{};
 };
 
