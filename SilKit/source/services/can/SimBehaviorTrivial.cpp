@@ -99,16 +99,16 @@ void SimBehaviorTrivial::SendMsg(WireCanFrameEvent&& canFrameEvent)
     if (_parentController->GetState() == CanControllerState::Started)
     {
         auto now = _timeProvider->Now();
-        WireCanFrameEvent canFrameEventCpy = canFrameEvent;
-        canFrameEventCpy.timestamp = now;
+        // The event is ours (rvalue): reuse it instead of copying it, which would also copy the data field's reference
+        canFrameEvent.timestamp = now;
 
         // Send to others as RX
-        canFrameEventCpy.direction = TransmitDirection::RX;
-        _participant->SendMsg(_parentServiceEndpoint, canFrameEventCpy);
+        canFrameEvent.direction = TransmitDirection::RX;
+        _participant->SendMsg(_parentServiceEndpoint, canFrameEvent);
 
         // Self delivery as TX (handles TX tracing)
-        canFrameEventCpy.direction = TransmitDirection::TX;
-        ReceiveMsg(canFrameEventCpy);
+        canFrameEvent.direction = TransmitDirection::TX;
+        ReceiveMsg(canFrameEvent);
 
         // Self acknowledge
         CanFrameTransmitEvent ack{};
