@@ -23,7 +23,15 @@ SIL Kit Overview
 .. |BoldAccurateBus| replace:: **Accurate bus**
 
 The |ProductName| is an open source library for connecting Software-in-the-Loop Environments.
-It provides:
+
+.. figure:: /images/sil-kit-overview.svg
+   :alt: SIL Kit drawn as a bus bar carrying CAN, Ethernet, LIN, FlexRay, publish/subscribe, RPC, time synchronization and lifecycle. Connected above: simulation and test tools, simulation models (FMUs), your application. Connected below: emulators and VMs, host devices and sockets, monitoring (SIL Kit Dashboard).
+   :align: center
+   :width: 800
+
+   |ProductName| connects simulation tools, models, emulators and your own applications, on one machine or across many.
+
+The |ProductName| provides:
 
 * Communication infrastructure for automotive and non-automotive applications
 
