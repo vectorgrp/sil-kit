@@ -67,6 +67,25 @@ void SetTransmitQueueConfigurationImpl(
     GetCanControllerExtensions(canController)->SetTransmitQueueConfiguration(configuration);
 }
 
+void SendErrorFrameImpl(SilKit::Services::Can::ICanController* canController,
+                        const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame, void* userContext)
+{
+    GetCanControllerExtensions(canController)->SendErrorFrame(errorFrame, userContext);
+}
+
+auto AddErrorFrameTransmitHandlerImpl(SilKit::Services::Can::ICanController* canController,
+                                      SilKit::Experimental::Services::Can::CanErrorFrameTransmitHandler handler)
+    -> SilKit::Util::HandlerId
+{
+    return GetCanControllerExtensions(canController)->AddErrorFrameTransmitHandler(std::move(handler));
+}
+
+void RemoveErrorFrameTransmitHandlerImpl(SilKit::Services::Can::ICanController* canController,
+                                         SilKit::Util::HandlerId handlerId)
+{
+    GetCanControllerExtensions(canController)->RemoveErrorFrameTransmitHandler(handlerId);
+}
+
 } // namespace Can
 } // namespace Services
 } // namespace Experimental

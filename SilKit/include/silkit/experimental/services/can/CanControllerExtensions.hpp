@@ -85,6 +85,38 @@ DETAIL_SILKIT_CPP_API void SetTransmitQueueConfiguration(
     SilKit::Services::Can::ICanController* canController,
     const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& configuration);
 
+/*! \brief Request the transmission of an error frame, like CAPL's output(errorFrame).
+ *
+ * Only applied by a network simulator, which reports the result to the handlers added with
+ * \ref AddErrorFrameTransmitHandler. Without a network simulator, the request has no effect.
+ *
+ * \param canController The CAN controller that should send the error frame.
+ * \param errorFrame The error frame to transmit.
+ * \param userContext An optional user provided pointer that is reobtained in the error frame transmit handler.
+ */
+DETAIL_SILKIT_CPP_API void SendErrorFrame(
+    SilKit::Services::Can::ICanController* canController,
+    const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame = {}, void* userContext = nullptr);
+
+/*! \brief Add a handler for the results of the controller's error frame requests.
+ *
+ * \param canController The CAN controller to add the handler.
+ * \param handler The callback that is triggered when a requested error frame was transmitted or failed.
+ *
+ * \return Returns a \ref SilKit::Util::HandlerId that can be used to remove the callback.
+ */
+DETAIL_SILKIT_CPP_API auto AddErrorFrameTransmitHandler(
+    SilKit::Services::Can::ICanController* canController,
+    SilKit::Experimental::Services::Can::CanErrorFrameTransmitHandler handler) -> SilKit::Util::HandlerId;
+
+/*! \brief Remove an error frame transmit handler by HandlerId on a given controller.
+ *
+ * \param canController The CAN controller to remove the handler.
+ * \param handlerId Identifier of the callback to be removed. Obtained upon adding to respective handler.
+ */
+DETAIL_SILKIT_CPP_API void RemoveErrorFrameTransmitHandler(SilKit::Services::Can::ICanController* canController,
+                                                           SilKit::Util::HandlerId handlerId);
+
 } // namespace Can
 } // namespace Services
 } // namespace Experimental

@@ -92,6 +92,24 @@ public:
 
         _functions->OnSetTransmitQueueConfiguration(_userController, &cMsg);
     }
+
+    void OnErrorFrameRequest(const CanErrorFrameRequest& cxxMsg) override
+    {
+        // Callbacks compiled against an older SIL Kit header don't have this function
+        if (SK_ID_GET_VERSION(SilKit_Struct_GetId(*_functions)) < 2 || _functions->OnErrorFrameRequest == nullptr)
+        {
+            return;
+        }
+
+        SilKit_Experimental_CanErrorFrameRequest cErrorFrame;
+        SilKit_Struct_Init(SilKit_Experimental_CanErrorFrameRequest, cErrorFrame);
+        SilKit_Experimental_NetSim_CanErrorFrameRequest cMsg;
+        SilKit_Struct_Init(SilKit_Experimental_NetSim_CanErrorFrameRequest, cMsg);
+        cMsg.errorFrame = &cErrorFrame;
+        assignCxxToC(cxxMsg, cMsg);
+
+        _functions->OnErrorFrameRequest(_userController, &cMsg);
+    }
 };
 
 } // namespace Can
@@ -544,6 +562,13 @@ try
     {
         SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent cxxEvent;
         assignCToCxx((SilKit_Experimental_CanErrorCountersChangeEvent*)cEvent, cxxEvent);
+        Produce(cxxEvent, receivers, eventProducer);
+        break;
+    }
+    case SilKit_Experimental_CanErrorFrameTransmitEvent_DATATYPE_ID:
+    {
+        SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent cxxEvent;
+        assignCToCxx((SilKit_Experimental_CanErrorFrameTransmitEvent*)cEvent, cxxEvent);
         Produce(cxxEvent, receivers, eventProducer);
         break;
     }

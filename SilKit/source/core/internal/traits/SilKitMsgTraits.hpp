@@ -126,6 +126,8 @@ DefineSilKitMsgTrait_TypeName(SilKit::Services::Can, CanConfigureBaudrate);
 DefineSilKitMsgTrait_TypeName(SilKit::Services::Can, WireCanErrorFrameEvent);
 DefineSilKitMsgTrait_TypeName(SilKit::Services::Can, WireCanErrorCountersChangeEvent);
 DefineSilKitMsgTrait_TypeName(SilKit::Services::Can, CanConfigureTransmitQueue);
+DefineSilKitMsgTrait_TypeName(SilKit::Services::Can, WireCanErrorFrameRequest);
+DefineSilKitMsgTrait_TypeName(SilKit::Services::Can, WireCanErrorFrameTransmitEvent);
 DefineSilKitMsgTrait_TypeName(SilKit::Services::Can, CanSetControllerMode);
 DefineSilKitMsgTrait_TypeName(SilKit::Services::Ethernet, WireEthernetFrameEvent);
 DefineSilKitMsgTrait_TypeName(SilKit::Services::Ethernet, EthernetFrameTransmitEvent);

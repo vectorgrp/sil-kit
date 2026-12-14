@@ -63,6 +63,10 @@ public:
                 (const SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent& msg,
                  const SilKit::Util::Span<const ControllerDescriptor>& receivers),
                 (override));
+    MOCK_METHOD(void, Produce,
+                (const SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent& msg,
+                 const SilKit::Util::Span<const ControllerDescriptor>& receivers),
+                (override));
 };
 
 class MockEthernetEventProducer : public SilKit::Experimental::NetworkSimulation::Ethernet::IEthernetEventProducer
@@ -322,6 +326,24 @@ TEST_F(Test_CapiNetsim, can_event_producer_produces_error_frames_and_error_count
                 testing::Truly(hasReceiver)))
         .Times(1);
     EXPECT_EQ(SilKit_Experimental_CanEventProducer_Produce(cEventProducer, &cErrorFrameEvent.structHeader, &receivers),
+              SilKit_ReturnCode_SUCCESS);
+
+    SilKit_Experimental_CanErrorFrameTransmitEvent cErrorFrameTransmitEvent;
+    SilKit_Struct_Init(SilKit_Experimental_CanErrorFrameTransmitEvent, cErrorFrameTransmitEvent);
+    cErrorFrameTransmitEvent.timestamp = 43;
+    cErrorFrameTransmitEvent.status = SilKit_CanTransmitStatus_Transmitted;
+    cErrorFrameTransmitEvent.userContext = reinterpret_cast<void*>(0x2076);
+
+    EXPECT_CALL(mockCanEventProducer,
+                Produce(testing::Matcher<const CanErrorFrameTransmitEvent&>(testing::AllOf(
+                            testing::Field(&CanErrorFrameTransmitEvent::timestamp, std::chrono::nanoseconds{43}),
+                            testing::Field(&CanErrorFrameTransmitEvent::status,
+                                           SilKit::Services::Can::CanTransmitStatus::Transmitted),
+                            testing::Field(&CanErrorFrameTransmitEvent::userContext, reinterpret_cast<void*>(0x2076)))),
+                        testing::Truly(hasReceiver)))
+        .Times(1);
+    EXPECT_EQ(SilKit_Experimental_CanEventProducer_Produce(cEventProducer, &cErrorFrameTransmitEvent.structHeader,
+                                                           &receivers),
               SilKit_ReturnCode_SUCCESS);
 
     SilKit_Experimental_CanErrorCountersChangeEvent cErrorCountersChangeEvent;

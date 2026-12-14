@@ -65,6 +65,31 @@ void SetTransmitQueueConfiguration(
     cppCanController.ExperimentalSetTransmitQueueConfiguration(configuration);
 }
 
+void SendErrorFrame(SilKit::Services::Can::ICanController* cppICanController,
+                    const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame, void* userContext)
+{
+    auto& cppCanController = dynamic_cast<Impl::Services::Can::CanController&>(*cppICanController);
+
+    cppCanController.ExperimentalSendErrorFrame(errorFrame, userContext);
+}
+
+auto AddErrorFrameTransmitHandler(SilKit::Services::Can::ICanController* cppICanController,
+                                  SilKit::Experimental::Services::Can::CanErrorFrameTransmitHandler handler)
+    -> SilKit::Util::HandlerId
+{
+    auto& cppCanController = dynamic_cast<Impl::Services::Can::CanController&>(*cppICanController);
+
+    return cppCanController.ExperimentalAddErrorFrameTransmitHandler(std::move(handler));
+}
+
+void RemoveErrorFrameTransmitHandler(SilKit::Services::Can::ICanController* cppICanController,
+                                     SilKit::Util::HandlerId handlerId)
+{
+    auto& cppCanController = dynamic_cast<Impl::Services::Can::CanController&>(*cppICanController);
+
+    cppCanController.ExperimentalRemoveErrorFrameTransmitHandler(handlerId);
+}
+
 } // namespace Can
 } // namespace Services
 } // namespace Experimental
@@ -82,6 +107,9 @@ using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::
 using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::RemoveErrorCountersChangeHandler;
 using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::SendFrame;
 using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::SetTransmitQueueConfiguration;
+using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::SendErrorFrame;
+using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::AddErrorFrameTransmitHandler;
+using SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Experimental::Services::Can::RemoveErrorFrameTransmitHandler;
 } // namespace Can
 } // namespace Services
 } // namespace Experimental

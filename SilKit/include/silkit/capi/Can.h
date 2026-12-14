@@ -481,6 +481,36 @@ struct SilKit_Experimental_CanErrorFrameEvent
 };
 typedef struct SilKit_Experimental_CanErrorFrameEvent SilKit_Experimental_CanErrorFrameEvent;
 
+/*! \brief A request to transmit an error frame
+*
+* Only applied by a network simulator, which reports the error frame to the other controllers with these values.
+*/
+struct SilKit_Experimental_CanErrorFrameRequest
+{
+    SilKit_StructHeader structHeader; //!< The interface id specifying which version of this struct was obtained
+    SilKit_Experimental_CanErrorType errorType; //!< The error to report
+    SilKit_Experimental_CanErrorSide errorSide; //!< The side to report
+    //! Position of the erroneous bit to report, counted from the start of frame, including stuff bits
+    uint16_t errorBitPosition;
+    uint16_t errorBitsDominant;  //!< Number of dominant bits of the error flag
+    uint16_t errorBitsRecessive; //!< Number of recessive bits of the error delimiter
+};
+typedef struct SilKit_Experimental_CanErrorFrameRequest SilKit_Experimental_CanErrorFrameRequest;
+
+/*! \brief The result of a request to transmit an error frame
+*
+* Only reported by a network simulator.
+*/
+struct SilKit_Experimental_CanErrorFrameTransmitEvent
+{
+    SilKit_StructHeader structHeader; //!< The interface id specifying which version of this struct was obtained
+    SilKit_NanosecondsTime timestamp; //!< Time of the transmission, or of the failure
+    //! SilKit_CanTransmitStatus_Transmitted, or why the error frame was not transmitted
+    SilKit_CanTransmitStatus status;
+    void* userContext; //!< Optional pointer provided by user when requesting the error frame
+};
+typedef struct SilKit_Experimental_CanErrorFrameTransmitEvent SilKit_Experimental_CanErrorFrameTransmitEvent;
+
 /*! \brief A change of the transmit error counter (TEC) or the receive error counter (REC) of a CAN controller
 *
 * Only reported by a network simulator.
@@ -548,6 +578,15 @@ typedef void(SilKitFPTR* SilKit_Experimental_CanErrorFrameHandler_t)(
 typedef void(SilKitFPTR* SilKit_Experimental_CanErrorCountersChangeHandler_t)(
     void* context, SilKit_CanController* controller,
     SilKit_Experimental_CanErrorCountersChangeEvent* errorCountersChangeEvent);
+
+/*! Callback type to indicate the result of a request to transmit an error frame.
+* \param context The by the user provided context on registration.
+* \param controller The CAN controller that requested the error frame.
+* \param errorFrameTransmitEvent The event containing the transmit status.
+*/
+typedef void(SilKitFPTR* SilKit_Experimental_CanErrorFrameTransmitHandler_t)(
+    void* context, SilKit_CanController* controller,
+    SilKit_Experimental_CanErrorFrameTransmitEvent* errorFrameTransmitEvent);
 
 /*! \brief Register a callback for error frames seen by the controller
 *
@@ -635,6 +674,48 @@ SilKitAPI SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_SetTran
 
 typedef SilKit_ReturnCode(SilKitFPTR* SilKit_Experimental_CanController_SetTransmitQueueConfiguration_t)(
     SilKit_CanController* controller, const SilKit_Experimental_CanTransmitQueueConfiguration* configuration);
+
+/*! \brief Request the transmission of an error frame
+*
+* Only applied by a network simulator, which reports the result to the handlers added with
+* \ref SilKit_Experimental_CanController_AddErrorFrameTransmitHandler. Without a network simulator, the request has no
+* effect.
+*
+* \param controller The CAN controller that should send the error frame.
+* \param errorFrame The error frame to transmit.
+* \param userContext A user provided context pointer, that is reobtained in the error frame transmit handler.
+*/
+SilKitAPI SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_SendErrorFrame(
+    SilKit_CanController* controller, const SilKit_Experimental_CanErrorFrameRequest* errorFrame, void* userContext);
+
+typedef SilKit_ReturnCode(SilKitFPTR* SilKit_Experimental_CanController_SendErrorFrame_t)(
+    SilKit_CanController* controller, const SilKit_Experimental_CanErrorFrameRequest* errorFrame, void* userContext);
+
+/*! \brief Register a callback for the results of the controller's error frame requests
+*
+* \param controller The CAN controller for which the callback should be registered.
+* \param context The user provided context pointer, that is reobtained in the callback.
+* \param handler The handler to be called with the result of an error frame request.
+* \param outHandlerId The handler identifier that can be used to remove the callback.
+*/
+SilKitAPI SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_AddErrorFrameTransmitHandler(
+    SilKit_CanController* controller, void* context, SilKit_Experimental_CanErrorFrameTransmitHandler_t handler,
+    SilKit_HandlerId* outHandlerId);
+
+typedef SilKit_ReturnCode(SilKitFPTR* SilKit_Experimental_CanController_AddErrorFrameTransmitHandler_t)(
+    SilKit_CanController* controller, void* context, SilKit_Experimental_CanErrorFrameTransmitHandler_t handler,
+    SilKit_HandlerId* outHandlerId);
+
+/*! \brief Remove a \ref SilKit_Experimental_CanErrorFrameTransmitHandler_t by SilKit_HandlerId on this controller
+*
+* \param controller The CAN controller for which the callback should be removed.
+* \param handlerId Identifier of the callback to be removed. Obtained upon adding to respective handler.
+*/
+SilKitAPI SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_RemoveErrorFrameTransmitHandler(
+    SilKit_CanController* controller, SilKit_HandlerId handlerId);
+
+typedef SilKit_ReturnCode(SilKitFPTR* SilKit_Experimental_CanController_RemoveErrorFrameTransmitHandler_t)(
+    SilKit_CanController* controller, SilKit_HandlerId handlerId);
 
 
 SILKIT_END_DECLS

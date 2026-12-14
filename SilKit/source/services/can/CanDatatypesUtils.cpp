@@ -56,6 +56,11 @@ bool operator==(const WireCanErrorFrameEvent& lhs, const WireCanErrorFrameEvent&
     return ToCanErrorFrameEvent(lhs) == ToCanErrorFrameEvent(rhs);
 }
 
+bool operator==(const WireCanErrorFrameRequest& lhs, const WireCanErrorFrameRequest& rhs)
+{
+    return lhs.errorFrame == rhs.errorFrame && lhs.userContext == rhs.userContext;
+}
+
 } // namespace Can
 } // namespace Services
 } // namespace SilKit
@@ -71,6 +76,18 @@ bool operator==(const CanErrorFrameEvent& lhs, const CanErrorFrameEvent& rhs)
            && lhs.errorBitPosition == rhs.errorBitPosition && lhs.errorBitsDominant == rhs.errorBitsDominant
            && lhs.errorBitsRecessive == rhs.errorBitsRecessive && lhs.errorSide == rhs.errorSide
            && lhs.affectedFrame == rhs.affectedFrame;
+}
+
+bool operator==(const CanErrorFrameRequest& lhs, const CanErrorFrameRequest& rhs)
+{
+    return lhs.errorType == rhs.errorType && lhs.errorSide == rhs.errorSide
+           && lhs.errorBitPosition == rhs.errorBitPosition && lhs.errorBitsDominant == rhs.errorBitsDominant
+           && lhs.errorBitsRecessive == rhs.errorBitsRecessive;
+}
+
+bool operator==(const CanErrorFrameTransmitEvent& lhs, const CanErrorFrameTransmitEvent& rhs)
+{
+    return lhs.timestamp == rhs.timestamp && lhs.status == rhs.status && lhs.userContext == rhs.userContext;
 }
 
 bool operator==(const CanErrorCountersChangeEvent& lhs, const CanErrorCountersChangeEvent& rhs)

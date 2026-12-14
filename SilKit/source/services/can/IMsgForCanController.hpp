@@ -20,8 +20,9 @@ namespace Can {
  */
 class IMsgForCanController
     : public Core::IReceiver<WireCanFrameEvent, CanFrameTransmitEvent, CanControllerStatus, WireCanErrorFrameEvent,
-                             WireCanErrorCountersChangeEvent>
-    , public Core::ISender<WireCanFrameEvent, CanConfigureBaudrate, CanSetControllerMode, CanConfigureTransmitQueue>
+                             WireCanErrorCountersChangeEvent, WireCanErrorFrameTransmitEvent>
+    , public Core::ISender<WireCanFrameEvent, CanConfigureBaudrate, CanSetControllerMode, CanConfigureTransmitQueue,
+                           WireCanErrorFrameRequest>
 {
 };
 

@@ -51,6 +51,20 @@ static SilKit::Core::MessageBuffer& operator>>(SilKit::Core::MessageBuffer& buff
     return buffer;
 }
 
+static SilKit::Core::MessageBuffer& operator<<(SilKit::Core::MessageBuffer& buffer, const WireCanErrorFrameRequest& msg)
+{
+    buffer << msg.errorFrame.errorType << msg.errorFrame.errorSide << msg.errorFrame.errorBitPosition
+           << msg.errorFrame.errorBitsDominant << msg.errorFrame.errorBitsRecessive << msg.userContext;
+    return buffer;
+}
+
+static SilKit::Core::MessageBuffer& operator>>(SilKit::Core::MessageBuffer& buffer, WireCanErrorFrameRequest& msg)
+{
+    buffer >> msg.errorFrame.errorType >> msg.errorFrame.errorSide >> msg.errorFrame.errorBitPosition
+        >> msg.errorFrame.errorBitsDominant >> msg.errorFrame.errorBitsRecessive >> msg.userContext;
+    return buffer;
+}
+
 static SilKit::Core::MessageBuffer& operator<<(SilKit::Core::MessageBuffer& buffer, const CanFrameTransmitEvent& ack)
 {
     buffer << ack.canId << ack.timestamp << ack.status << ack.userContext;
@@ -139,6 +153,11 @@ void Serialize(MessageBuffer& buffer, const Services::Can::WireCanErrorFrameEven
     buffer << msg;
 }
 
+void Serialize(MessageBuffer& buffer, const Services::Can::WireCanErrorFrameRequest& msg)
+{
+    buffer << msg;
+}
+
 //////////////////////////////////////////////////////////////////////
 // Deserialize
 //////////////////////////////////////////////////////////////////////
@@ -173,6 +192,11 @@ void Deserialize(MessageBuffer& buffer, Services::Can::WireCanErrorFrameEvent& o
     buffer >> out;
 }
 
+void Deserialize(MessageBuffer& buffer, Services::Can::WireCanErrorFrameRequest& out)
+{
+    buffer >> out;
+}
+
 } // namespace Can
 } // namespace Services
 } // namespace SilKit
@@ -184,6 +208,18 @@ namespace Services {
 namespace Can {
 
 using SilKit::Core::MessageBuffer;
+
+static MessageBuffer& operator<<(MessageBuffer& buffer, const CanErrorFrameTransmitEvent& msg)
+{
+    buffer << msg.timestamp << msg.status << msg.userContext;
+    return buffer;
+}
+
+static MessageBuffer& operator>>(MessageBuffer& buffer, CanErrorFrameTransmitEvent& msg)
+{
+    buffer >> msg.timestamp >> msg.status >> msg.userContext;
+    return buffer;
+}
 
 static MessageBuffer& operator<<(MessageBuffer& buffer, const CanErrorCountersChangeEvent& msg)
 {
@@ -214,12 +250,22 @@ void Serialize(MessageBuffer& buffer, const CanErrorCountersChangeEvent& msg)
     buffer << msg;
 }
 
+void Serialize(MessageBuffer& buffer, const CanErrorFrameTransmitEvent& msg)
+{
+    buffer << msg;
+}
+
 void Serialize(MessageBuffer& buffer, const CanTransmitQueueConfiguration& msg)
 {
     buffer << msg;
 }
 
 void Deserialize(MessageBuffer& buffer, CanErrorCountersChangeEvent& out)
+{
+    buffer >> out;
+}
+
+void Deserialize(MessageBuffer& buffer, CanErrorFrameTransmitEvent& out)
 {
     buffer >> out;
 }

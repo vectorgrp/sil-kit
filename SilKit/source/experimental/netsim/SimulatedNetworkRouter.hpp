@@ -41,6 +41,8 @@ public:
                             const SilKit::Services::Can::CanSetControllerMode& msg) override;
     void ReceiveMsg(const SilKit::Core::IServiceEndpoint* from,
                     const SilKit::Services::Can::CanConfigureTransmitQueue& msg) override;
+    void ReceiveMsg(const SilKit::Core::IServiceEndpoint* from,
+                    const SilKit::Services::Can::WireCanErrorFrameRequest& msg) override;
 
     // IMsgForFrBusSimulator::IReceiver
     virtual void ReceiveMsg(const Core::IServiceEndpoint* from,

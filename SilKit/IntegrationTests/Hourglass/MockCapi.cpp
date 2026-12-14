@@ -181,6 +181,26 @@ extern "C"
         return globalCapi->SilKit_Experimental_CanController_SetTransmitQueueConfiguration(controller, configuration);
     }
 
+    SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_SendErrorFrame(
+        SilKit_CanController* controller, const SilKit_Experimental_CanErrorFrameRequest* errorFrame, void* userContext)
+    {
+        return globalCapi->SilKit_Experimental_CanController_SendErrorFrame(controller, errorFrame, userContext);
+    }
+
+    SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_AddErrorFrameTransmitHandler(
+        SilKit_CanController* controller, void* context, SilKit_Experimental_CanErrorFrameTransmitHandler_t handler,
+        SilKit_HandlerId* outHandlerId)
+    {
+        return globalCapi->SilKit_Experimental_CanController_AddErrorFrameTransmitHandler(controller, context, handler,
+                                                                                          outHandlerId);
+    }
+
+    SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_RemoveErrorFrameTransmitHandler(
+        SilKit_CanController* controller, SilKit_HandlerId handlerId)
+    {
+        return globalCapi->SilKit_Experimental_CanController_RemoveErrorFrameTransmitHandler(controller, handlerId);
+    }
+
     // EthernetController
 
     SilKit_ReturnCode SilKitCALL SilKit_EthernetController_Create(SilKit_EthernetController** outController,

@@ -70,6 +70,15 @@ struct SilKit_Experimental_NetSim_CanFrameRequest
 };
 typedef struct SilKit_Experimental_NetSim_CanFrameRequest SilKit_Experimental_NetSim_CanFrameRequest;
 
+/*! A request of a controller to transmit an error frame. */
+struct SilKit_Experimental_NetSim_CanErrorFrameRequest
+{
+    SilKit_StructHeader structHeader; //!< The interface id specifying which version of this struct was obtained
+    const SilKit_Experimental_CanErrorFrameRequest* errorFrame; //!< The requested error frame
+    void* userContext; //!< Optional pointer provided by user when requesting the error frame
+};
+typedef struct SilKit_Experimental_NetSim_CanErrorFrameRequest SilKit_Experimental_NetSim_CanErrorFrameRequest;
+
 struct SilKit_Experimental_NetSim_CanConfigureBaudrate
 {
     SilKit_StructHeader structHeader; //!< The interface id specifying which version of this struct was obtained
@@ -109,6 +118,12 @@ struct SilKit_Experimental_SimulatedCanControllerFunctions
      */
     void (*OnSetTransmitQueueConfiguration)(
         void* controller, const SilKit_Experimental_CanTransmitQueueConfiguration* transmitQueueConfiguration);
+    /*! Called when the controller requests the transmission of an error frame; may be null.
+     *
+     * Only called if SK_ID_GET_VERSION(SilKit_Struct_GetId(functions)) >= 2.
+     */
+    void (*OnErrorFrameRequest)(void* controller,
+                                const SilKit_Experimental_NetSim_CanErrorFrameRequest* errorFrameRequest);
 };
 
 // --------------------------------

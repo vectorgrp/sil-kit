@@ -51,6 +51,13 @@ struct CanConfigureBaudrate
     uint32_t
         xlBaudRate; //!< Specifies the data segment baud rate of the controller in bps for CAN XL (range 0..16000000).
 };
+//! A request of a controller to transmit an error frame, cf. SilKit::Experimental::Services::Can::SendErrorFrame
+struct CanErrorFrameRequest
+{
+    SilKit::Experimental::Services::Can::CanErrorFrameRequest errorFrame; //!< The requested error frame
+    void* userContext; //!< Optional pointer provided by user when requesting the error frame
+};
+
 struct CanControllerMode
 {
     SilKit_Experimental_NetSim_CanControllerModeFlags

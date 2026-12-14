@@ -93,6 +93,14 @@ struct ITest_NetSimCan : ITest_NetSim
             EXPECT_EQ(msg.receiveErrorCount, 0u);
             callCountsSilKitHandlersCan.ErrorCountersChangeHandler++;
         });
+        SilKit::Experimental::Services::Can::AddErrorFrameTransmitHandler(
+            controller,
+            [&callCountsSilKitHandlersCan](ICanController*,
+                                           const SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent& msg) {
+            EXPECT_EQ(msg.status, CanTransmitStatus::Transmitted);
+            EXPECT_EQ(msg.userContext, reinterpret_cast<void*>(0x2076));
+            callCountsSilKitHandlersCan.ErrorFrameTransmitHandler++;
+        });
 
         lifecycleService->SetCommunicationReadyHandler([controller] {
             controller->SetBaudRate(10'000, 1'000'000, 2'000'000);
@@ -100,6 +108,13 @@ struct ITest_NetSimCan : ITest_NetSim
             queueConfiguration.mode = SilKit::Experimental::Services::Can::CanTransmitQueueMode::Fifo;
             queueConfiguration.limit = 5;
             SilKit::Experimental::Services::Can::SetTransmitQueueConfiguration(controller, queueConfiguration);
+            // Has no effect without a network simulator
+            SilKit::Experimental::Services::Can::CanErrorFrameRequest errorFrame{};
+            errorFrame.errorType = SilKit::Experimental::Services::Can::CanErrorType::FormError;
+            errorFrame.errorSide = SilKit::Experimental::Services::Can::CanErrorSide::Rx;
+            errorFrame.errorBitPosition = 12;
+            SilKit::Experimental::Services::Can::SendErrorFrame(controller, errorFrame,
+                                                                reinterpret_cast<void*>(0x2076));
             controller->Start();
         });
     }
@@ -120,6 +135,7 @@ public:
     void OnFrameRequest(const CanFrameRequest& frameRequest) override;
     void OnSetTransmitQueueConfiguration(
         const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& configuration) override;
+    void OnErrorFrameRequest(const CanErrorFrameRequest& errorFrameRequest) override;
 };
 
 
@@ -184,6 +200,22 @@ void MySimulatedCanController::OnSetTransmitQueueConfiguration(
     EXPECT_EQ(configuration.mode, SilKit::Experimental::Services::Can::CanTransmitQueueMode::Fifo);
     EXPECT_EQ(configuration.limit, 5u);
     callCounts.netSimCan.OnSetTransmitQueueConfiguration++;
+}
+
+void MySimulatedCanController::OnErrorFrameRequest(const CanErrorFrameRequest& errorFrameRequest)
+{
+    EXPECT_EQ(errorFrameRequest.errorFrame.errorType, SilKit::Experimental::Services::Can::CanErrorType::FormError);
+    EXPECT_EQ(errorFrameRequest.errorFrame.errorSide, SilKit::Experimental::Services::Can::CanErrorSide::Rx);
+    EXPECT_EQ(errorFrameRequest.errorFrame.errorBitPosition, 12u);
+    callCounts.netSimCan.OnErrorFrameRequest++;
+
+    // Report the result to the requesting controller
+    SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent transmitEvent{};
+    transmitEvent.status = CanTransmitStatus::Transmitted;
+    transmitEvent.userContext = errorFrameRequest.userContext;
+
+    std::array<ControllerDescriptor, 1> receiverArray{_controllerDescriptor};
+    _mySimulatedNetwork->GetCanEventProducer()->Produce(transmitEvent, SilKit::Util::MakeSpan(receiverArray));
 }
 
 void MySimulatedCanController::OnSetBaudrate(const CanConfigureBaudrate& /*configureBaudrate*/)
@@ -340,6 +372,9 @@ TEST_F(ITest_NetSimCan, basic_networksimulation_can)
     EXPECT_EQ(callCounts.silKitHandlersCanTrivial.ErrorFrameHandler, 0u);
     EXPECT_EQ(callCounts.silKitHandlersCanSimulated.ErrorCountersChangeHandler, numSimulatedCanControllers);
     EXPECT_EQ(callCounts.silKitHandlersCanTrivial.ErrorCountersChangeHandler, 0u);
+    EXPECT_EQ(callCounts.silKitHandlersCanSimulated.ErrorFrameTransmitHandler, numSimulatedCanControllers);
+    EXPECT_EQ(callCounts.silKitHandlersCanTrivial.ErrorFrameTransmitHandler, 0u);
+    EXPECT_EQ(callCounts.netSimCan.OnErrorFrameRequest, numSimulatedCanControllers);
 
     EXPECT_EQ(callCounts.netSimCan.OnFrameRequest, numSentFramesSimulated);
     EXPECT_EQ(callCounts.netSimCan.OnSetBaudrate, numSimulatedCanControllers);

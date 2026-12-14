@@ -40,6 +40,9 @@ void SimBehaviorTrivial::SendMsg(CanConfigureBaudrate&& /*baudRate*/) {}
 
 void SimBehaviorTrivial::SendMsg(CanConfigureTransmitQueue&& /*transmitQueueConfiguration*/) {}
 
+// Error frames only exist on a simulated bus: without a network simulator, the request has no effect
+void SimBehaviorTrivial::SendMsg(WireCanErrorFrameRequest&& /*errorFrameRequest*/) {}
+
 void SimBehaviorTrivial::SendMsg(CanSetControllerMode&& mode)
 {
     CanControllerStatus newStatus{};

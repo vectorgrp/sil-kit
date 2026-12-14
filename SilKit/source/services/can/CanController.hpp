@@ -100,12 +100,20 @@ public:
     void SetTransmitQueueConfiguration(
         const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& configuration) override;
 
+    void SendErrorFrame(const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame,
+                        void* userContext) override;
+
+    auto AddErrorFrameTransmitHandler(SilKit::Experimental::Services::Can::CanErrorFrameTransmitHandler handler)
+        -> HandlerId override;
+    void RemoveErrorFrameTransmitHandler(HandlerId handlerId) override;
+
     // IMsgForCanController
     void ReceiveMsg(const IServiceEndpoint* from, const Services::Can::WireCanFrameEvent& msg) override;
     void ReceiveMsg(const IServiceEndpoint* from, const Services::Can::CanControllerStatus& msg) override;
     void ReceiveMsg(const IServiceEndpoint* from, const Services::Can::CanFrameTransmitEvent& msg) override;
     void ReceiveMsg(const IServiceEndpoint* from, const Services::Can::WireCanErrorFrameEvent& msg) override;
     void ReceiveMsg(const IServiceEndpoint* from, const Services::Can::WireCanErrorCountersChangeEvent& msg) override;
+    void ReceiveMsg(const IServiceEndpoint* from, const Services::Can::WireCanErrorFrameTransmitEvent& msg) override;
 
     //ITraceMessageSource
     inline void AddSink(ITraceMessageSink* sink, SilKit::Config::NetworkType networkType) override;
@@ -201,7 +209,8 @@ private:
     std::tuple<FilteredCallbacks<CanFrameEvent>, FilteredCallbacks<CanStateChangeEvent>,
                FilteredCallbacks<CanErrorStateChangeEvent>, FilteredCallbacks<CanFrameTransmitEvent>,
                FilteredCallbacks<SilKit::Experimental::Services::Can::CanErrorFrameEvent>,
-               FilteredCallbacks<SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent>>
+               FilteredCallbacks<SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent>,
+               FilteredCallbacks<SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent>>
         _callbacks;
 };
 

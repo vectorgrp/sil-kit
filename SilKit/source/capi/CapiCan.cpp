@@ -292,6 +292,71 @@ try
 CAPI_CATCH_EXCEPTIONS
 
 
+SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_SendErrorFrame(
+    SilKit_CanController* controller, const SilKit_Experimental_CanErrorFrameRequest* errorFrame, void* userContext)
+try
+{
+    ASSERT_VALID_POINTER_PARAMETER(controller);
+    ASSERT_VALID_POINTER_PARAMETER(errorFrame);
+    ASSERT_VALID_STRUCT_HEADER(errorFrame);
+
+    auto canController = reinterpret_cast<SilKit::Services::Can::ICanController*>(controller);
+
+    SilKit::Experimental::Services::Can::CanErrorFrameRequest cppErrorFrame{};
+    cppErrorFrame.errorType = static_cast<SilKit::Experimental::Services::Can::CanErrorType>(errorFrame->errorType);
+    cppErrorFrame.errorSide = static_cast<SilKit::Experimental::Services::Can::CanErrorSide>(errorFrame->errorSide);
+    cppErrorFrame.errorBitPosition = errorFrame->errorBitPosition;
+    cppErrorFrame.errorBitsDominant = errorFrame->errorBitsDominant;
+    cppErrorFrame.errorBitsRecessive = errorFrame->errorBitsRecessive;
+
+    SilKit::Experimental::Services::Can::SendErrorFrameImpl(canController, cppErrorFrame, userContext);
+    return SilKit_ReturnCode_SUCCESS;
+}
+CAPI_CATCH_EXCEPTIONS
+
+
+SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_AddErrorFrameTransmitHandler(
+    SilKit_CanController* controller, void* context, SilKit_Experimental_CanErrorFrameTransmitHandler_t callback,
+    SilKit_HandlerId* outHandlerId)
+try
+{
+    ASSERT_VALID_POINTER_PARAMETER(controller);
+    ASSERT_VALID_HANDLER_PARAMETER(callback);
+    ASSERT_VALID_OUT_PARAMETER(outHandlerId);
+
+    auto canController = reinterpret_cast<SilKit::Services::Can::ICanController*>(controller);
+    auto cppHandlerId = SilKit::Experimental::Services::Can::AddErrorFrameTransmitHandlerImpl(
+        canController,
+        [callback, context, controller](
+            SilKit::Services::Can::ICanController* /*ctrl*/,
+            const SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent& cppErrorFrameTransmitEvent) {
+        SilKit_Experimental_CanErrorFrameTransmitEvent errorFrameTransmitEvent;
+        SilKit_Struct_Init(SilKit_Experimental_CanErrorFrameTransmitEvent, errorFrameTransmitEvent);
+        errorFrameTransmitEvent.timestamp = cppErrorFrameTransmitEvent.timestamp.count();
+        errorFrameTransmitEvent.status = (SilKit_CanTransmitStatus)cppErrorFrameTransmitEvent.status;
+        errorFrameTransmitEvent.userContext = cppErrorFrameTransmitEvent.userContext;
+        callback(context, controller, &errorFrameTransmitEvent);
+    });
+    *outHandlerId = static_cast<SilKit_HandlerId>(cppHandlerId);
+    return SilKit_ReturnCode_SUCCESS;
+}
+CAPI_CATCH_EXCEPTIONS
+
+
+SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_RemoveErrorFrameTransmitHandler(
+    SilKit_CanController* controller, SilKit_HandlerId handlerId)
+try
+{
+    ASSERT_VALID_POINTER_PARAMETER(controller);
+
+    auto canController = reinterpret_cast<SilKit::Services::Can::ICanController*>(controller);
+    SilKit::Experimental::Services::Can::RemoveErrorFrameTransmitHandlerImpl(
+        canController, static_cast<SilKit::Util::HandlerId>(handlerId));
+    return SilKit_ReturnCode_SUCCESS;
+}
+CAPI_CATCH_EXCEPTIONS
+
+
 SilKit_ReturnCode SilKitCALL SilKit_Experimental_CanController_AddErrorFrameHandler(
     SilKit_CanController* controller, void* context, SilKit_Experimental_CanErrorFrameHandler_t callback,
     SilKit_HandlerId* outHandlerId)

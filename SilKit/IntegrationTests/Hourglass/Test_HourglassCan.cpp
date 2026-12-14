@@ -301,6 +301,55 @@ TEST_F(Test_HourglassCan, SilKit_Experimental_CanController_SetTransmitQueueConf
     SilKit::Experimental::Services::Can::SetTransmitQueueConfiguration(&canController, configuration);
 }
 
+MATCHER_P5(CanErrorFrameRequestMatcher, errorType, errorSide, bitPosition, dominant, recessive, "")
+{
+    return arg != nullptr && arg->errorType == errorType && arg->errorSide == errorSide
+           && arg->errorBitPosition == bitPosition && arg->errorBitsDominant == dominant
+           && arg->errorBitsRecessive == recessive;
+}
+
+TEST_F(Test_HourglassCan, SilKit_Experimental_CanController_SendErrorFrame)
+{
+    using namespace SilKit::Experimental::Services::Can;
+    SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Impl::Services::Can::CanController canController(
+        nullptr, "CanController1", "CanNetwork1");
+
+    auto* userContext = reinterpret_cast<void*>(0x2076);
+    EXPECT_CALL(capi, SilKit_Experimental_CanController_SendErrorFrame(
+                          mockCanController,
+                          CanErrorFrameRequestMatcher(SilKit_Experimental_CanErrorType_CrcError,
+                                                      SilKit_Experimental_CanErrorSide_Rx, 40, 6, 8),
+                          userContext))
+        .Times(1);
+    SendErrorFrame(&canController, CanErrorFrameRequest{CanErrorType::CrcError, CanErrorSide::Rx, 40, 6, 8},
+                   userContext);
+
+    // The defaults request an error frame without details
+    EXPECT_CALL(capi, SilKit_Experimental_CanController_SendErrorFrame(
+                          mockCanController,
+                          CanErrorFrameRequestMatcher(SilKit_Experimental_CanErrorType_Undefined,
+                                                      SilKit_Experimental_CanErrorSide_Undefined, 0, 0, 0),
+                          nullptr))
+        .Times(1);
+    SendErrorFrame(&canController);
+}
+
+TEST_F(Test_HourglassCan, SilKit_Experimental_CanController_AddRemoveErrorFrameTransmitHandler)
+{
+    SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Impl::Services::Can::CanController canController(
+        nullptr, "CanController1", "CanNetwork1");
+
+    EXPECT_CALL(capi, SilKit_Experimental_CanController_AddErrorFrameTransmitHandler(mockCanController, testing::_,
+                                                                                     testing::_, testing::_))
+        .WillOnce(DoAll(SetArgPointee<3>(SilKit_HandlerId{2076}), Return(SilKit_ReturnCode_SUCCESS)));
+    const auto handlerId =
+        SilKit::Experimental::Services::Can::AddErrorFrameTransmitHandler(&canController, [](auto*, const auto&) {});
+
+    EXPECT_CALL(capi, SilKit_Experimental_CanController_RemoveErrorFrameTransmitHandler(mockCanController, 2076))
+        .Times(1);
+    SilKit::Experimental::Services::Can::RemoveErrorFrameTransmitHandler(&canController, handlerId);
+}
+
 TEST_F(Test_HourglassCan, SilKit_Experimental_CanController_AddRemoveErrorFrameHandler)
 {
     SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Impl::Services::Can::CanController canController(

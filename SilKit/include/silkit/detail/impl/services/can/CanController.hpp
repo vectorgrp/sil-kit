@@ -75,6 +75,14 @@ public:
     inline void ExperimentalSetTransmitQueueConfiguration(
         const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& configuration);
 
+    inline void ExperimentalSendErrorFrame(const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame,
+                                           void* userContext);
+
+    inline auto ExperimentalAddErrorFrameTransmitHandler(
+        SilKit::Experimental::Services::Can::CanErrorFrameTransmitHandler handler) -> SilKit::Util::HandlerId;
+
+    inline void ExperimentalRemoveErrorFrameTransmitHandler(SilKit::Util::HandlerId handlerId);
+
 private:
     inline static auto MakeSilKitCanFrame(const SilKit::Services::Can::CanFrame& msg) -> SilKit_CanFrame;
 
@@ -98,6 +106,7 @@ private:
     HandlerDataMap<FrameTransmitHandler> _frameTransmitHandlers;
     HandlerDataMap<SilKit::Experimental::Services::Can::CanErrorFrameHandler> _errorFrameHandlers;
     HandlerDataMap<SilKit::Experimental::Services::Can::CanErrorCountersChangeHandler> _errorCountersChangeHandlers;
+    HandlerDataMap<SilKit::Experimental::Services::Can::CanErrorFrameTransmitHandler> _errorFrameTransmitHandlers;
 };
 
 } // namespace Can
@@ -473,6 +482,63 @@ void CanController::ExperimentalSetTransmitQueueConfiguration(
     const auto returnCode =
         SilKit_Experimental_CanController_SetTransmitQueueConfiguration(_canController, &cConfiguration);
     ThrowOnError(returnCode);
+}
+
+void CanController::ExperimentalSendErrorFrame(
+    const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame, void* userContext)
+{
+    SilKit_Experimental_CanErrorFrameRequest cErrorFrame;
+    SilKit_Struct_Init(SilKit_Experimental_CanErrorFrameRequest, cErrorFrame);
+    cErrorFrame.errorType = static_cast<SilKit_Experimental_CanErrorType>(errorFrame.errorType);
+    cErrorFrame.errorSide = static_cast<SilKit_Experimental_CanErrorSide>(errorFrame.errorSide);
+    cErrorFrame.errorBitPosition = errorFrame.errorBitPosition;
+    cErrorFrame.errorBitsDominant = errorFrame.errorBitsDominant;
+    cErrorFrame.errorBitsRecessive = errorFrame.errorBitsRecessive;
+
+    const auto returnCode = SilKit_Experimental_CanController_SendErrorFrame(_canController, &cErrorFrame, userContext);
+    ThrowOnError(returnCode);
+}
+
+auto CanController::ExperimentalAddErrorFrameTransmitHandler(
+    SilKit::Experimental::Services::Can::CanErrorFrameTransmitHandler handler) -> SilKit::Util::HandlerId
+{
+    using SilKit::Experimental::Services::Can::CanErrorFrameTransmitHandler;
+
+    const auto cHandler = [](void* context, SilKit_CanController* controller,
+                             SilKit_Experimental_CanErrorFrameTransmitEvent* errorFrameTransmitEvent) {
+        SILKIT_UNUSED_ARG(controller);
+
+        SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent event{};
+        event.timestamp = std::chrono::nanoseconds{errorFrameTransmitEvent->timestamp};
+        event.status = static_cast<SilKit::Services::Can::CanTransmitStatus>(errorFrameTransmitEvent->status);
+        event.userContext = errorFrameTransmitEvent->userContext;
+
+        const auto data = static_cast<HandlerData<CanErrorFrameTransmitHandler>*>(context);
+        data->handler(data->controller, event);
+    };
+
+    SilKit_HandlerId handlerId;
+
+    auto handlerData = std::make_unique<HandlerData<CanErrorFrameTransmitHandler>>();
+    handlerData->controller = this;
+    handlerData->handler = std::move(handler);
+
+    const auto returnCode = SilKit_Experimental_CanController_AddErrorFrameTransmitHandler(
+        _canController, handlerData.get(), cHandler, &handlerId);
+    ThrowOnError(returnCode);
+
+    _errorFrameTransmitHandlers.emplace(static_cast<SilKit::Util::HandlerId>(handlerId), std::move(handlerData));
+
+    return static_cast<SilKit::Services::HandlerId>(handlerId);
+}
+
+void CanController::ExperimentalRemoveErrorFrameTransmitHandler(SilKit::Util::HandlerId handlerId)
+{
+    const auto returnCode = SilKit_Experimental_CanController_RemoveErrorFrameTransmitHandler(
+        _canController, static_cast<SilKit_HandlerId>(handlerId));
+    ThrowOnError(returnCode);
+
+    _errorFrameTransmitHandlers.erase(handlerId);
 }
 
 } // namespace Can

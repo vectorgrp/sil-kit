@@ -22,6 +22,8 @@ inline std::string to_string(CanErrorSide errorSide);
 inline std::string to_string(CanTransmitQueueMode mode);
 inline std::string to_string(const CanErrorFrameEvent& event);
 inline std::string to_string(const CanErrorCountersChangeEvent& event);
+inline std::string to_string(const CanErrorFrameRequest& request);
+inline std::string to_string(const CanErrorFrameTransmitEvent& event);
 inline std::string to_string(const CanTransmitOptions& options);
 inline std::string to_string(const CanTransmitQueueConfiguration& configuration);
 
@@ -30,6 +32,8 @@ inline std::ostream& operator<<(std::ostream& out, CanErrorSide errorSide);
 inline std::ostream& operator<<(std::ostream& out, CanTransmitQueueMode mode);
 inline std::ostream& operator<<(std::ostream& out, const CanErrorFrameEvent& event);
 inline std::ostream& operator<<(std::ostream& out, const CanErrorCountersChangeEvent& event);
+inline std::ostream& operator<<(std::ostream& out, const CanErrorFrameRequest& request);
+inline std::ostream& operator<<(std::ostream& out, const CanErrorFrameTransmitEvent& event);
 inline std::ostream& operator<<(std::ostream& out, const CanTransmitOptions& options);
 inline std::ostream& operator<<(std::ostream& out, const CanTransmitQueueConfiguration& configuration);
 
@@ -84,6 +88,20 @@ std::string to_string(CanTransmitQueueMode mode)
 }
 
 std::string to_string(const CanErrorFrameEvent& event)
+{
+    std::stringstream out;
+    out << event;
+    return out.str();
+}
+
+std::string to_string(const CanErrorFrameRequest& request)
+{
+    std::stringstream out;
+    out << request;
+    return out.str();
+}
+
+std::string to_string(const CanErrorFrameTransmitEvent& event)
 {
     std::stringstream out;
     out << event;
@@ -154,6 +172,20 @@ std::ostream& operator<<(std::ostream& out, const CanErrorFrameEvent& event)
                << ", side=" << event.errorSide << ", bitPosition=" << event.errorBitPosition
                << ", dominant=" << event.errorBitsDominant << ", recessive=" << event.errorBitsRecessive
                << ", affectedCanId=" << event.affectedFrame.canId << " @" << timestamp.count() << "ms}";
+}
+
+std::ostream& operator<<(std::ostream& out, const CanErrorFrameRequest& request)
+{
+    return out << "can::CanErrorFrameRequest{" << request.errorType << ", side=" << request.errorSide
+               << ", bitPosition=" << request.errorBitPosition << ", dominant=" << request.errorBitsDominant
+               << ", recessive=" << request.errorBitsRecessive << "}";
+}
+
+std::ostream& operator<<(std::ostream& out, const CanErrorFrameTransmitEvent& event)
+{
+    auto timestamp = std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(event.timestamp);
+    return out << "can::CanErrorFrameTransmitEvent{" << event.status << ", userContext=" << event.userContext << " @"
+               << timestamp.count() << "ms}";
 }
 
 std::ostream& operator<<(std::ostream& out, const CanErrorCountersChangeEvent& event)

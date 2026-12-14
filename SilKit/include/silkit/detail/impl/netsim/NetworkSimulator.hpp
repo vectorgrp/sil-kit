@@ -63,6 +63,14 @@ inline auto MakeSimulatedCanControllerFunctions() -> SilKit_Experimental_Simulat
         cppSimulatedController->OnSetTransmitQueueConfiguration(cxxMsg);
     };
 
+    functions.OnErrorFrameRequest = [](void* controller, const SilKit_Experimental_NetSim_CanErrorFrameRequest* cMsg) {
+        auto cppSimulatedController =
+            static_cast<SilKit::Experimental::NetworkSimulation::Can::ISimulatedCanController*>(controller);
+        SilKit::Experimental::NetworkSimulation::Can::CanErrorFrameRequest cxxMsg{};
+        assignCToCxx(cMsg, cxxMsg);
+        cppSimulatedController->OnErrorFrameRequest(cxxMsg);
+    };
+
     return functions;
 }
 

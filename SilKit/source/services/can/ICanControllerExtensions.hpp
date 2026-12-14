@@ -33,6 +33,14 @@ public:
 
     virtual void SetTransmitQueueConfiguration(
         const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& configuration) = 0;
+
+    virtual void SendErrorFrame(const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame,
+                                void* userContext) = 0;
+
+    virtual auto AddErrorFrameTransmitHandler(SilKit::Experimental::Services::Can::CanErrorFrameTransmitHandler handler)
+        -> SilKit::Util::HandlerId = 0;
+
+    virtual void RemoveErrorFrameTransmitHandler(SilKit::Util::HandlerId handlerId) = 0;
 };
 
 } // namespace Can

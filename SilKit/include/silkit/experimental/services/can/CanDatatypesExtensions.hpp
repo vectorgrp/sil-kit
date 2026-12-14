@@ -59,6 +59,33 @@ struct CanErrorFrameEvent
     SilKit::Services::Can::CanFrame affectedFrame;
 };
 
+/*! \brief A request to transmit an error frame, like CAPL's output(errorFrame)
+ *
+ * Only applied by a network simulator, which reports the error frame to the other controllers with these values.
+ * Cf., \ref SendErrorFrame
+ */
+struct CanErrorFrameRequest
+{
+    CanErrorType errorType{CanErrorType::Undefined}; //!< The error to report
+    CanErrorSide errorSide{CanErrorSide::Undefined}; //!< The side to report
+    //! Position of the erroneous bit to report, counted from the start of frame, including stuff bits
+    uint16_t errorBitPosition{0};
+    uint16_t errorBitsDominant{0};  //!< Number of dominant bits of the error flag
+    uint16_t errorBitsRecessive{0}; //!< Number of recessive bits of the error delimiter
+};
+
+/*! \brief The result of a request to transmit an error frame
+ *
+ * Only reported by a network simulator. Cf., \ref AddErrorFrameTransmitHandler
+ */
+struct CanErrorFrameTransmitEvent
+{
+    std::chrono::nanoseconds timestamp; //!< Time of the transmission, or of the failure
+    //! SilKit::Services::Can::CanTransmitStatus::Transmitted, or why the error frame was not transmitted
+    SilKit::Services::Can::CanTransmitStatus status;
+    void* userContext; //!< Optional pointer provided by user when requesting the error frame
+};
+
 /*! \brief A change of the transmit error counter (TEC) or the receive error counter (REC) of a CAN controller
  *
  * Only reported by a network simulator. Cf., \ref AddErrorCountersChangeHandler
@@ -112,6 +139,10 @@ using CanErrorFrameHandler = SilKit::Services::Can::ICanController::CallbackT<Ca
 //! Callback type to indicate that the error counters of a CAN controller changed. Cf.,
 //! \ref AddErrorCountersChangeHandler
 using CanErrorCountersChangeHandler = SilKit::Services::Can::ICanController::CallbackT<CanErrorCountersChangeEvent>;
+
+//! Callback type to indicate the result of a request to transmit an error frame. Cf.,
+//! \ref AddErrorFrameTransmitHandler
+using CanErrorFrameTransmitHandler = SilKit::Services::Can::ICanController::CallbackT<CanErrorFrameTransmitEvent>;
 
 } // namespace Can
 } // namespace Services

@@ -41,6 +41,8 @@ public:
     MOCK_METHOD(void, SendMsg, (const IServiceEndpoint*, const std::string&, const CanSetControllerMode&), (override));
     MOCK_METHOD(void, SendMsg, (const IServiceEndpoint*, const std::string&, const CanConfigureTransmitQueue&),
                 (override));
+    MOCK_METHOD(void, SendMsg, (const IServiceEndpoint*, const std::string&, const WireCanErrorFrameRequest&),
+                (override));
 };
 
 class CanControllerCallbacks
@@ -51,6 +53,8 @@ public:
     MOCK_METHOD2(ErrorStateChangeHandler, void(ICanController*, CanErrorStateChangeEvent));
     MOCK_METHOD2(FrameTransmitHandler, void(ICanController*, CanFrameTransmitEvent));
     MOCK_METHOD2(ErrorFrameHandler, void(ICanController*, SilKit::Experimental::Services::Can::CanErrorFrameEvent));
+    MOCK_METHOD2(ErrorFrameTransmitHandler,
+                 void(ICanController*, SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent));
     MOCK_METHOD2(ErrorCountersChangeHandler,
                  void(ICanController*, SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent));
 };
@@ -229,6 +233,69 @@ TEST(Test_CanControllerDetailedSim, transmit_queue_configuration_is_not_sent_wit
     EXPECT_CALL(mockParticipant, SendMsg(_, _, A<const CanConfigureTransmitQueue&>())).Times(0);
 
     canController.SetTransmitQueueConfiguration({SilKit::Experimental::Services::Can::CanTransmitQueueMode::Fifo, 5});
+}
+
+TEST(Test_CanControllerDetailedSim, send_error_frame)
+{
+    using SilKit::Experimental::Services::Can::CanErrorSide;
+    using SilKit::Experimental::Services::Can::CanErrorType;
+    MockParticipant mockParticipant;
+
+    CanController canController(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    canController.SetDetailedBehavior({netsimName, "n1", "c1", 8});
+    canController.SetServiceDescriptor({"p1", "n1", "c1", 8});
+
+    auto* userContext = reinterpret_cast<void*>(0x2076);
+    WireCanErrorFrameRequest request{{CanErrorType::FormError, CanErrorSide::Rx, 12, 6, 8}, userContext};
+
+    EXPECT_CALL(mockParticipant, SendMsg(&canController, netsimName, request)).Times(1);
+
+    canController.SendErrorFrame(request.errorFrame, userContext);
+}
+
+TEST(Test_CanControllerDetailedSim, error_frame_is_not_sent_without_network_simulator)
+{
+    MockParticipant mockParticipant;
+
+    CanController canController(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    canController.SetServiceDescriptor({"p1", "n1", "c1", 8});
+
+    EXPECT_CALL(mockParticipant, SendMsg(_, _, A<const WireCanErrorFrameRequest&>())).Times(0);
+
+    canController.SendErrorFrame({}, nullptr);
+}
+
+TEST(Test_CanControllerDetailedSim, receive_error_frame_transmit_event)
+{
+    using namespace std::placeholders;
+    ServiceDescriptor busSimAddress{netsimName, "n1", "c1", 8};
+
+    MockParticipant mockParticipant;
+
+    CanController canController(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    canController.SetDetailedBehavior(busSimAddress);
+    canController.SetServiceDescriptor({"p1", "n1", "c1", 8});
+
+    CanControllerCallbacks callbackProvider;
+    const auto handlerId = canController.AddErrorFrameTransmitHandler(
+        std::bind(&CanControllerCallbacks::ErrorFrameTransmitHandler, &callbackProvider, _1, _2));
+
+    WireCanErrorFrameTransmitEvent transmitEvent{2ms, CanTransmitStatus::Transmitted, reinterpret_cast<void*>(0x2076)};
+
+    EXPECT_CALL(callbackProvider, ErrorFrameTransmitHandler(&canController, transmitEvent)).Times(1);
+
+    CanController canControllerFrom(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    canControllerFrom.SetServiceDescriptor(busSimAddress);
+    canController.ReceiveMsg(&canControllerFrom, transmitEvent);
+
+    // Only the network simulator reports the result of an error frame request
+    CanController otherController(&mockParticipant, {}, mockParticipant.GetTimeProvider());
+    otherController.SetServiceDescriptor({"p2", "n1", "c1", 8});
+    canController.ReceiveMsg(&otherController, transmitEvent);
+
+    // A removed handler is not called anymore
+    canController.RemoveErrorFrameTransmitHandler(handlerId);
+    canController.ReceiveMsg(&canControllerFrom, transmitEvent);
 }
 
 TEST(Test_CanControllerDetailedSim, receive_error_frames_and_error_counters)

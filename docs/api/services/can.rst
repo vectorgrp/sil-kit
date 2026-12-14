@@ -178,6 +178,10 @@ The following functions are only effective if a network simulator simulates the 
   controller sent the error flag, whether the transmitter or a receiver of the affected frame sent it, and the affected
   frame itself.
 - ``AddErrorCountersChangeHandler`` notifies about changes of the controller's transmit and receive error counters.
+- ``SendErrorFrame(canController, errorFrame, userContext)`` sends an error frame, like CAPL's ``output(errorFrame)``.
+  The ``CanErrorFrameRequest`` sets the error details that the other controllers see in their error frame events.
+  ``AddErrorFrameTransmitHandler`` reports whether the error frame was sent, together with the ``userContext``.
+  Without a network simulator, the request has no effect and no result is reported.
 
 ::
 
@@ -199,6 +203,9 @@ The experimental API is defined as follows:
 .. doxygenfunction:: SilKit::Experimental::Services::Can::RemoveErrorFrameHandler
 .. doxygenfunction:: SilKit::Experimental::Services::Can::AddErrorCountersChangeHandler
 .. doxygenfunction:: SilKit::Experimental::Services::Can::RemoveErrorCountersChangeHandler
+.. doxygenfunction:: SilKit::Experimental::Services::Can::SendErrorFrame
+.. doxygenfunction:: SilKit::Experimental::Services::Can::AddErrorFrameTransmitHandler
+.. doxygenfunction:: SilKit::Experimental::Services::Can::RemoveErrorFrameTransmitHandler
 .. doxygenstruct:: SilKit::Experimental::Services::Can::CanTransmitOptions
    :members:
 .. doxygenstruct:: SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration
@@ -206,6 +213,10 @@ The experimental API is defined as follows:
 .. doxygenstruct:: SilKit::Experimental::Services::Can::CanErrorFrameEvent
    :members:
 .. doxygenstruct:: SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent
+   :members:
+.. doxygenstruct:: SilKit::Experimental::Services::Can::CanErrorFrameRequest
+   :members:
+.. doxygenstruct:: SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent
    :members:
 .. doxygenenum:: SilKit::Experimental::Services::Can::CanTransmitQueueMode
 .. doxygenenum:: SilKit::Experimental::Services::Can::CanErrorType

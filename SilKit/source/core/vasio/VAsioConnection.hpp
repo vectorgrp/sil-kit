@@ -235,6 +235,7 @@ private: // data types
         Services::Can::WireCanFrameEvent, Services::Can::CanFrameTransmitEvent, Services::Can::CanControllerStatus,
         Services::Can::CanConfigureBaudrate, Services::Can::CanSetControllerMode, Services::Can::WireCanErrorFrameEvent,
         Services::Can::WireCanErrorCountersChangeEvent, Services::Can::CanConfigureTransmitQueue,
+        Services::Can::WireCanErrorFrameRequest, Services::Can::WireCanErrorFrameTransmitEvent,
         Services::Ethernet::WireEthernetFrameEvent, Services::Ethernet::EthernetFrameTransmitEvent,
         Services::Ethernet::EthernetStatus, Services::Ethernet::EthernetSetMode, Services::Lin::LinSendFrameRequest,
         Services::Lin::LinSendFrameHeaderRequest, Services::Lin::LinTransmission, Services::Lin::LinWakeupPulse,

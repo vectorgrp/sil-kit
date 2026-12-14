@@ -33,6 +33,16 @@ void SetTransmitQueueConfigurationImpl(
     SilKit::Services::Can::ICanController* canController,
     const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& configuration);
 
+void SendErrorFrameImpl(SilKit::Services::Can::ICanController* canController,
+                        const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame, void* userContext);
+
+auto AddErrorFrameTransmitHandlerImpl(SilKit::Services::Can::ICanController* canController,
+                                      SilKit::Experimental::Services::Can::CanErrorFrameTransmitHandler handler)
+    -> SilKit::Util::HandlerId;
+
+void RemoveErrorFrameTransmitHandlerImpl(SilKit::Services::Can::ICanController* canController,
+                                         SilKit::Util::HandlerId handlerId);
+
 } // namespace Can
 } // namespace Services
 } // namespace Experimental

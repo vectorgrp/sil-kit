@@ -44,6 +44,8 @@ DefineSilKitMsgTrait_Version(SilKit::Services::Can::CanSetControllerMode, 1);
 DefineSilKitMsgTrait_Version(SilKit::Services::Can::WireCanErrorFrameEvent, 1);
 DefineSilKitMsgTrait_Version(SilKit::Services::Can::WireCanErrorCountersChangeEvent, 1);
 DefineSilKitMsgTrait_Version(SilKit::Services::Can::CanConfigureTransmitQueue, 1);
+DefineSilKitMsgTrait_Version(SilKit::Services::Can::WireCanErrorFrameRequest, 1);
+DefineSilKitMsgTrait_Version(SilKit::Services::Can::WireCanErrorFrameTransmitEvent, 1);
 DefineSilKitMsgTrait_Version(SilKit::Services::Ethernet::WireEthernetFrameEvent, 1);
 DefineSilKitMsgTrait_Version(SilKit::Services::Ethernet::EthernetFrameTransmitEvent, 1);
 DefineSilKitMsgTrait_Version(SilKit::Services::Ethernet::EthernetStatus, 1);

@@ -131,6 +131,17 @@ public:
     {
         (void)transmitQueueConfiguration;
     }
+
+    /*! \brief Incoming CAN controller message.
+     *  Triggered when a CAN controller calls \ref SilKit::Experimental::Services::Can::SendErrorFrame(). The result
+     *  is reported with a \ref SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent, which carries the
+     *  request's user context. The default implementation ignores the request.
+     *  \param errorFrameRequest The error frame requested to be sent.
+     */
+    virtual void OnErrorFrameRequest(const CanErrorFrameRequest& errorFrameRequest)
+    {
+        (void)errorFrameRequest;
+    }
 };
 
 //! Producer for CAN events.
@@ -186,6 +197,14 @@ public:
     virtual void Produce(
         const SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent& errorCountersChangeEvent,
         const SilKit::Util::Span<const ControllerDescriptor>& receivers) = 0;
+
+    /*! \brief Produce a \ref SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent for a given set of
+     *  receivers on this network.
+     *  \param errorFrameTransmitEvent The produced CAN event.
+     *  \param receivers The recipients of the event as a span of controller descriptors.
+     */
+    virtual void Produce(const SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent& errorFrameTransmitEvent,
+                         const SilKit::Util::Span<const ControllerDescriptor>& receivers) = 0;
 };
 
 } // namespace Can

@@ -235,9 +235,14 @@ Besides the events in the diagram, a simulated CAN network can use these experim
   attempts after which the frame is reported with ``CanTransmitStatus::TransmitFailed`` (``0``: unlimited).
 - ``ISimulatedCanController::OnSetTransmitQueueConfiguration`` is called when a controller configures its transmit
   queue mode and limit. The default implementation ignores the configuration.
-- The |ICanEventProducer| produces ``CanErrorFrameEvent`` and ``CanErrorCountersChangeEvent``, which the controllers
-  receive in the handlers added with ``SilKit::Experimental::Services::Can::AddErrorFrameHandler`` and
-  ``AddErrorCountersChangeHandler``.
+- ``ISimulatedCanController::OnErrorFrameRequest`` is called when a controller requests an error frame with
+  ``SilKit::Experimental::Services::Can::SendErrorFrame``. The network simulator reports the result with a
+  ``CanErrorFrameTransmitEvent`` that carries the request's ``userContext``. The default implementation ignores the
+  request.
+- The |ICanEventProducer| produces ``CanErrorFrameEvent``, ``CanErrorCountersChangeEvent`` and
+  ``CanErrorFrameTransmitEvent``, which the controllers receive in the handlers added with
+  ``SilKit::Experimental::Services::Can::AddErrorFrameHandler``, ``AddErrorCountersChangeHandler`` and
+  ``AddErrorFrameTransmitHandler``.
 - ``CanTransmitStatus::InvalidFrame`` reports a request that cannot be sent on the bus.
 
 .. _label:netsim-api-ethernet-event-flow:

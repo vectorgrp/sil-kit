@@ -190,6 +190,36 @@ TEST(Test_CanSerdes, SimCan_CanMessage_with_max_transmit_attempts_is_readable_by
     EXPECT_EQ(buffer.RemainingBytesLeft(), sizeof(in.maxTransmitAttempts));
 }
 
+TEST(Test_CanSerdes, SimCan_CanErrorFrameRequest)
+{
+    using namespace SilKit::Services::Can;
+    using SilKit::Experimental::Services::Can::CanErrorSide;
+    using SilKit::Experimental::Services::Can::CanErrorType;
+    SilKit::Core::MessageBuffer buffer;
+
+    WireCanErrorFrameRequest in{{CanErrorType::BitError, CanErrorSide::Tx, 14, 6, 8}, reinterpret_cast<void*>(0x2076)};
+    WireCanErrorFrameRequest out{};
+
+    Serialize(buffer, in);
+    Deserialize(buffer, out);
+
+    EXPECT_EQ(in, out);
+}
+
+TEST(Test_CanSerdes, SimCan_CanErrorFrameTransmitEvent)
+{
+    using namespace SilKit::Services::Can;
+    SilKit::Core::MessageBuffer buffer;
+
+    WireCanErrorFrameTransmitEvent in{17ns, CanTransmitStatus::Transmitted, reinterpret_cast<void*>(0x2076)};
+    WireCanErrorFrameTransmitEvent out{};
+
+    Serialize(buffer, in);
+    Deserialize(buffer, out);
+
+    EXPECT_EQ(in, out);
+}
+
 TEST(Test_CanSerdes, SimCan_CanErrorFrameEvent)
 {
     using namespace SilKit::Services::Can;

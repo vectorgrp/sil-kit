@@ -109,6 +109,21 @@ using WireCanErrorCountersChangeEvent = SilKit::Experimental::Services::Can::Can
 //! The transmit queue configuration, sent from the controller to the network simulator
 using CanConfigureTransmitQueue = SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration;
 
+//! A request to transmit an error frame, sent from the controller to the network simulator
+struct WireCanErrorFrameRequest
+{
+    SilKit::Experimental::Services::Can::CanErrorFrameRequest errorFrame; //!< The requested error frame
+    void* userContext; //!< Optional pointer provided by user, returned in the transmit event
+};
+
+//! The result of an error frame request, sent from the network simulator to the controller
+using WireCanErrorFrameTransmitEvent = SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent;
+
+inline std::ostream& operator<<(std::ostream& out, const WireCanErrorFrameRequest& msg)
+{
+    return out << "can::WireCanErrorFrameRequest{" << msg.errorFrame << ", userContext=" << msg.userContext << "}";
+}
+
 inline std::string to_string(const WireCanFrame& msg);
 inline std::string to_string(const CanControllerStatus& status);
 inline std::string to_string(const CanConfigureBaudrate& rate);

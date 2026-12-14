@@ -20,6 +20,7 @@ bool operator==(const CanErrorStateChangeEvent& lhs, const CanErrorStateChangeEv
 
 bool operator==(const WireCanFrameEvent& lhs, const WireCanFrameEvent& rhs);
 bool operator==(const WireCanErrorFrameEvent& lhs, const WireCanErrorFrameEvent& rhs);
+bool operator==(const WireCanErrorFrameRequest& lhs, const WireCanErrorFrameRequest& rhs);
 
 bool operator==(const CanSetControllerMode& lhs, const CanSetControllerMode& rhs);
 bool operator==(const CanConfigureBaudrate& lhs, const CanConfigureBaudrate& rhs);
@@ -35,6 +36,8 @@ namespace Can {
 
 bool operator==(const CanErrorFrameEvent& lhs, const CanErrorFrameEvent& rhs);
 bool operator==(const CanErrorCountersChangeEvent& lhs, const CanErrorCountersChangeEvent& rhs);
+bool operator==(const CanErrorFrameRequest& lhs, const CanErrorFrameRequest& rhs);
+bool operator==(const CanErrorFrameTransmitEvent& lhs, const CanErrorFrameTransmitEvent& rhs);
 bool operator==(const CanTransmitQueueConfiguration& lhs, const CanTransmitQueueConfiguration& rhs);
 
 } // namespace Can

@@ -8,6 +8,7 @@
 #include "silkit/services/can/all.hpp"
 #include "core/mock/participant/MockParticipant.hpp"
 #include "services/can/ICanControllerExtensions.hpp"
+#include "services/can/CanDatatypesUtils.hpp"
 
 namespace {
 using namespace SilKit::Services::Can;
@@ -136,6 +137,11 @@ public:
                 (const CanFrame&, const SilKit::Experimental::Services::Can::CanTransmitOptions&, void*), (override));
     MOCK_METHOD(void, SetTransmitQueueConfiguration,
                 (const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration&), (override));
+    MOCK_METHOD(void, SendErrorFrame, (const SilKit::Experimental::Services::Can::CanErrorFrameRequest&, void*),
+                (override));
+    MOCK_METHOD(SilKit::Services::HandlerId, AddErrorFrameTransmitHandler,
+                (SilKit::Experimental::Services::Can::CanErrorFrameTransmitHandler), (override));
+    MOCK_METHOD(void, RemoveErrorFrameTransmitHandler, (SilKit::Services::HandlerId), (override));
 
     auto AsCapi() -> SilKit_CanController*
     {
@@ -399,6 +405,84 @@ TEST_F(Test_CapiCan, can_controller_set_transmit_queue_configuration)
         .Times(1);
     EXPECT_EQ(SilKit_Experimental_CanController_SetTransmitQueueConfiguration(controller.AsCapi(), &configuration),
               SilKit_ReturnCode_SUCCESS);
+}
+
+TEST_F(Test_CapiCan, can_controller_send_error_frame)
+{
+    using namespace SilKit::Experimental::Services::Can;
+
+    MockCanControllerWithExtensions controller;
+
+    SilKit_Experimental_CanErrorFrameRequest errorFrame;
+    SilKit_Struct_Init(SilKit_Experimental_CanErrorFrameRequest, errorFrame);
+    errorFrame.errorType = SilKit_Experimental_CanErrorType_FormError;
+    errorFrame.errorSide = SilKit_Experimental_CanErrorSide_Rx;
+    errorFrame.errorBitPosition = 12;
+    errorFrame.errorBitsDominant = 6;
+    errorFrame.errorBitsRecessive = 8;
+
+    CanErrorFrameRequest expected{CanErrorType::FormError, CanErrorSide::Rx, 12, 6, 8};
+    auto* userContext = reinterpret_cast<void*>(0x2076);
+    EXPECT_CALL(controller, SendErrorFrame(expected, userContext)).Times(1);
+    EXPECT_EQ(SilKit_Experimental_CanController_SendErrorFrame(controller.AsCapi(), &errorFrame, userContext),
+              SilKit_ReturnCode_SUCCESS);
+
+    EXPECT_EQ(SilKit_Experimental_CanController_SendErrorFrame(nullptr, &errorFrame, nullptr),
+              SilKit_ReturnCode_BADPARAMETER);
+    EXPECT_EQ(SilKit_Experimental_CanController_SendErrorFrame(controller.AsCapi(), nullptr, nullptr),
+              SilKit_ReturnCode_BADPARAMETER);
+}
+
+struct ReceivedErrorFrameTransmitEvent
+{
+    SilKit_Experimental_CanErrorFrameTransmitEvent event{};
+    SilKit_CanController* controller{nullptr};
+};
+
+void SilKitCALL ErrorFrameTransmitHandler(void* context, SilKit_CanController* controller,
+                                          SilKit_Experimental_CanErrorFrameTransmitEvent* event)
+{
+    auto received = static_cast<ReceivedErrorFrameTransmitEvent*>(context);
+    received->event = *event;
+    received->controller = controller;
+}
+
+TEST_F(Test_CapiCan, can_controller_error_frame_transmit_handler)
+{
+    using namespace SilKit::Experimental::Services::Can;
+    using namespace std::chrono_literals;
+
+    MockCanControllerWithExtensions controller;
+    ReceivedErrorFrameTransmitEvent received;
+
+    CanErrorFrameTransmitHandler cppHandler;
+    EXPECT_CALL(controller, AddErrorFrameTransmitHandler(testing::_))
+        .WillOnce(testing::DoAll(testing::SaveArg<0>(&cppHandler), testing::Return(SilKit::Services::HandlerId{7})));
+
+    SilKit_HandlerId handlerId{};
+    EXPECT_EQ(SilKit_Experimental_CanController_AddErrorFrameTransmitHandler(controller.AsCapi(), &received,
+                                                                             &ErrorFrameTransmitHandler, &handlerId),
+              SilKit_ReturnCode_SUCCESS);
+    EXPECT_EQ(handlerId, SilKit_HandlerId{7});
+
+    ASSERT_TRUE(cppHandler);
+    auto* userContext = reinterpret_cast<void*>(0x2076);
+    cppHandler(&controller,
+               CanErrorFrameTransmitEvent{9ns, SilKit::Services::Can::CanTransmitStatus::Transmitted, userContext});
+    EXPECT_EQ(received.controller, controller.AsCapi());
+    EXPECT_EQ(received.event.timestamp, 9u);
+    EXPECT_EQ(received.event.status, SilKit_CanTransmitStatus_Transmitted);
+    EXPECT_EQ(received.event.userContext, userContext);
+
+    EXPECT_CALL(controller, RemoveErrorFrameTransmitHandler(SilKit::Services::HandlerId{7})).Times(1);
+    EXPECT_EQ(SilKit_Experimental_CanController_RemoveErrorFrameTransmitHandler(controller.AsCapi(), handlerId),
+              SilKit_ReturnCode_SUCCESS);
+
+    EXPECT_EQ(SilKit_Experimental_CanController_AddErrorFrameTransmitHandler(controller.AsCapi(), nullptr, nullptr,
+                                                                             &handlerId),
+              SilKit_ReturnCode_BADPARAMETER);
+    EXPECT_EQ(SilKit_Experimental_CanController_RemoveErrorFrameTransmitHandler(nullptr, 0),
+              SilKit_ReturnCode_BADPARAMETER);
 }
 
 struct ReceivedErrorEvents
