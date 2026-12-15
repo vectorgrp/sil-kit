@@ -30,10 +30,13 @@ add_subdirectory(SilKitConfig)
 target_link_libraries(my_target PRIVATE SilKitConfig::SilKitConfig)
 ```
 
-If a `rapidyaml` target already exists, it is used instead of the bundled
-copy. If a `SilKitConfig` target already exists, for example because the SIL
-Kit source tree was added as well, the folder adds nothing and the existing
-target is used.
+The folder always builds its bundled rapidyaml, as the targets `rapidyaml-static`
+and `rapidyaml`. If a `SilKitConfig` target already exists, for example because
+the SIL Kit source tree was added as well, the folder adds nothing and the
+existing target is used. The two folders must have the same content: SIL Kit
+builds against whichever copy was added first, so a different copy stops the
+configure step with a message naming both. Update the copy in your project when
+you update SIL Kit.
 
 ## Code
 

@@ -23,6 +23,8 @@
   `SilKitConfig::SilKitConfig`). rapidyaml moved with it, from `ThirdParty/rapidyaml` to
   `SilKitConfig/ThirdParty/rapidyaml`; the `rapidyaml` target keeps its name. The `SilKit-Source` folder of a
   release package contains `SilKitConfig/`; the headers, libraries and CMake package of a release don't change.
+  - A YAML syntax error in a configuration is reported as a `SilKit::ConfigurationError` that starts with the
+    line and column, and rapidyaml no longer prints it to stderr as well.
 - Switching between `SetSimulationStepHandler` and `SetSimulationStepHandlerAsync` is now rejected once
   `StartLifecycle()` has been called (`SilKit::StateError`, `SilKit_ReturnCode_WRONGSTATE` in the C API). Setting
   another handler of the same kind at runtime, e.g., to change the step size, remains possible.

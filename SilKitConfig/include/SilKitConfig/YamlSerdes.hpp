@@ -37,7 +37,9 @@ auto Deserialize(const std::string& input) -> T
     ryml::ParserOptions options{};
     options.locations(true);
 
-    ryml::EventHandlerTree eventHandler{};
+    // The parser takes its callbacks from the event handler: a syntax error throws a YamlError with
+    // its position, instead of going through rapidyaml's default handler.
+    ryml::EventHandlerTree eventHandler{SilKitConfig::GetRapidyamlParserCallbacks()};
     auto parser = ryml::Parser(&eventHandler, options);
     parser.reserve_locations(100u);
     auto&& cinput = ryml::to_csubstr(input);
@@ -67,19 +69,33 @@ auto Deserialize(const std::string& input) -> T
 template <typename T, typename W>
 auto Serialize(const T& input) -> std::string
 {
-    ryml::Tree t;
-    W writer{t.rootref()};
-    writer.Write(input);
-    return ryml::emitrs_yaml<std::string>(t);
+    try
+    {
+        ryml::Tree t{SilKitConfig::GetRapidyamlCallbacks()};
+        W writer{t.rootref()};
+        writer.Write(input);
+        return ryml::emitrs_yaml<std::string>(t);
+    }
+    catch (const std::exception& ex)
+    {
+        throw YamlError{ex.what()};
+    }
 }
 
 template <typename T, typename W>
 auto SerializeAsJson(const T& input) -> std::string
 {
-    ryml::Tree t;
-    W writer{t.rootref()};
-    writer.Write(input);
-    return ryml::emitrs_json<std::string>(t);
+    try
+    {
+        ryml::Tree t{SilKitConfig::GetRapidyamlCallbacks()};
+        W writer{t.rootref()};
+        writer.Write(input);
+        return ryml::emitrs_json<std::string>(t);
+    }
+    catch (const std::exception& ex)
+    {
+        throw YamlError{ex.what()};
+    }
 }
 
 } // namespace SilKitConfig
