@@ -14,6 +14,9 @@ endif ()
 
 if (NOT TARGET rapidyaml)
     add_subdirectory(ThirdParty/rapidyaml)
+    # A shared library, SIL Kit's among them, must be able to link it, also when the project
+    # that adds this folder first doesn't build position-independent code.
+    set_target_properties(rapidyaml-static PROPERTIES POSITION_INDEPENDENT_CODE ON)
     add_library(rapidyaml ALIAS rapidyaml-static)
 endif ()
 
