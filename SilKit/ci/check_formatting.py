@@ -37,7 +37,7 @@ CLANG_MINIMUM_VERSION = 14
 CLANG_FORMAT = "clang-format"
 
 fileExtensions = [".cpp", ".ipp", ".c", ".hpp", ".h"]
-dirs = ["SilKit", "Demos", "Utilities"]
+dirs = ["SilKit", "SilKitConfig", "Demos", "Utilities"]
 
 
 def get_files_all(args):
@@ -155,7 +155,7 @@ def format_files(files: list, dryrun: bool):
 
     for file in files:
 
-        if any(p in file.parts for p in dirs) and file.suffix in fileExtensions:
+        if any(p in file.parts for p in dirs) and "ThirdParty" not in file.parts and file.suffix in fileExtensions:
 
             totalFiles = totalFiles + 1
             formatResult = subprocess.run(clang_format_cmd + [str(file)], capture_output=True, encoding='utf-8')

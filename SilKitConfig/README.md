@@ -1,0 +1,77 @@
+<!--
+SPDX-FileCopyrightText: 2026 Vector Informatik GmbH
+
+SPDX-License-Identifier: MIT
+-->
+
+# SilKitConfig
+
+`SilKitConfig` is a small, header-only C++17 library for reading and writing
+YAML and JSON with [rapidyaml](https://github.com/biojppm/rapidyaml). It
+provides CRTP reader and writer base classes and `Deserialize`/`Serialize`
+helpers, so you can parse and emit your own formats against your own types.
+
+SIL Kit uses it for its configuration files. It doesn't depend on SIL Kit:
+
+- Namespace `SilKitConfig`. Errors are reported as `SilKitConfig::YamlError`.
+- rapidyaml is bundled in `ThirdParty/rapidyaml`. Its license is at the top of
+  `rapidyaml.hpp`.
+- It is not installed or exported by SIL Kit, and its symbols don't leak out of
+  the SIL Kit library.
+
+## CMake usage
+
+Copy this folder into your project, then:
+
+```cmake
+add_subdirectory(SilKitConfig)
+target_link_libraries(my_target PRIVATE SilKitConfig::SilKitConfig)
+```
+
+If a `rapidyaml` target already exists, it is used instead of the bundled
+copy. If a `SilKitConfig` target already exists, for example because the SIL
+Kit source tree was added as well, the folder adds nothing and the existing
+target is used.
+
+## Code
+
+```cpp
+#include "SilKitConfig/BasicYamlReader.hpp"
+#include "SilKitConfig/BasicYamlWriter.hpp"
+#include "SilKitConfig/YamlSerdes.hpp"
+
+struct MyConfig
+{
+    std::string name;
+    int count{};
+};
+
+struct MyReader : SilKitConfig::BasicYamlReader<MyReader>
+{
+    using BasicYamlReader::BasicYamlReader;
+    using BasicYamlReader::Read;
+
+    void Read(MyConfig& c)
+    {
+        ReadKeyValue(c.name, "Name");
+        OptionalRead(c.count, "Count");
+    }
+};
+
+struct MyWriter : SilKitConfig::BasicYamlWriter<MyWriter>
+{
+    using BasicYamlWriter::BasicYamlWriter;
+    using BasicYamlWriter::Write;
+
+    void Write(const MyConfig& c)
+    {
+        MakeMap();
+        WriteKeyValue("Name", c.name);
+        WriteKeyValue("Count", c.count);
+    }
+};
+
+auto cfg = SilKitConfig::Deserialize<MyConfig, MyReader>("Name: foo\nCount: 7\n");
+auto yaml = SilKitConfig::Serialize<MyConfig, MyWriter>(cfg);
+auto json = SilKitConfig::SerializeAsJson<MyConfig, MyWriter>(cfg);
+```

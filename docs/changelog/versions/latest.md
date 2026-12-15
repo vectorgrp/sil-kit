@@ -18,6 +18,11 @@
   `-DSILKIT_BUILD_GIT_HASH=<hash>`, `-DSILKIT_VERSION_SUFFIX=rc1`). The git hash defaults to `git rev-parse HEAD`.
   The installed `SilKitVersionMacros.h` only carries fallbacks for these three; query them at runtime via
   `SilKit::Version` or the C API instead.
+- `config`: the YAML/JSON (de)serialization moved into `SilKitConfig/`, a header-only library that doesn't
+  depend on SIL Kit and can be copied into other projects (`add_subdirectory(SilKitConfig)`, target
+  `SilKitConfig::SilKitConfig`). rapidyaml moved with it, from `ThirdParty/rapidyaml` to
+  `SilKitConfig/ThirdParty/rapidyaml`; the `rapidyaml` target keeps its name. Nothing changes for users of a
+  SIL Kit package.
 - Switching between `SetSimulationStepHandler` and `SetSimulationStepHandlerAsync` is now rejected once
   `StartLifecycle()` has been called (`SilKit::StateError`, `SilKit_ReturnCode_WRONGSTATE` in the C API). Setting
   another handler of the same kind at runtime, e.g., to change the step size, remains possible.
