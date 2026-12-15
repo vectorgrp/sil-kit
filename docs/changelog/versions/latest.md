@@ -2,9 +2,10 @@
 
 ## Added
 
-- Demos: a Docker sample in `Demos/docker` runs the CAN demo with the registry, the system controller and each
-  participant in its own container, using Docker Compose. Its image takes SIL Kit from a release package, or builds
-  it from the sources, e.g., for arm64. See "Demos in Containers" in the documentation.
+- Demos: a Docker sample in `Demos/docker` runs the communication demos, except FlexRay, in one simulation with the
+  registry, the system controller and each participant in its own container, using Docker Compose. Its image takes
+  SIL Kit from a release package or another package, or builds it from the sources, e.g., for arm64. See "Demos in
+  Containers" in the documentation. The pull request CI runs it with the package of its Linux build.
 
 ## Changed
 

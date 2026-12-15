@@ -6,16 +6,20 @@
 # (sil-kit-registry, sil-kit-system-controller, sil-kit-monitor) and the demos.
 # The command selects the role, see compose.yaml and docs/demos/docker.rst.
 #
-# Two targets:
+# Three targets:
 #
 #   release (default)  SIL Kit from the GitHub release package (linux/amd64)
 #   source             SIL Kit built from a clone of the repository, passed as
 #                      the build context 'silkit-source'
+#   package            SIL Kit from an unpacked package, e.g., of a CI build: the
+#                      folder with bin/ and lib/, passed as the build context
+#                      'silkit-package'
 #
 # From the repository root:
 #
 #   docker build -t sil-kit-demos:release Demos/docker
 #   docker build -t sil-kit-demos:source --target source --build-context silkit-source=. Demos/docker
+#   docker build -t sil-kit-demos:package --target package --build-context silkit-package=<folder with bin and lib> Demos/docker
 
 ARG BASE_IMAGE=ubuntu:24.04
 
@@ -65,7 +69,7 @@ RUN --mount=type=bind,from=silkit-source,target=/src \
  && cmake --build /build \
  && cmake --install /build
 
-# --- The runtime, shared by both targets. tini runs as PID 1 and forwards
+# --- The runtime, shared by all targets. tini runs as PID 1 and forwards
 # SIGTERM, so 'docker stop' and 'docker compose down' stop the simulation.
 FROM ${BASE_IMAGE} AS runtime
 RUN apt-get update \
@@ -79,6 +83,12 @@ COPY --from=build /opt/silkit/lib/libSilKit.so /usr/local/lib/
 COPY --from=build /opt/silkit/bin/ /usr/local/bin/
 RUN ldconfig
 
+FROM runtime AS package
+COPY --from=silkit-package lib/libSilKit.so /usr/local/lib/
+COPY --from=silkit-package bin/ /usr/local/bin/
+RUN ldconfig
+
+# The last stage is the default target.
 FROM runtime AS release
 COPY --from=release-package /opt/silkit/lib/libSilKit.so /usr/local/lib/
 COPY --from=release-package /opt/silkit/bin/ /usr/local/bin/

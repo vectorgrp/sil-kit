@@ -127,6 +127,14 @@ jobs:
     with:
       run_build: ${{ needs.check-run-builds.outputs.run_builds == 'true' }}
 
+  demos-in-containers:
+    name: Demos in containers
+    needs: [check-run-builds, ubuntu-release-builds]
+    if: needs.check-run-builds.outputs.run_builds == 'true'
+    uses: ./.github/workflows/demos-docker.yml
+    with:
+      package-artifact: 'SilKit-*-ubuntu-release-gcc'
+
   ubuntu-arm-release-builds:
     uses: ./.github/workflows/build-linux-arm64.yml
     needs: [check-licenses, check-run-builds, check-formatting, check-dco-signed]

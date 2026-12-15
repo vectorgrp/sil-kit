@@ -58,7 +58,7 @@
 .. Containers
 
 .. |DemoAbstractDocker| replace::
-  The Can demo with the registry, the system controller and each participant in its own container, run with Docker Compose.
-  The image takes SIL Kit from a release package or builds it from the sources.
+  The communication demos, except FlexRay, in one simulation with the registry, the system controller and each participant in its own container, run with Docker Compose.
+  The image takes SIL Kit from a release package or another package, or builds it from the sources.
 
 

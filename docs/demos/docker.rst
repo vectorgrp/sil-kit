@@ -16,13 +16,14 @@ Demos in Containers
 Overview
 ~~~~~~~~
 
-The sample runs the :ref:`Can demo<sec:can-demo>` with Docker Compose: a registry, a system controller, a ``CanReader`` and a ``CanWriter``, each in its own container.
+The sample runs the communication demos with Docker Compose, in one simulation: the :ref:`Can<sec:can-demo>`, :ref:`Ethernet<sec:eth-demo>`, :ref:`Lin<sec:lin-demo>`, :ref:`PubSub<sec:pubsub-demo>` and :ref:`Rpc<sec:rpc-demo>` demos, a registry and a system controller, each in its own container.
+The :ref:`FlexRay demo<sec:flexray-demo>` is left out, as it needs the |ProductName| Network Simulator.
 The demo participants are coordinated and use virtual time synchronization.
-All four containers run the same image, which holds the |ProductName| library, the utilities and the demos.
+All containers run the same image, which holds the |ProductName| library, the utilities and the demos.
 The container's command selects the role.
 
 Files
-    * :repo-link:`Dockerfile <Demos/docker/Dockerfile>`: the image, with |ProductName| from a release package or built from the sources
+    * :repo-link:`Dockerfile <Demos/docker/Dockerfile>`: the image, with |ProductName| from a release package, built from the sources, or from a package you have
     * :repo-link:`compose.yaml <Demos/docker/compose.yaml>`: the simulation
 Requirements
     * Docker Engine 25 or newer with Docker Compose, or Docker Desktop
@@ -40,12 +41,15 @@ In the ``Demos`` folder of a clone of the repository, or in the ``SilKit-Demos``
     docker compose up --build
 
 Compose builds the image, starts the registry, and starts the other containers once the registry accepts connections.
-The system controller starts the simulation as soon as the ``CanReader`` and the ``CanWriter`` have joined:
+The system controller starts the simulation as soon as every demo participant has joined:
 
 .. code-block:: console
 
     can-reader-1  | [...] [CanReader] [info] [User] --------- Simulation step T=0ms ---------
     can-reader-1  | [...] [CanReader] [info] [User] Receive CAN FD frame: canId=3, data='CAN 1'
+
+To follow one demo, open another terminal and name its services, e.g., ``docker compose logs -f lin-master lin-slave``.
+The dynamic Lin demos join as ``LinMasterDynamic`` and ``LinSlaveDynamic`` on the network ``LIN2``, apart from the Lin demos.
 
 To stop, press :kbd:`Ctrl+C` or run ``docker compose down``.
 The system controller ends the simulation, and every container exits.
@@ -66,7 +70,7 @@ Add participants
 ~~~~~~~~~~~~~~~~
 
 Containers started with ``docker run`` join the simulation through the Compose network, ``sil-kit-demos_default``.
-The image is ``sil-kit-demos:release``, or ``sil-kit-demos:source`` when :ref:`built from the sources<sec:docker-demo-source>`.
+The image is ``sil-kit-demos:release``, or ``sil-kit-demos:source`` when :ref:`built from the sources<sec:docker-demo-source>`, or ``sil-kit-demos:package`` when built from a package.
 For example, the :ref:`sil-kit-monitor<sec:util-monitor>`, which shows the participants' states:
 
 .. code-block:: console
@@ -105,6 +109,18 @@ To compile your own participants against it, build the stage from the repository
 .. code-block:: console
 
     docker build --target build --build-context silkit-source=. -t sil-kit-build Demos/docker
+
+Use a package you have
+~~~~~~~~~~~~~~~~~~~~~~
+
+The ``package`` target takes |ProductName| from an unpacked Linux package instead, e.g., one built by CI.
+Pass the folder that holds ``bin`` and ``lib``, which is the ``SilKit`` folder in a release package:
+
+.. code-block:: console
+
+    SILKIT_FROM=package SILKIT_PACKAGE=<folder> docker compose up --build
+
+The pull request CI runs the demos this way, with the package of its Linux build.
 
 Use another release
 ~~~~~~~~~~~~~~~~~~~

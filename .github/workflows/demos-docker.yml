@@ -1,7 +1,15 @@
 name: 'Demos in Docker'
 
-# Runs the Docker sample in Demos/docker, so it keeps working.
+# Runs the demos in containers with the Docker sample in Demos/docker.
+# Called from the PR CI, it tests the PR's build: the package artifact of the
+# Linux release build. On its own, it tests the sample with the pinned release.
 on:
+  workflow_call:
+    inputs:
+      package-artifact:
+        description: 'Name pattern of the SIL Kit package artifact of the calling run'
+        required: true
+        type: string
   pull_request:
     branches: [ 'main', 'dev/**', 'dev_**' ]
     paths:
@@ -14,17 +22,18 @@ on:
       - '.github/workflows/demos-docker.yml'
   workflow_dispatch:
 
+# No workflow-level concurrency: when called, github.workflow is the caller's
+# name, so the group would collide with the caller's own.
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
 
 jobs:
-  can-demo:
-    name: CAN demo in containers
+  demos:
+    name: Demos in containers (${{ inputs.package-artifact && 'PR build' || 'release' }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      SILKIT_FROM: ${{ inputs.package-artifact && 'package' || 'release' }}
     defaults:
       run:
         working-directory: Demos/docker
@@ -33,23 +42,58 @@ jobs:
       - uses: actions/checkout@v6
         with:
           submodules: false
+          sparse-checkout: Demos/docker
 
+      - name: Download the package
+        if: inputs.package-artifact
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ${{ inputs.package-artifact }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/package
+
+      - name: Unpack the package
+        if: inputs.package-artifact
+        run: |
+          unzip -q "$RUNNER_TEMP"/package/SilKit-*.zip -d "$RUNNER_TEMP/package/unpacked"
+          silkit_dir=$(echo "$RUNNER_TEMP"/package/unpacked/SilKit-*)
+          ls "$silkit_dir/bin" "$silkit_dir/lib/libSilKit.so"
+          echo "SILKIT_PACKAGE=$silkit_dir" >> "$GITHUB_ENV"
+
+      # All services share one image; building it for one service exports it once.
       - name: Build the image
-        run: docker compose build
+        run: docker compose build registry
 
       - name: Start the simulation
         run: docker compose up --detach
 
-      - name: Check that the CanReader receives frames
+      - name: Check that every demo communicates
         run: |
+          # One receiving participant per demo, and a line it logs on receiving.
+          expected=(
+            "can-reader|Receive CAN"
+            "ethernet-reader|Receive Ethernet frame"
+            "lin-slave|status=LIN_RX"
+            "lin-slave-dynamic|status=LIN_RX"
+            "subscriber|Received GPS data"
+            "rpc-client|returned"
+          )
           for attempt in $(seq 1 60); do
-            if docker compose logs can-reader | grep -q "Receive CAN"; then
-              echo "The CanReader receives frames."
+            missing=()
+            for entry in "${expected[@]}"; do
+              service=${entry%%|*}
+              line=${entry#*|}
+              if ! docker compose logs "$service" | grep -q "$line"; then
+                missing+=("$service")
+              fi
+            done
+            if [ ${#missing[@]} -eq 0 ]; then
+              echo "Every demo communicates."
               exit 0
             fi
             sleep 1
           done
-          echo "::error::The CanReader received no frames within 60 seconds."
+          echo "::error::No data within 60 seconds at: ${missing[*]}"
           exit 1
 
       - name: Check that every container stops cleanly
