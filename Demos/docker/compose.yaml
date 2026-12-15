@@ -1,0 +1,116 @@
+# SPDX-FileCopyrightText: 2026 Vector Informatik GmbH
+#
+# SPDX-License-Identifier: MIT
+
+# The communication demos across containers: a registry, a system controller,
+# and the CAN, Ethernet, LIN, PubSub and RPC demos, coordinated and
+# synchronized in one simulation. The FlexRay demos are left out: they need a
+# network simulator. All containers run the same image; the command selects the
+# role. See docs/demos/docker.rst.
+#
+#   docker compose up --build                       # SIL Kit from the release package
+#   SILKIT_FROM=source docker compose up --build    # SIL Kit built from this checkout
+#   SILKIT_FROM=package SILKIT_PACKAGE=<folder with bin and lib> docker compose up --build
+#                                                   # SIL Kit from an unpacked package
+
+name: sil-kit-demos
+
+x-sil-kit-image: &sil-kit-image
+  image: sil-kit-demos:${SILKIT_FROM:-release}
+  build:
+    context: .
+    target: ${SILKIT_FROM:-release}
+    additional_contexts:
+      silkit-source: ../..
+      silkit-package: ${SILKIT_PACKAGE:-.}
+
+x-participant: &participant
+  <<: *sil-kit-image
+  depends_on:
+    registry:
+      condition: service_healthy
+
+services:
+  registry:
+    <<: *sil-kit-image
+    # Other containers connect through the container's network interface, so
+    # the registry must not listen on the loopback interface only (its default).
+    command: ["sil-kit-registry", "--listen-uri", "silkit://0.0.0.0:8500"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8500"]
+      interval: 1s
+      timeout: 1s
+      retries: 30
+
+  # Participants reach the registry by its service name. The system controller
+  # starts the simulation once every participant it names has joined.
+  system-controller:
+    <<: *participant
+    command:
+      - sil-kit-system-controller
+      - --connect-uri
+      - silkit://registry:8500
+      - CanReader
+      - CanWriter
+      - EthernetReader
+      - EthernetWriter
+      - LinMaster
+      - LinSlave
+      - LinMasterDynamic
+      - LinSlaveDynamic
+      - Publisher
+      - Subscriber
+      - RpcServer
+      - RpcClient
+
+  can-reader:
+    <<: *participant
+    command: ["SilKitDemoCanReader", "--registry-uri", "silkit://registry:8500"]
+
+  can-writer:
+    <<: *participant
+    command: ["SilKitDemoCanWriter", "--registry-uri", "silkit://registry:8500"]
+
+  ethernet-reader:
+    <<: *participant
+    command: ["SilKitDemoEthernetReader", "--registry-uri", "silkit://registry:8500"]
+
+  ethernet-writer:
+    <<: *participant
+    command: ["SilKitDemoEthernetWriter", "--registry-uri", "silkit://registry:8500"]
+
+  lin-master:
+    <<: *participant
+    command: ["SilKitDemoLinMaster", "--registry-uri", "silkit://registry:8500"]
+
+  lin-slave:
+    <<: *participant
+    command: ["SilKitDemoLinSlave", "--registry-uri", "silkit://registry:8500"]
+
+  # The dynamic LIN demos default to the same participant names and network as
+  # the LIN demos above, so they get their own.
+  lin-master-dynamic:
+    <<: *participant
+    command: ["SilKitDemoLinMasterDynamic", "--registry-uri", "silkit://registry:8500",
+              "--name", "LinMasterDynamic", "--network", "LIN2"]
+
+  lin-slave-dynamic:
+    <<: *participant
+    command: ["SilKitDemoLinSlaveDynamic", "--registry-uri", "silkit://registry:8500",
+              "--name", "LinSlaveDynamic", "--network", "LIN2"]
+
+  publisher:
+    <<: *participant
+    command: ["SilKitDemoPublisher", "--registry-uri", "silkit://registry:8500"]
+
+  subscriber:
+    <<: *participant
+    command: ["SilKitDemoSubscriber", "--registry-uri", "silkit://registry:8500"]
+
+  rpc-server:
+    <<: *participant
+    command: ["SilKitDemoRpcServer", "--registry-uri", "silkit://registry:8500"]
+
+  rpc-client:
+    <<: *participant
+    command: ["SilKitDemoRpcClient", "--registry-uri", "silkit://registry:8500"]

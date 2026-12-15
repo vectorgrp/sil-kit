@@ -1,0 +1,11 @@
+# Build trees and editor state, kept out of Docker builds from the repository
+# root, e.g., the source target of Demos/docker/Dockerfile.
+.git
+.vs
+.vscode
+.idea
+out
+build*
+_build*
+install*
+_install*

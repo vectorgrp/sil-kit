@@ -55,3 +55,10 @@
   E.g., between a local host, a virtual machine, a remote network, etc.
 
 
+.. Containers
+
+.. |DemoAbstractDocker| replace::
+  The communication demos, except FlexRay, in one simulation with the registry, the system controller and each participant in its own container, run with Docker Compose.
+  The image takes SIL Kit from a release package or another package, or builds it from the sources.
+
+
