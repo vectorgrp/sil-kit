@@ -83,7 +83,10 @@ jobs:
             for entry in "${expected[@]}"; do
               service=${entry%%|*}
               line=${entry#*|}
-              if ! docker compose logs "$service" | grep -q "$line"; then
+              # Not piped: grep -q stops reading at the first match, and with
+              # pipefail the writer's broken pipe would fail the check.
+              logs=$(docker compose logs --no-color "$service")
+              if ! grep -q "$line" <<< "$logs"; then
                 missing+=("$service")
               fi
             done
