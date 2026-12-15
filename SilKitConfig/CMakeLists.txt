@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: MIT
 
 # SilKitConfig: header-only YAML/JSON (de)serialization on top of the bundled rapidyaml.
-# It does not depend on SIL Kit, is not installed and is not exported from the SIL Kit library.
+# It does not depend on SIL Kit. The SilKit-Source package ships this folder; the binary package
+# installs none of its headers and exports no target for it.
 # Other projects can copy this folder and add it with add_subdirectory().
 
 # A project that adds both its own copy and the SIL Kit tree gets the first one added.

@@ -72,7 +72,8 @@ if (TARGET ${SILKIT_THIRD_PARTY_ASIO})
     )
 endif()
 
-# Header-only YAML/JSON (de)serialization with the bundled rapidyaml. Not installed, not exported.
+# Header-only YAML/JSON (de)serialization with the bundled rapidyaml. Only needed to build SIL Kit,
+# so it stays out of the exported targets.
 target_link_libraries(I_SilKit
     INTERFACE $<BUILD_INTERFACE:SilKitConfig>
 )

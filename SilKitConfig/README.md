@@ -16,12 +16,14 @@ SIL Kit uses it for its configuration files. It doesn't depend on SIL Kit:
 - Namespace `SilKitConfig`. Errors are reported as `SilKitConfig::YamlError`.
 - rapidyaml is bundled in `ThirdParty/rapidyaml`. Its license is at the top of
   `rapidyaml.hpp`.
-- It is not installed or exported by SIL Kit, and its symbols don't leak out of
-  the SIL Kit library.
+- The `SilKit-Source` folder of a SIL Kit release package contains it. The
+  binary package installs none of its headers and exports no target for it,
+  and its symbols don't leak out of the SIL Kit library.
 
 ## CMake usage
 
-Copy this folder into your project, then:
+Copy this folder into your project, from a SIL Kit checkout or from the
+`SilKit-Source` folder of a release package, then:
 
 ```cmake
 add_subdirectory(SilKitConfig)
