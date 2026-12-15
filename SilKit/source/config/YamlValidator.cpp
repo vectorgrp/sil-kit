@@ -16,6 +16,7 @@
 #include "rapidyaml.hpp"
 
 #include "config/YamlParser.hpp" // ParserContext
+#include "SilKitConfig/YamlParserUtils.hpp"
 
 namespace {
 
@@ -633,7 +634,7 @@ bool ValidateWithSchema(const std::string& yamlString, std::ostream& warnings)
 
         auto root = tree.crootref();
 
-        VSilKit::EnsureSingleDocument(root);
+        SilKitConfig::EnsureSingleDocument(root);
 
         if (root.is_doc() && (root.is_map() || root.is_seq()))
         {

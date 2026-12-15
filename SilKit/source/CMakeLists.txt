@@ -72,13 +72,11 @@ if (TARGET ${SILKIT_THIRD_PARTY_ASIO})
     )
 endif()
 
-if (TARGET rapidyaml)
-    message(STATUS "SIL Kit: Third-Party Library: rapidyaml")
-
-    target_link_libraries(I_SilKit
-        INTERFACE $<BUILD_INTERFACE:rapidyaml>
-    )
-endif()
+# Header-only YAML/JSON (de)serialization with the bundled rapidyaml. Only needed to build SIL Kit,
+# so it stays out of the exported targets.
+target_link_libraries(I_SilKit
+    INTERFACE $<BUILD_INTERFACE:SilKitConfig>
+)
 
 
 add_library(O_SilKit_CreateParticipantImpl OBJECT

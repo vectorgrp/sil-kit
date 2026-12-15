@@ -20,7 +20,7 @@
      - 0.2.6
      - MIT
    * - debugbreak
-     - 2025-06-25T08:30:32Z
+     - 2026-12-15T11:17:15Z
      - BSD-2-Clause
    * - fast_float
      - 8.0.0
@@ -35,7 +35,7 @@
      - release-1.12.1
      - BSD-3-Clause
    * - inplace_function
-     - 2025-06-25T08:30:32Z
+     - 2026-12-15T11:17:15Z
      - BSL-1.0
    * - `jQuery <https://jquery.com>`__
      - 3.6.0
@@ -47,7 +47,7 @@
      - 0.9.0
      - MIT
    * - rng
-     - 2025-06-25T08:30:32Z
+     - 2026-12-15T11:17:15Z
      - MIT
    * - `Roboto Slab <https://fonts.google.com/specimen/Roboto+Slab>`__
      - 1.100263

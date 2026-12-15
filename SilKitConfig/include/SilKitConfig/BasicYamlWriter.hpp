@@ -1,11 +1,8 @@
-#pragma once
 // SPDX-FileCopyrightText: 2025 Vector Informatik GmbH
 //
 // SPDX-License-Identifier: MIT
 
-// Generic ryml tree-writing machinery, split out of YamlWriter.hpp so that consumers which only
-// need the CRTP base (e.g. the dashboard JSON writer) do not have to pull in the whole of
-// ParticipantConfiguration.hpp.
+#pragma once
 
 #include <optional>
 #include <sstream>
@@ -14,9 +11,9 @@
 
 #include "rapidyaml.hpp"
 
-#include "silkit/participant/exception.hpp"
+#include "SilKitConfig/YamlError.hpp"
 
-namespace VSilKit {
+namespace SilKitConfig {
 
 template <typename Impl>
 struct BasicYamlWriter
@@ -70,7 +67,7 @@ public:
     {
         if (!node.is_map())
         {
-            throw SilKit::ConfigurationError("Parse error: trying to access child of something not a map");
+            throw YamlError("Parse error: trying to access child of something not a map");
         }
 
         auto writer = MakeImpl(node.append_child() << ryml::key(name));
@@ -100,13 +97,13 @@ protected:
         node |= ryml::MAP;
     }
 
-    auto MakeConfigurationError(const char* message) const -> SilKit::ConfigurationError
+    auto MakeError(const char* message) const -> YamlError
     {
         std::ostringstream s;
 
         s << "error writing configuration: " << message;
 
-        return SilKit::ConfigurationError{s.str()};
+        return YamlError{s.str()};
     }
 
 protected:
@@ -127,4 +124,4 @@ private:
     }
 };
 
-} // namespace VSilKit
+} // namespace SilKitConfig

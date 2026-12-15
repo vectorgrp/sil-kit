@@ -8,7 +8,7 @@
 #include <optional>
 #include <string>
 
-#include "config/YamlParserUtils.hpp"
+#include "SilKitConfig/YamlParserUtils.hpp"
 
 #include "dashboard/json/DashboardJsonWriter.hpp"
 
@@ -19,7 +19,7 @@ namespace Dashboard {
 template <typename T>
 auto ToJson(const T& dto) -> std::string
 {
-    ryml::Tree tree{VSilKit::GetRapidyamlCallbacks()};
+    ryml::Tree tree{SilKitConfig::GetRapidyamlCallbacks()};
     DashboardJsonWriter writer{tree.rootref()};
     writer.Write(dto);
     return ryml::emitrs_json<std::string>(tree);

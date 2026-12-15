@@ -16,7 +16,7 @@ auto ParseSimulationCreationResponse(const std::string& body) -> std::optional<u
 
     try
     {
-        ryml::Tree tree{VSilKit::GetRapidyamlCallbacks()};
+        ryml::Tree tree{SilKitConfig::GetRapidyamlCallbacks()};
         ryml::parse_json_in_arena(ryml::to_csubstr(body), &tree);
 
         const auto root = tree.crootref();

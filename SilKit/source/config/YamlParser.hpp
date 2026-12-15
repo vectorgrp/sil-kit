@@ -5,81 +5,62 @@
 
 #include <string>
 
+#include "silkit/participant/exception.hpp"
+
 #include "config/YamlReader.hpp"
 #include "config/YamlWriter.hpp"
-#include "config/YamlParserUtils.hpp"
+
+#include "SilKitConfig/YamlSerdes.hpp"
 
 #include "rapidyaml.hpp"
-
 
 namespace SilKit {
 namespace Config {
 
 //////////////////////////////////////////////////////////////////////
 // Configuration Parsing
+//
+// The SilKitConfig serdes templates with SIL Kit's reader and writer as defaults. Errors from
+// SilKitConfig are rethrown as SilKit::ConfigurationError, the exception SIL Kit's API documents.
 //////////////////////////////////////////////////////////////////////
 
 template <typename T, typename R = VSilKit::YamlReader>
 auto Deserialize(const std::string& input) -> T
 {
-    if (input.empty())
-    {
-        return {};
-    }
-
-    const auto rapidyamlCallbacks = VSilKit::GetRapidyamlCallbacks();
-
-    ryml::ParserOptions options{};
-    options.locations(true);
-
-    ryml::EventHandlerTree eventHandler{};
-    auto parser = ryml::Parser(&eventHandler, options);
-    parser.reserve_locations(100u);
-    auto&& cinput = ryml::to_csubstr(input);
     try
     {
-        auto tree = ryml::parse_in_arena(&parser, cinput);
-
-        // Install the error-handling callbacks. This will nicely format errors and throw an exception.
-        tree.callbacks(rapidyamlCallbacks);
-
-        // Extract a reference to the root node of the document tree.
-        auto root = tree.crootref();
-
-        VSilKit::EnsureSingleDocument(root);
-
-        R reader{parser, root};
-        T result{};
-        reader.Read(result);
-        return result;
+        return SilKitConfig::Deserialize<T, R>(input);
     }
-    catch (const std::exception& ex)
+    catch (const SilKitConfig::YamlError& ex)
     {
         throw SilKit::ConfigurationError{ex.what()};
     }
-    catch (...)
-    {
-        throw;
-    }
 }
-
 
 template <typename T, typename W = VSilKit::YamlWriter>
 auto Serialize(const T& input) -> std::string
 {
-    ryml::Tree t;
-    W writer{t.rootref()};
-    writer.Write(input);
-    return ryml::emitrs_yaml<std::string>(t);
+    try
+    {
+        return SilKitConfig::Serialize<T, W>(input);
+    }
+    catch (const SilKitConfig::YamlError& ex)
+    {
+        throw SilKit::ConfigurationError{ex.what()};
+    }
 }
 
 template <typename T, typename W = VSilKit::YamlWriter>
 auto SerializeAsJson(const T& input) -> std::string
 {
-    ryml::Tree t;
-    W writer{t.rootref()};
-    writer.Write(input);
-    return ryml::emitrs_json<std::string>(t);
+    try
+    {
+        return SilKitConfig::SerializeAsJson<T, W>(input);
+    }
+    catch (const SilKitConfig::YamlError& ex)
+    {
+        throw SilKit::ConfigurationError{ex.what()};
+    }
 }
 
 } // namespace Config

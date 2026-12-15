@@ -121,6 +121,9 @@ set(SILKIT_SYMBOLS_DIR "${SILKIT_SYMBOLS_DIR_BASE}/${SILKIT_SYMBOLS_DIR_NAME}")
 add_subdirectory(ThirdParty)
 silkit_add_third_party_packages()
 
+# Builds the bundled rapidyaml, so it is added before the warning options, like ThirdParty
+add_subdirectory(SilKitConfig)
+
 # Globally set the warning compile options AFTER including ThirdParty
 silkit_enable_warnings(${SILKIT_WARNINGS_AS_ERRORS})
 
@@ -159,6 +162,7 @@ if(SILKIT_INSTALL_SOURCE)
             ${CMAKE_CURRENT_SOURCE_DIR}/cmake
             ${CMAKE_CURRENT_SOURCE_DIR}/Demos
             ${CMAKE_CURRENT_SOURCE_DIR}/SilKit
+            ${CMAKE_CURRENT_SOURCE_DIR}/SilKitConfig
             ${CMAKE_CURRENT_SOURCE_DIR}/Utilities
         DESTINATION ${INSTALL_SOURCE_DIR}
         COMPONENT source

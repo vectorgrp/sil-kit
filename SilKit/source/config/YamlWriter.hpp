@@ -12,12 +12,12 @@
 
 #include "rapidyaml.hpp"
 
-#include "config/BasicYamlWriter.hpp"
+#include "SilKitConfig/BasicYamlWriter.hpp"
 #include "config/ParticipantConfiguration.hpp"
 
 namespace VSilKit {
 
-struct YamlWriter : BasicYamlWriter<YamlWriter>
+struct YamlWriter : SilKitConfig::BasicYamlWriter<YamlWriter>
 {
     using BasicYamlWriter::BasicYamlWriter;
     using BasicYamlWriter::OptionalWrite;

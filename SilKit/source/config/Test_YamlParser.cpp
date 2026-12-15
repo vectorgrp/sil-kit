@@ -807,4 +807,52 @@ LinControllers:
     EXPECT_EQ(config.linControllers.at(0).name, "LIN1");
 }
 
+TEST_F(Test_YamlParser, yaml_throw_on_syntax_error)
+{
+    // A parse error goes through SilKitConfig's error callbacks: a ConfigurationError that names the
+    // position, not rapidyaml's default handler.
+    try
+    {
+        auto&& cfg = Deserialize<ParticipantConfiguration>("Logging: [");
+        (void)cfg;
+        FAIL() << "expected a SilKit::ConfigurationError";
+    }
+    catch (const SilKit::ConfigurationError& ex)
+    {
+        EXPECT_THAT(ex.what(), testing::HasSubstr("line 1 column"));
+    }
+}
+
+struct Nesting
+{
+    unsigned depth{};
+};
+
+struct NestingWriter : SilKitConfig::BasicYamlWriter<NestingWriter>
+{
+    using BasicYamlWriter::BasicYamlWriter;
+    using BasicYamlWriter::Write;
+
+    void Write(const Nesting& nesting)
+    {
+        MakeMap();
+        if (nesting.depth == 0)
+        {
+            return;
+        }
+        auto child = MakeImpl(node.append_child() << ryml::key("Nested"));
+        child.Write(Nesting{nesting.depth - 1});
+    }
+};
+
+TEST_F(Test_YamlParser, yaml_throw_on_emitter_error)
+{
+    // rapidyaml's emitter refuses trees deeper than its limit; the error is a ConfigurationError.
+    EXPECT_THAT((Serialize<Nesting, NestingWriter>(Nesting{2})), testing::HasSubstr("Nested:"));
+
+    const auto tooDeep = Nesting{2 * ryml::EmitOptions::max_depth_default};
+    EXPECT_THROW((Serialize<Nesting, NestingWriter>(tooDeep)), SilKit::ConfigurationError);
+    EXPECT_THROW((SerializeAsJson<Nesting, NestingWriter>(tooDeep)), SilKit::ConfigurationError);
+}
+
 } // anonymous namespace

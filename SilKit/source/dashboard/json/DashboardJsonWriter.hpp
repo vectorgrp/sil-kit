@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-#include "config/BasicYamlWriter.hpp"
+#include "SilKitConfig/BasicYamlWriter.hpp"
 
 #include "dashboard/dto/BulkUpdateDto.hpp"
 #include "dashboard/dto/MetricsDto.hpp"
@@ -29,7 +29,7 @@ namespace Dashboard {
  *  - a zero-length scalar emits `null` when its backing pointer is null and `""` when VALQUO is
  *    set, which is how unset-versus-empty is expressed.
  */
-struct DashboardJsonWriter : VSilKit::BasicYamlWriter<DashboardJsonWriter>
+struct DashboardJsonWriter : SilKitConfig::BasicYamlWriter<DashboardJsonWriter>
 {
     using BasicYamlWriter::BasicYamlWriter;
     using BasicYamlWriter::Write; // generic scalars and std::vector<T>
