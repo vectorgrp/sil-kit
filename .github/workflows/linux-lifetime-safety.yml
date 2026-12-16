@@ -21,7 +21,7 @@ env:
   # Only the permissive group: it reports nothing on main. The strict group and the
   # invalidation check warn about correct code, such as a raw pointer taken from a
   # unique_ptr before the unique_ptr is moved into its container.
-  LIFETIME_FLAGS: "-Wlifetime-safety-permissive"
+  LIFETIME_FLAGS: "-Wlifetime-safety -Wno-lifetime-safety-invalidation"
   # false: the job only reports. true: it fails on a warning in SIL Kit code.
   LIFETIME_GATE: false
 
