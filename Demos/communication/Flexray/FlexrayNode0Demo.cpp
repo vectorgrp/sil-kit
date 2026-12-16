@@ -16,17 +16,30 @@ public:
 private:
     std::unique_ptr<FlexrayDemoCommon::FlexrayNode> _flexrayNode;
     std::string _networkName = "PowerTrain1";
+    bool _noWakeup = false;
+    bool _noTxBuffers = false;
 
     void AddCommandLineArgs() override
     {
         GetCommandLineParser()->Add<CommandlineParser::Option>(
             "network", "N", _networkName, "-N, --network <name>",
             std::vector<std::string>{"Name of the Flexray network to use.", "Defaults to '" + _networkName + "'."});
+        GetCommandLineParser()->Add<CommandlineParser::Flag>(
+            "no-wakeup", "W", "-W, --no-wakeup",
+            std::vector<std::string>{"Do not send a wakeup pattern before startup.",
+                                     "In POC state Ready, allow coldstart and run directly."});
+        GetCommandLineParser()->Add<CommandlineParser::Flag>(
+            "no-tx-buffers", "T", "-T, --no-tx-buffers",
+            std::vector<std::string>{"Configure no Tx buffers and send no payload; the key slot is still sent.",
+                                     "Tx buffers from the participant configuration get no payload either.",
+                                     "Use it for a coldstart helper, see the documentation."});
     }
 
     void EvaluateCommandLineArgs() override
     {
         _networkName = GetCommandLineParser()->Get<CommandlineParser::Option>("network").Value();
+        _noWakeup = GetCommandLineParser()->Get<CommandlineParser::Flag>("no-wakeup").Value();
+        _noTxBuffers = GetCommandLineParser()->Get<CommandlineParser::Flag>("no-tx-buffers").Value();
     }
 
     void CreateControllers() override
@@ -61,13 +74,16 @@ private:
             cfg.slotId = 42;
             bufferConfigs.push_back(cfg);
         }
-        config.bufferConfigs = bufferConfigs;
+        if (!_noTxBuffers)
+        {
+            config.bufferConfigs = bufferConfigs;
+        }
 
         // The specific keyslotID for this node
         config.nodeParams.pKeySlotId = 40;
 
-        _flexrayNode =
-            std::make_unique<FlexrayDemoCommon::FlexrayNode>(flexrayController, std::move(config), GetLogger());
+        _flexrayNode = std::make_unique<FlexrayDemoCommon::FlexrayNode>(flexrayController, std::move(config),
+                                                                        GetLogger(), !_noWakeup);
     }
 
     void InitControllers() override

@@ -17,13 +17,15 @@ namespace FlexrayDemoCommon {
 class FlexrayNode
 {
 public:
-    FlexrayNode(IFlexrayController* controller, FlexrayControllerConfig config, ILogger* logger)
+    FlexrayNode(IFlexrayController* controller, FlexrayControllerConfig config, ILogger* logger,
+                bool performWakeup = true)
         : _flexrayController{controller}
         , _controllerConfig{std::move(config)}
         , _logger{logger}
     {
         _lastPocStatus.state = FlexrayPocState::DefaultConfig;
-        _busState = FlexrayNode::MasterState::PerformWakeup;
+        // Without a wakeup, POC state Ready leads straight to AllowColdstart() and Run().
+        _busState = performWakeup ? MasterState::PerformWakeup : MasterState::WakeupDone;
 
         _flexrayController->AddFrameHandler([this](IFlexrayController* /*ctrl*/, FlexrayFrameEvent ev) {
             std::stringstream ss;
@@ -155,6 +157,9 @@ private:
 
     void SwapChannels()
     {
+        if (_controllerConfig.bufferConfigs.empty())
+            return;
+
         std::stringstream ss;
         ss << "Reconfiguring TxBuffers: Swapping FlexrayChannel::A and FlexrayChannel::B";
         _logger->Info(ss.str());

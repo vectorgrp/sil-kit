@@ -1,0 +1,77 @@
+Description: FlexRay coldstart helper for SilKitDemoFlexrayNode0 (run with --no-wakeup --no-tx-buffers)
+Logging:
+  Sinks:
+    - Type: Stdout
+      Level: Info
+FlexrayControllers:
+  # The controller that SilKitDemoFlexrayNode0 creates.
+  - Name: FlexrayController1
+    # Takes precedence over --network.
+    Network: PowerTrain1
+    # The values of the demo's cluster. Replace them with your cluster's values:
+    # they must be identical on every node. All keys are required.
+    ClusterParameters:
+      gColdstartAttempts: 8
+      gCycleCountMax: 63
+      gdActionPointOffset: 2
+      gdDynamicSlotIdlePhase: 1
+      gdMiniSlot: 5
+      gdMiniSlotActionPointOffset: 2
+      gdStaticSlot: 31
+      gdSymbolWindow: 0
+      gdSymbolWindowActionPointOffset: 1
+      gdTSSTransmitter: 9
+      gdWakeupTxActive: 60
+      gdWakeupTxIdle: 180
+      gListenNoise: 2
+      gMacroPerCycle: 3636
+      gMaxWithoutClockCorrectionFatal: 2
+      gMaxWithoutClockCorrectionPassive: 2
+      gNumberOfMiniSlots: 291
+      gNumberOfStaticSlots: 70
+      gPayloadLengthStatic: 13
+      gSyncFrameIDCountMax: 15
+    # All keys are required, except pTwoKeySlotMode and pSecondKeySlotId.
+    NodeParameters:
+      # The helper's role: a coldstart node, which is always a sync node as well.
+      # The key slot must be a static slot that no other node and no Tx buffer uses.
+      pKeySlotId: 20
+      pKeySlotUsedForStartup: 1
+      pKeySlotUsedForSync: 1
+      pKeySlotOnlyEnabled: 0
+      # If no other node starts the cluster, send startup frames in a second key slot too:
+      # the helper then counts as two coldstart nodes. Set pTwoKeySlotMode: 1, set
+      # pSecondKeySlotId to a second free static slot, and add a Tx buffer for that slot
+      # (TxBufferConfigurations below).
+      pTwoKeySlotMode: 0
+      pSecondKeySlotId: 0
+      # The node's channels and timing. Take them from your cluster description.
+      pChannels: AB
+      pWakeupChannel: A
+      pWakeupPattern: 33
+      pAllowHaltDueToClock: 1
+      pAllowPassiveToActive: 0
+      pClusterDriftDamping: 2
+      pdAcceptedStartupRange: 212
+      pdListenTimeout: 400162
+      pLatestTx: 249
+      pMacroInitialOffsetA: 3
+      pMacroInitialOffsetB: 3
+      pMicroInitialOffsetA: 6
+      pMicroInitialOffsetB: 6
+      pMicroPerCycle: 200000
+      pOffsetCorrectionOut: 127
+      pOffsetCorrectionStart: 3632
+      pRateCorrectionOut: 81
+      pdMicrotick: 25ns
+      pSamplesPerMicrotick: 2
+    # Two-key-slot mode only: the Network Simulator sends the first key slot without a
+    # Tx buffer, but the second key slot needs one.
+    # TxBufferConfigurations:
+    #   - channels: AB
+    #     slotId: 21
+    #     offset: 0
+    #     repetition: 1
+    #     PPindicator: false
+    #     headerCrc: 0
+    #     transmissionMode: Continuous
