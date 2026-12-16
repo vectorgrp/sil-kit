@@ -8,6 +8,7 @@
 #include "silkit/capi/NetworkSimulator.h"
 #include "silkit/services/datatypes.hpp"
 #include "silkit/services/can/CanDatatypes.hpp"
+#include "silkit/experimental/services/can/CanDatatypesExtensions.hpp"
 #include "silkit/services/flexray/FlexrayDatatypes.hpp"
 #include "silkit/services/ethernet/EthernetDatatypes.hpp"
 #include "silkit/services/lin/LinDatatypes.hpp"
@@ -39,6 +40,8 @@ struct CanFrameRequest
 {
     SilKit::Services::Can::CanFrame frame; //!< The incoming CAN Frame
     void* userContext;                     //!< Optional pointer provided by user when sending the frame
+    //! The options of the transmit request, cf. SilKit::Experimental::Services::Can::SendFrame
+    SilKit::Experimental::Services::Can::CanTransmitOptions transmitOptions{};
 };
 struct CanConfigureBaudrate
 {
@@ -48,6 +51,13 @@ struct CanConfigureBaudrate
     uint32_t
         xlBaudRate; //!< Specifies the data segment baud rate of the controller in bps for CAN XL (range 0..16000000).
 };
+//! A request of a controller to transmit an error frame, cf. SilKit::Experimental::Services::Can::SendErrorFrame
+struct CanErrorFrameRequest
+{
+    SilKit::Experimental::Services::Can::CanErrorFrameRequest errorFrame; //!< The requested error frame
+    void* userContext; //!< Optional pointer provided by user when requesting the error frame
+};
+
 struct CanControllerMode
 {
     SilKit_Experimental_NetSim_CanControllerModeFlags

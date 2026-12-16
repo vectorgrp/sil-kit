@@ -18,6 +18,9 @@ public:
     void OnSetBaudrate(const SilKit::Experimental::NetworkSimulation::Can::CanConfigureBaudrate& msg) override;
     void OnFrameRequest(const SilKit::Experimental::NetworkSimulation::Can::CanFrameRequest& msg) override;
     void OnSetControllerMode(const SilKit::Experimental::NetworkSimulation::Can::CanControllerMode& msg) override;
+    void OnSetTransmitQueueConfiguration(
+        const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& msg) override;
+    void OnErrorFrameRequest(const SilKit::Experimental::NetworkSimulation::Can::CanErrorFrameRequest& msg) override;
 
 private:
     MySimulatedNetwork* _mySimulatedNetwork;

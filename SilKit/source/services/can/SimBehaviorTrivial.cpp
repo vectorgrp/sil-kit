@@ -38,6 +38,53 @@ auto SimBehaviorTrivial::AllowReception(const Core::IServiceEndpoint* /*from*/) 
 
 void SimBehaviorTrivial::SendMsg(CanConfigureBaudrate&& /*baudRate*/) {}
 
+void SimBehaviorTrivial::SendMsg(CanConfigureTransmitQueue&& /*transmitQueueConfiguration*/)
+{
+    // The transmit queue is only modeled by a network simulator
+    _participant->GetLoggerInternal()
+        ->MakeMessage(SilKit::Services::Logging::Level::Debug, TopicOf(*this))
+        .SetMessage("The transmit queue configuration has no effect without a network simulator.")
+        .Dispatch();
+}
+
+void SimBehaviorTrivial::SendMsg(WireCanErrorFrameRequest&& errorFrameRequest)
+{
+    if (_parentController->GetState() != CanControllerState::Started)
+    {
+        _participant->GetLoggerInternal()
+            ->MakeMessage(SilKit::Services::Logging::Level::Warn, TopicOf(*this))
+            .SetMessage("SendErrorFrame is called although can controller is not in state CanController::Started.")
+            .Dispatch();
+        return;
+    }
+
+    const auto now = _timeProvider->Now();
+
+    // There is no bus and no frame the error could belong to: the error frame is delivered as requested
+    WireCanErrorFrameEvent errorFrameEvent{};
+    errorFrameEvent.timestamp = now;
+    errorFrameEvent.errorType = errorFrameRequest.errorFrame.errorType;
+    errorFrameEvent.errorBitPosition = errorFrameRequest.errorFrame.errorBitPosition;
+    errorFrameEvent.errorBitsDominant = errorFrameRequest.errorFrame.errorBitsDominant;
+    errorFrameEvent.errorBitsRecessive = errorFrameRequest.errorFrame.errorBitsRecessive;
+    errorFrameEvent.errorSide = errorFrameRequest.errorFrame.errorSide;
+
+    // Send to others as RX
+    errorFrameEvent.direction = TransmitDirection::RX;
+    _participant->SendMsg(_parentServiceEndpoint, errorFrameEvent);
+
+    // Self delivery as TX
+    errorFrameEvent.direction = TransmitDirection::TX;
+    ReceiveMsg(errorFrameEvent);
+
+    // Self acknowledge
+    WireCanErrorFrameTransmitEvent ack{};
+    ack.timestamp = now;
+    ack.status = CanTransmitStatus::Transmitted;
+    ack.userContext = errorFrameRequest.userContext;
+    ReceiveMsg(ack);
+}
+
 void SimBehaviorTrivial::SendMsg(CanSetControllerMode&& mode)
 {
     CanControllerStatus newStatus{};
@@ -52,16 +99,16 @@ void SimBehaviorTrivial::SendMsg(WireCanFrameEvent&& canFrameEvent)
     if (_parentController->GetState() == CanControllerState::Started)
     {
         auto now = _timeProvider->Now();
-        WireCanFrameEvent canFrameEventCpy = canFrameEvent;
-        canFrameEventCpy.timestamp = now;
+        // The event is ours (rvalue): reuse it instead of copying it, which would also copy the data field's reference
+        canFrameEvent.timestamp = now;
 
         // Send to others as RX
-        canFrameEventCpy.direction = TransmitDirection::RX;
-        _participant->SendMsg(_parentServiceEndpoint, canFrameEventCpy);
+        canFrameEvent.direction = TransmitDirection::RX;
+        _participant->SendMsg(_parentServiceEndpoint, canFrameEvent);
 
         // Self delivery as TX (handles TX tracing)
-        canFrameEventCpy.direction = TransmitDirection::TX;
-        ReceiveMsg(canFrameEventCpy);
+        canFrameEvent.direction = TransmitDirection::TX;
+        ReceiveMsg(canFrameEvent);
 
         // Self acknowledge
         CanFrameTransmitEvent ack{};

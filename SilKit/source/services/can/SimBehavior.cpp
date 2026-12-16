@@ -45,6 +45,16 @@ void SimBehavior::SendMsg(WireCanFrameEvent&& msg)
     SendMsgImpl(std::move(msg));
 }
 
+void SimBehavior::SendMsg(CanConfigureTransmitQueue&& msg)
+{
+    SendMsgImpl(std::move(msg));
+}
+
+void SimBehavior::SendMsg(WireCanErrorFrameRequest&& msg)
+{
+    SendMsgImpl(std::move(msg));
+}
+
 void SimBehavior::SetDetailedBehavior(const Core::ServiceDescriptor& simulatedLink)
 {
     _detailed.SetSimulatedLink(simulatedLink);

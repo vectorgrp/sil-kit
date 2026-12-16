@@ -131,7 +131,107 @@ MATCHER_P(NetSimCanFrameRequestMatcher, controlMsg, "")
         return false;
     }
 
+    const uint32_t cMaxTransmitAttempts =
+        cFrameRequest.transmitOptions != nullptr ? cFrameRequest.transmitOptions->maxTransmitAttempts : 0;
+    if (cppFrameRequest.transmitOptions.maxTransmitAttempts != cMaxTransmitAttempts)
+    {
+        return false;
+    }
+
     return CompareCanFrame(cppFrameRequest.frame, cFrameRequest.frame);
+}
+
+MATCHER_P(CanTransmitQueueConfigurationMatcher, controlMsg, "")
+{
+    *result_listener << "Matches SilKit_Experimental_CanTransmitQueueConfiguration (controlMsg, C-API) to "
+                        "SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration (arg, Cpp API)";
+    const SilKit_Experimental_CanTransmitQueueConfiguration cConfiguration = controlMsg;
+    const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration cppConfiguration = arg;
+
+    return static_cast<SilKit_Experimental_CanTransmitQueueMode>(cppConfiguration.mode) == cConfiguration.mode
+           && cppConfiguration.limit == cConfiguration.limit;
+}
+
+MATCHER_P(CanErrorFrameEventMatcher, controlEvent, "")
+{
+    *result_listener << "Matches SilKit_Experimental_CanErrorFrameEvent (arg, C-API) to "
+                        "SilKit::Experimental::Services::Can::CanErrorFrameEvent (controlEvent Cpp API)";
+    const SilKit::Experimental::Services::Can::CanErrorFrameEvent cppEvent = controlEvent;
+    const auto* header = (SilKit_StructHeader*)arg;
+    if (SK_ID_GET_DATATYPE(header->version) != SilKit_Experimental_CanErrorFrameEvent_DATATYPE_ID)
+    {
+        return false;
+    }
+    const auto* cEvent = (SilKit_Experimental_CanErrorFrameEvent*)arg;
+
+    return static_cast<uint64_t>(cppEvent.timestamp.count()) == cEvent->timestamp
+           && static_cast<SilKit_Experimental_CanErrorType>(cppEvent.errorType) == cEvent->errorType
+           && static_cast<SilKit_Direction>(cppEvent.direction) == cEvent->direction
+           && cppEvent.errorBitPosition == cEvent->errorBitPosition
+           && cppEvent.errorBitsDominant == cEvent->errorBitsDominant
+           && cppEvent.errorBitsRecessive == cEvent->errorBitsRecessive
+           && static_cast<SilKit_Experimental_CanErrorSide>(cppEvent.errorSide) == cEvent->errorSide
+           && cEvent->affectedFrame != nullptr && CompareCanFrame(cppEvent.affectedFrame, cEvent->affectedFrame);
+}
+
+MATCHER_P(CanFrameEventWithChecksumsMatcher, controlEvent, "")
+{
+    *result_listener << "Matches SilKit_Experimental_CanFrameEventWithChecksums (arg, C-API) to "
+                        "SilKit::Experimental::Services::Can::CanFrameEventWithChecksums (controlEvent Cpp API)";
+    const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums cppEvent = controlEvent;
+    const auto* header = (SilKit_StructHeader*)arg;
+    if (SK_ID_GET_DATATYPE(header->version) != SilKit_Experimental_CanFrameEventWithChecksums_DATATYPE_ID)
+    {
+        return false;
+    }
+    const auto* cEvent = (SilKit_Experimental_CanFrameEventWithChecksums*)arg;
+    if (cEvent->frameEvent == nullptr)
+    {
+        return false;
+    }
+
+    return static_cast<uint64_t>(cppEvent.frameEvent.timestamp.count()) == cEvent->frameEvent->timestamp
+           && (SilKit_Direction)cppEvent.frameEvent.direction == cEvent->frameEvent->direction
+           && CompareCanFrame(cppEvent.frameEvent.frame, cEvent->frameEvent->frame)
+           && cppEvent.checksums.crc == cEvent->crc && cppEvent.checksums.pcrc == cEvent->pcrc
+           && cppEvent.checksums.sbc == cEvent->sbc && cppEvent.checksums.sbcParity == cEvent->sbcParity
+           && cppEvent.checksums.fcp == cEvent->fcp && cppEvent.checksums.validFields == cEvent->validFields;
+}
+
+MATCHER_P(CanErrorFrameTransmitEventMatcher, controlEvent, "")
+{
+    *result_listener << "Matches SilKit_Experimental_CanErrorFrameTransmitEvent (arg, C-API) to "
+                        "SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent (controlEvent Cpp API)";
+    const SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent cppEvent = controlEvent;
+    const auto* header = (SilKit_StructHeader*)arg;
+    if (SK_ID_GET_DATATYPE(header->version) != SilKit_Experimental_CanErrorFrameTransmitEvent_DATATYPE_ID)
+    {
+        return false;
+    }
+    const auto* cEvent = (SilKit_Experimental_CanErrorFrameTransmitEvent*)arg;
+
+    return static_cast<uint64_t>(cppEvent.timestamp.count()) == cEvent->timestamp
+           && static_cast<SilKit_CanTransmitStatus>(cppEvent.status) == cEvent->status
+           && cppEvent.userContext == cEvent->userContext;
+}
+
+MATCHER_P(CanErrorCountersChangeEventMatcher, controlEvent, "")
+{
+    *result_listener << "Matches SilKit_Experimental_CanErrorCountersChangeEvent (arg, C-API) to "
+                        "SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent (controlEvent Cpp API)";
+    const SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent cppEvent = controlEvent;
+    const auto* header = (SilKit_StructHeader*)arg;
+    if (SK_ID_GET_DATATYPE(header->version) != SilKit_Experimental_CanErrorCountersChangeEvent_DATATYPE_ID)
+    {
+        return false;
+    }
+    const auto* cEvent = (SilKit_Experimental_CanErrorCountersChangeEvent*)arg;
+
+    return static_cast<uint64_t>(cppEvent.timestamp.count()) == cEvent->timestamp
+           && cppEvent.transmitErrorCount == cEvent->transmitErrorCount
+           && cppEvent.receiveErrorCount == cEvent->receiveErrorCount
+           && cppEvent.lastTransmitErrorCount == cEvent->lastTransmitErrorCount
+           && cppEvent.lastReceiveErrorCount == cEvent->lastReceiveErrorCount;
 }
 
 MATCHER_P(NetSimCanConfigureBaudrateMatcher, controlMsg, "")
@@ -672,6 +772,10 @@ public:
                 (override));
     MOCK_METHOD(void, OnSetControllerMode, (const SilKit::Experimental::NetworkSimulation::Can::CanControllerMode& msg),
                 (override));
+    MOCK_METHOD(void, OnSetTransmitQueueConfiguration,
+                (const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& msg), (override));
+    MOCK_METHOD(void, OnErrorFrameRequest,
+                (const SilKit::Experimental::NetworkSimulation::Can::CanErrorFrameRequest& msg), (override));
 };
 
 class MockSimulatedEthernetController
@@ -787,6 +891,17 @@ TEST_F(Test_HourglassNetSim, SilKit_Experimental_SimulatedCanControllerFunctions
         .Times(1);
     functions->OnFrameRequest(simulatedController, &cCanFrameRequest);
 
+    // OnFrameRequest with transmit options
+    SilKit_Experimental_CanTransmitOptions cTransmitOptions;
+    SilKit_Struct_Init(SilKit_Experimental_CanTransmitOptions, cTransmitOptions);
+    cTransmitOptions.maxTransmitAttempts = 1;
+    cCanFrameRequest.transmitOptions = &cTransmitOptions;
+
+    EXPECT_CALL(testSimulatedNetwork.testSimulatedController,
+                OnFrameRequest(NetSimCanFrameRequestMatcher(cCanFrameRequest)))
+        .Times(1);
+    functions->OnFrameRequest(simulatedController, &cCanFrameRequest);
+
     // ----------------------------
     // OnSetBaudrate
     // --------------------------
@@ -816,6 +931,55 @@ TEST_F(Test_HourglassNetSim, SilKit_Experimental_SimulatedCanControllerFunctions
                 OnSetControllerMode(NetSimCanControllerModeMatcher(cCanControllerMode)))
         .Times(1);
     functions->OnSetControllerMode(simulatedController, &cCanControllerMode);
+
+    // ----------------------------
+    // OnSetTransmitQueueConfiguration
+    // --------------------------
+
+    SilKit_Experimental_CanTransmitQueueConfiguration cConfiguration;
+    SilKit_Struct_Init(SilKit_Experimental_CanTransmitQueueConfiguration, cConfiguration);
+    cConfiguration.mode = SilKit_Experimental_CanTransmitQueueMode_Fifo;
+    cConfiguration.limit = 7;
+
+    ASSERT_GE(SK_ID_GET_VERSION(SilKit_Struct_GetId(*functions)), 2u);
+    ASSERT_NE(functions->OnSetTransmitQueueConfiguration, nullptr);
+    EXPECT_CALL(testSimulatedNetwork.testSimulatedController,
+                OnSetTransmitQueueConfiguration(CanTransmitQueueConfigurationMatcher(cConfiguration)))
+        .Times(1);
+    functions->OnSetTransmitQueueConfiguration(simulatedController, &cConfiguration);
+
+    // ----------------------------
+    // OnErrorFrameRequest
+    // --------------------------
+
+    SilKit_Experimental_CanErrorFrameRequest cErrorFrame;
+    SilKit_Struct_Init(SilKit_Experimental_CanErrorFrameRequest, cErrorFrame);
+    cErrorFrame.errorType = SilKit_Experimental_CanErrorType_StuffError;
+    cErrorFrame.errorSide = SilKit_Experimental_CanErrorSide_Tx;
+    cErrorFrame.errorBitPosition = 21;
+    cErrorFrame.errorBitsDominant = 6;
+    cErrorFrame.errorBitsRecessive = 8;
+    SilKit_Experimental_NetSim_CanErrorFrameRequest cErrorFrameRequest;
+    SilKit_Struct_Init(SilKit_Experimental_NetSim_CanErrorFrameRequest, cErrorFrameRequest);
+    cErrorFrameRequest.errorFrame = &cErrorFrame;
+    cErrorFrameRequest.userContext = reinterpret_cast<void*>(0x2076);
+
+    ASSERT_NE(functions->OnErrorFrameRequest, nullptr);
+    EXPECT_CALL(testSimulatedNetwork.testSimulatedController,
+                OnErrorFrameRequest(testing::AllOf(
+                    testing::Field(&SilKit::Experimental::NetworkSimulation::Can::CanErrorFrameRequest::userContext,
+                                   reinterpret_cast<void*>(0x2076)),
+                    testing::Field(
+                        &SilKit::Experimental::NetworkSimulation::Can::CanErrorFrameRequest::errorFrame,
+                        testing::AllOf(
+                            testing::Field(&SilKit::Experimental::Services::Can::CanErrorFrameRequest::errorType,
+                                           SilKit::Experimental::Services::Can::CanErrorType::StuffError),
+                            testing::Field(&SilKit::Experimental::Services::Can::CanErrorFrameRequest::errorSide,
+                                           SilKit::Experimental::Services::Can::CanErrorSide::Tx),
+                            testing::Field(&SilKit::Experimental::Services::Can::CanErrorFrameRequest::errorBitPosition,
+                                           21))))))
+        .Times(1);
+    functions->OnErrorFrameRequest(simulatedController, &cErrorFrameRequest);
 }
 
 
@@ -1186,6 +1350,71 @@ TEST_F(Test_HourglassNetSim, SilKit_Experimental_CanEventProducer_Produce)
     SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Impl::Experimental::NetworkSimulation::CanEventProducer
         canEventProducer(cCanEventProducer);
     canEventProducer.Produce(canFrameEvent, receivers);
+}
+
+TEST_F(Test_HourglassNetSim, SilKit_Experimental_CanEventProducer_Produce_ErrorFrameAndErrorCounters)
+{
+    using namespace SilKit::Experimental::Services::Can;
+    SilKit_Experimental_CanEventProducer* cCanEventProducer{(SilKit_Experimental_CanEventProducer*)123456};
+
+    CanErrorFrameEvent errorFrameEvent{};
+    errorFrameEvent.timestamp = std::chrono::nanoseconds{123};
+    errorFrameEvent.errorType = CanErrorType::AckError;
+    errorFrameEvent.direction = SilKit::Services::TransmitDirection::TX;
+    errorFrameEvent.errorBitPosition = 33;
+    errorFrameEvent.errorBitsDominant = 6;
+    errorFrameEvent.errorBitsRecessive = 8;
+    errorFrameEvent.errorSide = CanErrorSide::Tx;
+    auto affectedPayload = std::vector<uint8_t>{1, 2};
+    errorFrameEvent.affectedFrame.canId = 0x99;
+    errorFrameEvent.affectedFrame.dlc = 2;
+    errorFrameEvent.affectedFrame.dataField = affectedPayload;
+
+    CanErrorCountersChangeEvent errorCountersEvent{};
+    errorCountersEvent.timestamp = std::chrono::nanoseconds{456};
+    errorCountersEvent.transmitErrorCount = 8;
+    errorCountersEvent.receiveErrorCount = 1;
+    errorCountersEvent.lastTransmitErrorCount = 0;
+    errorCountersEvent.lastReceiveErrorCount = 0;
+
+    std::array<ControllerDescriptor, 3> receiverArray{1, 2, 3};
+    auto receivers = SilKit::Util::MakeSpan(receiverArray);
+
+    EXPECT_CALL(capi, SilKit_Experimental_CanEventProducer_Produce(
+                          cCanEventProducer, CanErrorFrameEventMatcher(errorFrameEvent), ReceiverMatcher(receivers)))
+        .Times(1);
+    EXPECT_CALL(capi, SilKit_Experimental_CanEventProducer_Produce(
+                          cCanEventProducer, CanErrorCountersChangeEventMatcher(errorCountersEvent),
+                          ReceiverMatcher(receivers)))
+        .Times(1);
+
+    SilKit::DETAIL_SILKIT_DETAIL_NAMESPACE_NAME::Impl::Experimental::NetworkSimulation::CanEventProducer
+        canEventProducer(cCanEventProducer);
+    canEventProducer.Produce(errorFrameEvent, receivers);
+    canEventProducer.Produce(errorCountersEvent, receivers);
+
+    CanErrorFrameTransmitEvent errorFrameTransmitEvent{std::chrono::nanoseconds{789},
+                                                       SilKit::Services::Can::CanTransmitStatus::Transmitted,
+                                                       reinterpret_cast<void*>(0x2076)};
+    EXPECT_CALL(capi, SilKit_Experimental_CanEventProducer_Produce(
+                          cCanEventProducer, CanErrorFrameTransmitEventMatcher(errorFrameTransmitEvent),
+                          ReceiverMatcher(receivers)))
+        .Times(1);
+    canEventProducer.Produce(errorFrameTransmitEvent, receivers);
+
+    CanFrameEventWithChecksums frameEventWithChecksums{};
+    auto payload = std::vector<uint8_t>{7, 8};
+    frameEventWithChecksums.frameEvent.timestamp = std::chrono::nanoseconds{999};
+    frameEventWithChecksums.frameEvent.frame.canId = 0x77;
+    frameEventWithChecksums.frameEvent.frame.dlc = 2;
+    frameEventWithChecksums.frameEvent.frame.dataField = payload;
+    frameEventWithChecksums.frameEvent.direction = SilKit::Services::TransmitDirection::RX;
+    frameEventWithChecksums.checksums = {0x1abcd, 0x2ff, 0x5, 1, 0xcc, 0x1f};
+    EXPECT_CALL(capi, SilKit_Experimental_CanEventProducer_Produce(
+                          cCanEventProducer, CanFrameEventWithChecksumsMatcher(frameEventWithChecksums),
+                          ReceiverMatcher(receivers)))
+        .Times(1);
+    canEventProducer.Produce(frameEventWithChecksums, receivers);
 }
 
 

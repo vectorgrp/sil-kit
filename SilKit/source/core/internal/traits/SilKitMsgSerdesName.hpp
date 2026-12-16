@@ -42,6 +42,11 @@ DefineSilKitMsgTrait_SerdesName(SilKit::Services::Can::CanFrameTransmitEvent, "C
 DefineSilKitMsgTrait_SerdesName(SilKit::Services::Can::CanControllerStatus, "CANCONTROLLERSTATUS");
 DefineSilKitMsgTrait_SerdesName(SilKit::Services::Can::CanConfigureBaudrate, "CANCONFIGUREBAUDRATE");
 DefineSilKitMsgTrait_SerdesName(SilKit::Services::Can::CanSetControllerMode, "CANSETCONTROLLERMODE");
+DefineSilKitMsgTrait_SerdesName(SilKit::Services::Can::WireCanErrorFrameEvent, "CANERRORFRAMEEVENT");
+DefineSilKitMsgTrait_SerdesName(SilKit::Services::Can::WireCanErrorCountersChangeEvent, "CANERRORCOUNTERSCHANGEEVENT");
+DefineSilKitMsgTrait_SerdesName(SilKit::Services::Can::CanConfigureTransmitQueue, "CANCONFIGURETRANSMITQUEUE");
+DefineSilKitMsgTrait_SerdesName(SilKit::Services::Can::WireCanErrorFrameRequest, "CANERRORFRAMEREQUEST");
+DefineSilKitMsgTrait_SerdesName(SilKit::Services::Can::WireCanErrorFrameTransmitEvent, "CANERRORFRAMETRANSMITEVENT");
 DefineSilKitMsgTrait_SerdesName(SilKit::Services::Ethernet::WireEthernetFrameEvent, "ETHERNETFRAMEEVENT");
 DefineSilKitMsgTrait_SerdesName(SilKit::Services::Ethernet::EthernetFrameTransmitEvent, "ETHERNETFRAMETRANSMITEVENT");
 DefineSilKitMsgTrait_SerdesName(SilKit::Services::Ethernet::EthernetStatus, "ETHERNETSTATUS");

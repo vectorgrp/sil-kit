@@ -31,6 +31,8 @@ public:
     void SendMsg(CanConfigureBaudrate&& msg) override;
     void SendMsg(CanSetControllerMode&& msg) override;
     void SendMsg(WireCanFrameEvent&& msg) override;
+    void SendMsg(CanConfigureTransmitQueue&& msg) override;
+    void SendMsg(WireCanErrorFrameRequest&& msg) override;
 
     void SetDetailedBehavior(const Core::ServiceDescriptor& simulatedLink);
     void SetTrivialBehavior();

@@ -91,6 +91,16 @@ public:
                          const Services::Can::CanConfigureBaudrate& msg) = 0;
     virtual void SendMsg(const SilKit::Core::IServiceEndpoint* from,
                          const Services::Can::CanSetControllerMode& msg) = 0;
+    virtual void SendMsg(const SilKit::Core::IServiceEndpoint* from,
+                         const Services::Can::WireCanErrorFrameEvent& msg) = 0;
+    virtual void SendMsg(const SilKit::Core::IServiceEndpoint* from,
+                         const Services::Can::WireCanErrorCountersChangeEvent& msg) = 0;
+    virtual void SendMsg(const SilKit::Core::IServiceEndpoint* from,
+                         const Services::Can::CanConfigureTransmitQueue& msg) = 0;
+    virtual void SendMsg(const SilKit::Core::IServiceEndpoint* from,
+                         const Services::Can::WireCanErrorFrameRequest& msg) = 0;
+    virtual void SendMsg(const SilKit::Core::IServiceEndpoint* from,
+                         const Services::Can::WireCanErrorFrameTransmitEvent& msg) = 0;
 
     virtual void SendMsg(const SilKit::Core::IServiceEndpoint* from,
                          const Services::Ethernet::WireEthernetFrameEvent& msg) = 0;
@@ -175,6 +185,16 @@ public:
                          const Services::Can::CanConfigureBaudrate& msg) = 0;
     virtual void SendMsg(const SilKit::Core::IServiceEndpoint* from, const std::string& targetParticipantName,
                          const Services::Can::CanSetControllerMode& msg) = 0;
+    virtual void SendMsg(const SilKit::Core::IServiceEndpoint* from, const std::string& targetParticipantName,
+                         const Services::Can::WireCanErrorFrameEvent& msg) = 0;
+    virtual void SendMsg(const SilKit::Core::IServiceEndpoint* from, const std::string& targetParticipantName,
+                         const Services::Can::WireCanErrorCountersChangeEvent& msg) = 0;
+    virtual void SendMsg(const SilKit::Core::IServiceEndpoint* from, const std::string& targetParticipantName,
+                         const Services::Can::CanConfigureTransmitQueue& msg) = 0;
+    virtual void SendMsg(const SilKit::Core::IServiceEndpoint* from, const std::string& targetParticipantName,
+                         const Services::Can::WireCanErrorFrameRequest& msg) = 0;
+    virtual void SendMsg(const SilKit::Core::IServiceEndpoint* from, const std::string& targetParticipantName,
+                         const Services::Can::WireCanErrorFrameTransmitEvent& msg) = 0;
 
     virtual void SendMsg(const SilKit::Core::IServiceEndpoint* from, const std::string& targetParticipantName,
                          const Services::Ethernet::WireEthernetFrameEvent& msg) = 0;

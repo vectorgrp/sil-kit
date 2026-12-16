@@ -229,6 +229,30 @@ The following diagrams show the connection between this event flow for the vario
 
    : CAN event flow.
 
+Besides the events in the diagram, a simulated CAN network can use these experimental features:
+
+- |OnFrameRequest| carries the ``transmitOptions`` of the request. ``maxTransmitAttempts`` is the number of transmit
+  attempts after which the frame is reported with ``CanTransmitStatus::TransmitFailed`` (``0``: unlimited).
+- ``ISimulatedCanController::OnSetTransmitQueueConfiguration`` is called when a controller configures its transmit
+  queue mode and limit.
+- ``ISimulatedCanController::OnErrorFrameRequest`` is called when a controller requests an error frame with
+  ``SilKit::Experimental::Services::Can::SendErrorFrame``. The network simulator reports the result with a
+  ``CanErrorFrameTransmitEvent`` that carries the request's ``userContext``.
+- The |ICanEventProducer| produces ``CanErrorFrameEvent``, ``CanErrorCountersChangeEvent`` and
+  ``CanErrorFrameTransmitEvent``, which the controllers receive in the handlers added with
+  ``SilKit::Experimental::Services::Can::AddErrorFrameHandler``, ``AddErrorCountersChangeHandler`` and
+  ``AddErrorFrameTransmitHandler``.
+- The |ICanEventProducer| also produces ``CanFrameEventWithChecksums``: a frame event together with the checksum fields
+  of the transmission. The controllers' frame handlers get the frame event; the handlers added with
+  ``SilKit::Experimental::Services::Can::AddFrameWithChecksumsHandler`` also get the checksum fields. A network
+  simulator must set ``CanFrameChecksums::validFields`` to the fields it calculated (``crc``, ``pcrc``, ``sbc``,
+  ``sbcParity``, ``fcp``); fields that are not marked valid are reported as not calculated, even if they are non-zero.
+- In the C API, the structs ``SilKit_Experimental_NetSim_CanFrameRequest`` and
+  ``SilKit_Experimental_SimulatedCanControllerFunctions`` are at version 2, which adds ``transmitOptions`` and the
+  functions ``OnSetTransmitQueueConfiguration`` and ``OnErrorFrameRequest``. A network simulator that sets version 1
+  keeps working; the new members are only used if the version says they are present.
+- ``CanTransmitStatus::InvalidFrame`` reports a request that cannot be sent on the bus.
+
 .. _label:netsim-api-ethernet-event-flow:
 .. figure:: ../images/netsim-api-ethernet-event-flow.svg
    :alt: : Ethernet event flow

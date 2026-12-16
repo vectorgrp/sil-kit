@@ -72,6 +72,13 @@ typedef struct
 #define SilKit_CanFrameEvent_DATATYPE_ID 3
 #define SilKit_CanStateChangeEvent_DATATYPE_ID 4
 #define SilKit_CanErrorStateChangeEvent_DATATYPE_ID 5
+#define SilKit_Experimental_CanErrorFrameEvent_DATATYPE_ID 6
+#define SilKit_Experimental_CanErrorCountersChangeEvent_DATATYPE_ID 7
+#define SilKit_Experimental_CanTransmitOptions_DATATYPE_ID 8
+#define SilKit_Experimental_CanTransmitQueueConfiguration_DATATYPE_ID 9
+#define SilKit_Experimental_CanErrorFrameRequest_DATATYPE_ID 10
+#define SilKit_Experimental_CanErrorFrameTransmitEvent_DATATYPE_ID 11
+#define SilKit_Experimental_CanFrameEventWithChecksums_DATATYPE_ID 12
 
 // CAN data type versions
 #define SilKit_CanFrame_VERSION 1
@@ -79,6 +86,13 @@ typedef struct
 #define SilKit_CanFrameEvent_VERSION 1
 #define SilKit_CanStateChangeEvent_VERSION 1
 #define SilKit_CanErrorStateChangeEvent_VERSION 1
+#define SilKit_Experimental_CanErrorFrameEvent_VERSION 1
+#define SilKit_Experimental_CanErrorCountersChangeEvent_VERSION 1
+#define SilKit_Experimental_CanTransmitOptions_VERSION 1
+#define SilKit_Experimental_CanTransmitQueueConfiguration_VERSION 1
+#define SilKit_Experimental_CanErrorFrameRequest_VERSION 1
+#define SilKit_Experimental_CanErrorFrameTransmitEvent_VERSION 1
+#define SilKit_Experimental_CanFrameEventWithChecksums_VERSION 1
 
 // CAN make versioned IDs
 #define SilKit_CanFrame_STRUCT_VERSION SK_ID_MAKE(Can, SilKit_CanFrame)
@@ -86,6 +100,18 @@ typedef struct
 #define SilKit_CanFrameEvent_STRUCT_VERSION SK_ID_MAKE(Can, SilKit_CanFrameEvent)
 #define SilKit_CanStateChangeEvent_STRUCT_VERSION SK_ID_MAKE(Can, SilKit_CanStateChangeEvent)
 #define SilKit_CanErrorStateChangeEvent_STRUCT_VERSION SK_ID_MAKE(Can, SilKit_CanErrorStateChangeEvent)
+#define SilKit_Experimental_CanErrorFrameEvent_STRUCT_VERSION SK_ID_MAKE(Can, SilKit_Experimental_CanErrorFrameEvent)
+#define SilKit_Experimental_CanErrorCountersChangeEvent_STRUCT_VERSION \
+    SK_ID_MAKE(Can, SilKit_Experimental_CanErrorCountersChangeEvent)
+#define SilKit_Experimental_CanTransmitOptions_STRUCT_VERSION SK_ID_MAKE(Can, SilKit_Experimental_CanTransmitOptions)
+#define SilKit_Experimental_CanTransmitQueueConfiguration_STRUCT_VERSION \
+    SK_ID_MAKE(Can, SilKit_Experimental_CanTransmitQueueConfiguration)
+#define SilKit_Experimental_CanErrorFrameRequest_STRUCT_VERSION \
+    SK_ID_MAKE(Can, SilKit_Experimental_CanErrorFrameRequest)
+#define SilKit_Experimental_CanErrorFrameTransmitEvent_STRUCT_VERSION \
+    SK_ID_MAKE(Can, SilKit_Experimental_CanErrorFrameTransmitEvent)
+#define SilKit_Experimental_CanFrameEventWithChecksums_STRUCT_VERSION \
+    SK_ID_MAKE(Can, SilKit_Experimental_CanFrameEventWithChecksums)
 
 // Ethernet
 //
@@ -282,17 +308,18 @@ typedef struct
 #define SilKit_Experimental_NetSim_LinControllerConfig_DATATYPE_ID 19
 #define SilKit_Experimental_NetSim_LinFrameResponseUpdate_DATATYPE_ID 20
 #define SilKit_Experimental_NetSim_LinControllerStatusUpdate_DATATYPE_ID 21
+#define SilKit_Experimental_NetSim_CanErrorFrameRequest_DATATYPE_ID 22
 
 // NetworkSimulator data type Versions
 #define SilKit_Experimental_EventReceivers_VERSION 1
 #define SilKit_Experimental_SimulatedNetworkFunctions_VERSION 1
-#define SilKit_Experimental_SimulatedCanControllerFunctions_VERSION 1
+#define SilKit_Experimental_SimulatedCanControllerFunctions_VERSION 2
 #define SilKit_Experimental_SimulatedFlexRayControllerFunctions_VERSION 1
 #define SilKit_Experimental_SimulatedEthernetControllerFunctions_VERSION 1
 #define SilKit_Experimental_SimulatedLinControllerFunctions_VERSION 1
 #define SilKit_Experimental_NetSim_CanConfigureBaudrate_VERSION 1
 #define SilKit_Experimental_NetSim_CanControllerMode_VERSION 1
-#define SilKit_Experimental_NetSim_CanFrameRequest_VERSION 1
+#define SilKit_Experimental_NetSim_CanFrameRequest_VERSION 2
 #define SilKit_Experimental_NetSim_FlexrayControllerConfig_VERSION 1
 #define SilKit_Experimental_NetSim_FlexrayHostCommand_VERSION 1
 #define SilKit_Experimental_NetSim_FlexrayTxBufferConfigUpdate_VERSION 1
@@ -305,6 +332,7 @@ typedef struct
 #define SilKit_Experimental_NetSim_LinControllerConfig_VERSION 1
 #define SilKit_Experimental_NetSim_LinFrameResponseUpdate_VERSION 1
 #define SilKit_Experimental_NetSim_LinControllerStatusUpdate_VERSION 1
+#define SilKit_Experimental_NetSim_CanErrorFrameRequest_VERSION 1
 
 // NetworkSimulator public API IDs
 #define SilKit_Experimental_EventReceivers_STRUCT_VERSION \
@@ -349,5 +377,7 @@ typedef struct
     SK_ID_MAKE(NetworkSimulation, SilKit_Experimental_NetSim_LinFrameResponseUpdate)
 #define SilKit_Experimental_NetSim_LinControllerStatusUpdate_STRUCT_VERSION \
     SK_ID_MAKE(NetworkSimulation, SilKit_Experimental_NetSim_LinControllerStatusUpdate)
+#define SilKit_Experimental_NetSim_CanErrorFrameRequest_STRUCT_VERSION \
+    SK_ID_MAKE(NetworkSimulation, SilKit_Experimental_NetSim_CanErrorFrameRequest)
 
 SILKIT_END_DECLS

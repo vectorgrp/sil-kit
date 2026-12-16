@@ -120,6 +120,21 @@ public:
      *  \param canControllerMode The new controller state.
      */
     virtual void OnSetControllerMode(const CanControllerMode& canControllerMode) = 0;
+
+    /*! \brief Incoming CAN controller message.
+     *  Triggered when a CAN controller calls \ref SilKit::Experimental::Services::Can::SetTransmitQueueConfiguration().
+     *  \param transmitQueueConfiguration The transmit queue configuration of the controller.
+     */
+    virtual void OnSetTransmitQueueConfiguration(
+        const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& transmitQueueConfiguration) = 0;
+
+    /*! \brief Incoming CAN controller message.
+     *  Triggered when a CAN controller calls \ref SilKit::Experimental::Services::Can::SendErrorFrame(). The result
+     *  is reported with a \ref SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent, which carries the
+     *  request's user context.
+     *  \param errorFrameRequest The error frame requested to be sent.
+     */
+    virtual void OnErrorFrameRequest(const CanErrorFrameRequest& errorFrameRequest) = 0;
 };
 
 //! Producer for CAN events.
@@ -157,6 +172,41 @@ public:
      *  \param receivers The recipients of the event as a span of controller descriptors.
      */
     virtual void Produce(const SilKit::Services::Can::CanErrorStateChangeEvent& errorStateChangeEvent,
+                         const SilKit::Util::Span<const ControllerDescriptor>& receivers) = 0;
+
+    /*! \brief Produce a \ref SilKit::Experimental::Services::Can::CanErrorFrameEvent for a given set of receivers on
+     *  this network.
+     *  \param errorFrameEvent The produced CAN event.
+     *  \param receivers The recipients of the event as a span of controller descriptors.
+     */
+    virtual void Produce(const SilKit::Experimental::Services::Can::CanErrorFrameEvent& errorFrameEvent,
+                         const SilKit::Util::Span<const ControllerDescriptor>& receivers) = 0;
+
+    /*! \brief Produce a \ref SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent for a given set of
+     *  receivers on this network.
+     *  \param errorCountersChangeEvent The produced CAN event.
+     *  \param receivers The recipients of the event as a span of controller descriptors.
+     */
+    virtual void Produce(
+        const SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent& errorCountersChangeEvent,
+        const SilKit::Util::Span<const ControllerDescriptor>& receivers) = 0;
+
+    /*! \brief Produce a \ref SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent for a given set of
+     *  receivers on this network.
+     *  \param errorFrameTransmitEvent The produced CAN event.
+     *  \param receivers The recipients of the event as a span of controller descriptors.
+     */
+    virtual void Produce(const SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent& errorFrameTransmitEvent,
+                         const SilKit::Util::Span<const ControllerDescriptor>& receivers) = 0;
+
+    /*! \brief Produce a \ref SilKit::Services::Can::CanFrameEvent together with the checksum fields of the
+     *  transmission for a given set of receivers on this network. The receivers' frame handlers get the frame event,
+     *  the handlers added with \ref SilKit::Experimental::Services::Can::AddFrameWithChecksumsHandler also get the
+     *  checksum fields.
+     *  \param frameEventWithChecksums The produced CAN event.
+     *  \param receivers The recipients of the event as a span of controller descriptors.
+     */
+    virtual void Produce(const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums& frameEventWithChecksums,
                          const SilKit::Util::Span<const ControllerDescriptor>& receivers) = 0;
 };
 

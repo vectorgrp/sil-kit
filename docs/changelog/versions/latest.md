@@ -1,4 +1,26 @@
-# [5.0.9] - UNRELEASED
+# [5.1.0] - UNRELEASED
+
+## Added
+
+- CAN: `CanTransmitStatus::TransmitFailed` and `CanTransmitStatus::InvalidFrame` (`SilKit_CanTransmitStatus_TransmitFailed`,
+  `SilKit_CanTransmitStatus_InvalidFrame`), reported by a network simulator if a frame was not transmitted within its
+  maximum number of transmit attempts or cannot be sent on the bus. Both are part of the default transmit status mask.
+- CAN (experimental), in `SilKit::Experimental::Services::Can`, with the matching `SilKit_Experimental_CanController_*`
+  C functions; except for `SendErrorFrame`, these only take effect with a network simulator:
+  - `SendFrame` with `CanTransmitOptions` (maximum number of transmit attempts, e.g., one-shot).
+  - `SetTransmitQueueConfiguration` (transmit queue mode and limit).
+  - `AddErrorFrameHandler` for error frames, with the error side and the affected frame.
+  - `AddErrorCountersChangeHandler` for changes of the error counters and their previous values, and
+    `GetErrorCounters` for the counters of the last change.
+  - `SendErrorFrame` to send an error frame, like CAPL's `output(errorFrame)`, with `AddErrorFrameTransmitHandler` for
+    the result. Without a network simulator, the error frame is delivered as requested to the error frame handlers of
+    all controllers and reported as transmitted.
+  - `AddFrameWithChecksumsHandler` for frames with the checksum fields of their transmission (CRC, preface CRC, stuff
+    bit count and its parity, format check pattern); `CanFrameChecksums::validFields` tells which fields were
+    calculated, none without a network simulator.
+- Network Simulator (experimental): `CanFrameRequest::transmitOptions`, `ISimulatedCanController::OnSetTransmitQueueConfiguration`,
+  `ISimulatedCanController::OnErrorFrameRequest`, and `ICanEventProducer::Produce` for `CanErrorFrameEvent`,
+  `CanErrorCountersChangeEvent`, `CanErrorFrameTransmitEvent` and `CanFrameEventWithChecksums`.
 
 ## Added
 
@@ -9,6 +31,9 @@
 
 ## Changed
 
+- **Breaking:** Network Simulator (experimental): `ISimulatedCanController` has the new pure virtual methods
+  `OnSetTransmitQueueConfiguration` and `OnErrorFrameRequest`. A simulated CAN controller has to implement them,
+  e.g., with an empty body if it does not model a transmit queue or error frames.
 - Add Integration Test for Timestamp Behavior
 - The documentation now lists every third party dependency found in the source tree with its
   version and license on the Licenses page, followed by the full license text of each component
@@ -18,6 +43,14 @@
   `x86-release`/`x86-debug` on Windows, `release`/`debug` on Linux). Visual Studio ("Open Folder")
   and VS Code therefore configure the demos for the architecture of the pre-built SIL Kit, instead
   of possibly choosing a 32-bit build for a 64-bit package.
+- CAN: `SilKit_CanTransmitStatus_DefaultMask` now includes `SilKit_CanTransmitStatus_TransmitFailed` and
+  `SilKit_CanTransmitStatus_InvalidFrame`, so a frame transmit handler registered with the default mask is also called
+  for these statuses. They are only reported by a network simulator, so simulations without one are not affected.
+- CAN: `CanTransmitStatus::Canceled` and `BusOff` were marked as not in use; they are now documented as reported by a
+  network simulator.
+- Network Simulator (experimental, C API): `SilKit_Experimental_NetSim_CanFrameRequest` and
+  `SilKit_Experimental_SimulatedCanControllerFunctions` are at struct version 2 (`transmitOptions`,
+  `OnSetTransmitQueueConfiguration`, `OnErrorFrameRequest`). Version 1 callers keep working.
 - `SilKitVersionMacros.h` is now committed to the source tree instead of being generated at CMake configure time.
   It is the single source of truth for the version numbers; `SilKitVersion.cmake` reads them from it.
   `SilKit/ci/bump_version.py` bumps the version and rotates the changelog. See `docs/development/release.md`.

@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <tuple>
 #include <vector>
 #include <map>
@@ -12,6 +13,7 @@
 #include "silkit/services/can/ICanController.hpp"
 
 #include "core/internal/ITimeConsumer.hpp"
+#include "services/can/ICanControllerExtensions.hpp"
 #include "services/can/IMsgForCanController.hpp"
 #include "core/internal/IParticipantInternal.hpp"
 #include "tracing/ITraceMessageSource.hpp"
@@ -30,6 +32,7 @@ namespace Can {
 
 class CanController
     : public ICanController
+    , public ICanControllerExtensions
     , public IMsgForCanController
     , public ITraceMessageSource
     , public Core::IServiceEndpoint
@@ -83,10 +86,41 @@ public:
                                       CanTransmitStatusMask statusMask = SilKit_CanTransmitStatus_DefaultMask) override;
     void RemoveFrameTransmitHandler(HandlerId handlerId) override;
 
+    // ICanControllerExtensions
+    auto AddErrorFrameHandler(SilKit::Experimental::Services::Can::CanErrorFrameHandler handler) -> HandlerId override;
+    void RemoveErrorFrameHandler(HandlerId handlerId) override;
+
+    auto AddErrorCountersChangeHandler(SilKit::Experimental::Services::Can::CanErrorCountersChangeHandler handler)
+        -> HandlerId override;
+    void RemoveErrorCountersChangeHandler(HandlerId handlerId) override;
+
+    void SendFrame(const CanFrame& frame,
+                   const SilKit::Experimental::Services::Can::CanTransmitOptions& transmitOptions,
+                   void* userContext) override;
+
+    void SetTransmitQueueConfiguration(
+        const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& configuration) override;
+
+    auto GetErrorCounters() const -> SilKit::Experimental::Services::Can::CanErrorCounters override;
+
+    void SendErrorFrame(const SilKit::Experimental::Services::Can::CanErrorFrameRequest& errorFrame,
+                        void* userContext) override;
+
+    auto AddErrorFrameTransmitHandler(SilKit::Experimental::Services::Can::CanErrorFrameTransmitHandler handler)
+        -> HandlerId override;
+    void RemoveErrorFrameTransmitHandler(HandlerId handlerId) override;
+
+    auto AddFrameWithChecksumsHandler(SilKit::Experimental::Services::Can::CanFrameWithChecksumsHandler handler,
+                                      DirectionMask directionMask) -> HandlerId override;
+    void RemoveFrameWithChecksumsHandler(HandlerId handlerId) override;
+
     // IMsgForCanController
     void ReceiveMsg(const IServiceEndpoint* from, const Services::Can::WireCanFrameEvent& msg) override;
     void ReceiveMsg(const IServiceEndpoint* from, const Services::Can::CanControllerStatus& msg) override;
     void ReceiveMsg(const IServiceEndpoint* from, const Services::Can::CanFrameTransmitEvent& msg) override;
+    void ReceiveMsg(const IServiceEndpoint* from, const Services::Can::WireCanErrorFrameEvent& msg) override;
+    void ReceiveMsg(const IServiceEndpoint* from, const Services::Can::WireCanErrorCountersChangeEvent& msg) override;
+    void ReceiveMsg(const IServiceEndpoint* from, const Services::Can::WireCanErrorFrameTransmitEvent& msg) override;
 
     //ITraceMessageSource
     inline void AddSink(ITraceMessageSink* sink, SilKit::Config::NetworkType networkType) override;
@@ -139,6 +173,8 @@ private:
     // private methods
     void ChangeControllerMode(CanControllerState state);
 
+    void SendFrameImpl(const CanFrame& frame, uint32_t maxTransmitAttempts, void* userContext);
+
     template <typename MsgT>
     HandlerId AddHandler(CallbackT<MsgT> handler, FilterT<MsgT> filter = nullptr);
 
@@ -178,8 +214,19 @@ private:
     using FilteredCallbacks = Util::SynchronizedHandlers<FilteredCallback<MsgT>>;
 
     std::tuple<FilteredCallbacks<CanFrameEvent>, FilteredCallbacks<CanStateChangeEvent>,
-               FilteredCallbacks<CanErrorStateChangeEvent>, FilteredCallbacks<CanFrameTransmitEvent>>
+               FilteredCallbacks<CanErrorStateChangeEvent>, FilteredCallbacks<CanFrameTransmitEvent>,
+               FilteredCallbacks<SilKit::Experimental::Services::Can::CanErrorFrameEvent>,
+               FilteredCallbacks<SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent>,
+               FilteredCallbacks<SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent>,
+               FilteredCallbacks<SilKit::Experimental::Services::Can::CanFrameEventWithChecksums>>
         _callbacks;
+
+    //! Number of registered frame handlers with checksums; lets the frame reception skip them without locking
+    std::atomic<size_t> _checksumHandlerCount{0};
+
+    //! The error counters as of the last change reported by a network simulator
+    mutable std::mutex _errorCountersMutex;
+    SilKit::Experimental::Services::Can::CanErrorCounters _errorCounters{};
 };
 
 // ================================================================================

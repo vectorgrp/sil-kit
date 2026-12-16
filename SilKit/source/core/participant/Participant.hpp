@@ -176,6 +176,11 @@ public:
     void SendMsg(const IServiceEndpoint* from, const Services::Can::CanControllerStatus& msg) override;
     void SendMsg(const IServiceEndpoint* from, const Services::Can::CanConfigureBaudrate& msg) override;
     void SendMsg(const IServiceEndpoint* from, const Services::Can::CanSetControllerMode& msg) override;
+    void SendMsg(const IServiceEndpoint* from, const Services::Can::WireCanErrorFrameEvent& msg) override;
+    void SendMsg(const IServiceEndpoint* from, const Services::Can::WireCanErrorCountersChangeEvent& msg) override;
+    void SendMsg(const IServiceEndpoint* from, const Services::Can::CanConfigureTransmitQueue& msg) override;
+    void SendMsg(const IServiceEndpoint* from, const Services::Can::WireCanErrorFrameRequest& msg) override;
+    void SendMsg(const IServiceEndpoint* from, const Services::Can::WireCanErrorFrameTransmitEvent& msg) override;
 
     void SendMsg(const IServiceEndpoint* from, const Services::Ethernet::WireEthernetFrameEvent& msg) override;
     void SendMsg(const IServiceEndpoint* from, const Services::Ethernet::EthernetFrameTransmitEvent& msg) override;
@@ -234,6 +239,16 @@ public:
                  const Services::Can::CanConfigureBaudrate& msg) override;
     void SendMsg(const IServiceEndpoint* from, const std::string& targetParticipantName,
                  const Services::Can::CanSetControllerMode& msg) override;
+    void SendMsg(const IServiceEndpoint* from, const std::string& targetParticipantName,
+                 const Services::Can::WireCanErrorFrameEvent& msg) override;
+    void SendMsg(const IServiceEndpoint* from, const std::string& targetParticipantName,
+                 const Services::Can::WireCanErrorCountersChangeEvent& msg) override;
+    void SendMsg(const IServiceEndpoint* from, const std::string& targetParticipantName,
+                 const Services::Can::CanConfigureTransmitQueue& msg) override;
+    void SendMsg(const IServiceEndpoint* from, const std::string& targetParticipantName,
+                 const Services::Can::WireCanErrorFrameRequest& msg) override;
+    void SendMsg(const IServiceEndpoint* from, const std::string& targetParticipantName,
+                 const Services::Can::WireCanErrorFrameTransmitEvent& msg) override;
 
     void SendMsg(const IServiceEndpoint* from, const std::string& targetParticipantName,
                  const Services::Ethernet::WireEthernetFrameEvent& msg) override;

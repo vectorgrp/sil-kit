@@ -145,6 +145,7 @@ void SimulatedNetworkRouter::ReceiveMsg(const SilKit::Core::IServiceEndpoint* fr
     Can::CanFrameRequest netsimMsg;
     netsimMsg.frame = ToCanFrame(msg.frame);
     netsimMsg.userContext = msg.userContext;
+    netsimMsg.transmitOptions.maxTransmitAttempts = msg.maxTransmitAttempts;
 
     auto controller = GetSimulatedCanControllerFromServiceEndpoint(from);
     if (controller)
@@ -196,6 +197,40 @@ void SimulatedNetworkRouter::ReceiveMsg(const SilKit::Core::IServiceEndpoint* fr
     if (controller)
     {
         controller->OnSetControllerMode(netsimMsg);
+    }
+}
+
+void SimulatedNetworkRouter::ReceiveMsg(const SilKit::Core::IServiceEndpoint* from,
+                                        const SilKit::Services::Can::CanConfigureTransmitQueue& msg)
+{
+    if (!AllowReception(from))
+    {
+        return;
+    }
+
+    auto controller = GetSimulatedCanControllerFromServiceEndpoint(from);
+    if (controller)
+    {
+        controller->OnSetTransmitQueueConfiguration(msg);
+    }
+}
+
+void SimulatedNetworkRouter::ReceiveMsg(const SilKit::Core::IServiceEndpoint* from,
+                                        const SilKit::Services::Can::WireCanErrorFrameRequest& msg)
+{
+    if (!AllowReception(from))
+    {
+        return;
+    }
+
+    SilKit::Experimental::NetworkSimulation::Can::CanErrorFrameRequest netsimMsg{};
+    netsimMsg.errorFrame = msg.errorFrame;
+    netsimMsg.userContext = msg.userContext;
+
+    auto controller = GetSimulatedCanControllerFromServiceEndpoint(from);
+    if (controller)
+    {
+        controller->OnErrorFrameRequest(netsimMsg);
     }
 }
 

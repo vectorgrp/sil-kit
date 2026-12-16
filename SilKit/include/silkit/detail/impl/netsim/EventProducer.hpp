@@ -45,6 +45,22 @@ public:
                         const SilKit::Util::Span<const SilKit::Experimental::NetworkSimulation::ControllerDescriptor>&
                             cxxReceivers) override;
 
+    inline void Produce(const SilKit::Experimental::Services::Can::CanErrorFrameEvent& cxxEvent,
+                        const SilKit::Util::Span<const SilKit::Experimental::NetworkSimulation::ControllerDescriptor>&
+                            cxxReceivers) override;
+
+    inline void Produce(const SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent& cxxEvent,
+                        const SilKit::Util::Span<const SilKit::Experimental::NetworkSimulation::ControllerDescriptor>&
+                            cxxReceivers) override;
+
+    inline void Produce(const SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent& cxxEvent,
+                        const SilKit::Util::Span<const SilKit::Experimental::NetworkSimulation::ControllerDescriptor>&
+                            cxxReceivers) override;
+
+    inline void Produce(const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums& cxxEvent,
+                        const SilKit::Util::Span<const SilKit::Experimental::NetworkSimulation::ControllerDescriptor>&
+                            cxxReceivers) override;
+
 private:
     SilKit_Experimental_CanEventProducer* _canEventProducer{nullptr};
 };
@@ -218,6 +234,75 @@ void CanEventProducer::Produce(
 {
     SilKit_CanErrorStateChangeEvent cEvent;
     SilKit_Struct_Init(SilKit_CanErrorStateChangeEvent, cEvent);
+    assignCxxToC(cxxEvent, cEvent);
+
+    SilKit_Experimental_EventReceivers receivers = assignReceivers(cxxReceivers);
+
+    const auto returnCode =
+        SilKit_Experimental_CanEventProducer_Produce(_canEventProducer, &cEvent.structHeader, &receivers);
+    ThrowOnError(returnCode);
+}
+
+void CanEventProducer::Produce(
+    const SilKit::Experimental::Services::Can::CanErrorFrameEvent& cxxEvent,
+    const SilKit::Util::Span<const SilKit::Experimental::NetworkSimulation::ControllerDescriptor>& cxxReceivers)
+{
+    SilKit_Experimental_CanErrorFrameEvent cEvent;
+    SilKit_Struct_Init(SilKit_Experimental_CanErrorFrameEvent, cEvent);
+    SilKit_CanFrame affectedFrame;
+    SilKit_Struct_Init(SilKit_CanFrame, affectedFrame);
+    cEvent.affectedFrame = &affectedFrame;
+    assignCxxToC(cxxEvent, cEvent);
+
+    SilKit_Experimental_EventReceivers receivers = assignReceivers(cxxReceivers);
+
+    const auto returnCode =
+        SilKit_Experimental_CanEventProducer_Produce(_canEventProducer, &cEvent.structHeader, &receivers);
+    ThrowOnError(returnCode);
+}
+
+void CanEventProducer::Produce(
+    const SilKit::Experimental::Services::Can::CanErrorCountersChangeEvent& cxxEvent,
+    const SilKit::Util::Span<const SilKit::Experimental::NetworkSimulation::ControllerDescriptor>& cxxReceivers)
+{
+    SilKit_Experimental_CanErrorCountersChangeEvent cEvent;
+    SilKit_Struct_Init(SilKit_Experimental_CanErrorCountersChangeEvent, cEvent);
+    assignCxxToC(cxxEvent, cEvent);
+
+    SilKit_Experimental_EventReceivers receivers = assignReceivers(cxxReceivers);
+
+    const auto returnCode =
+        SilKit_Experimental_CanEventProducer_Produce(_canEventProducer, &cEvent.structHeader, &receivers);
+    ThrowOnError(returnCode);
+}
+
+void CanEventProducer::Produce(
+    const SilKit::Experimental::Services::Can::CanErrorFrameTransmitEvent& cxxEvent,
+    const SilKit::Util::Span<const SilKit::Experimental::NetworkSimulation::ControllerDescriptor>& cxxReceivers)
+{
+    SilKit_Experimental_CanErrorFrameTransmitEvent cEvent;
+    SilKit_Struct_Init(SilKit_Experimental_CanErrorFrameTransmitEvent, cEvent);
+    assignCxxToC(cxxEvent, cEvent);
+
+    SilKit_Experimental_EventReceivers receivers = assignReceivers(cxxReceivers);
+
+    const auto returnCode =
+        SilKit_Experimental_CanEventProducer_Produce(_canEventProducer, &cEvent.structHeader, &receivers);
+    ThrowOnError(returnCode);
+}
+
+void CanEventProducer::Produce(
+    const SilKit::Experimental::Services::Can::CanFrameEventWithChecksums& cxxEvent,
+    const SilKit::Util::Span<const SilKit::Experimental::NetworkSimulation::ControllerDescriptor>& cxxReceivers)
+{
+    SilKit_CanFrame canFrame;
+    SilKit_Struct_Init(SilKit_CanFrame, canFrame);
+    SilKit_CanFrameEvent frameEvent;
+    SilKit_Struct_Init(SilKit_CanFrameEvent, frameEvent);
+    frameEvent.frame = &canFrame;
+    SilKit_Experimental_CanFrameEventWithChecksums cEvent;
+    SilKit_Struct_Init(SilKit_Experimental_CanFrameEventWithChecksums, cEvent);
+    cEvent.frameEvent = &frameEvent;
     assignCxxToC(cxxEvent, cEvent);
 
     SilKit_Experimental_EventReceivers receivers = assignReceivers(cxxReceivers);

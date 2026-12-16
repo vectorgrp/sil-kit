@@ -40,6 +40,19 @@ void MySimulatedCanController::OnSetControllerMode(const CanControllerMode& cont
     _controllerMode = controllerMode.state;
 }
 
+void MySimulatedCanController::OnSetTransmitQueueConfiguration(
+    const SilKit::Experimental::Services::Can::CanTransmitQueueConfiguration& /*configuration*/)
+{
+    // The demo network does not model a transmit queue.
+    _logger->Info("Received 'CanTransmitQueueConfiguration', ignoring it");
+}
+
+void MySimulatedCanController::OnErrorFrameRequest(const CanErrorFrameRequest& /*errorFrameRequest*/)
+{
+    // The demo network does not model error frames.
+    _logger->Info("Received 'CanErrorFrameRequest', ignoring it");
+}
+
 void MySimulatedCanController::OnSetBaudrate(const CanConfigureBaudrate& configureBaudrate)
 {
     std::stringstream logMsg;
