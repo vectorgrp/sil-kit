@@ -163,6 +163,15 @@ Logging:
   - Type: File
     Level: Critical
     LogName: MyLog1
+  - Type: Stdout
+    Level: Debug
+    Format: Json
+    Experimental:
+      DisabledTopics:
+      - Asio
+      - Can
+      EnabledTopics:
+      - Lin
   FlushLevel: Critical
   LogFromRemotes: false
 HealthCheck:
@@ -232,12 +241,22 @@ TEST_F(Test_YamlParser, yaml_complete_configuration)
     EXPECT_EQ(config.rpcServers.size(), 1u);
     EXPECT_EQ(config.rpcClients.size(), 1u);
 
-    EXPECT_EQ(config.logging.sinks.size(), 1u);
+    EXPECT_EQ(config.logging.sinks.size(), 2u);
     EXPECT_EQ(config.logging.sinks.at(0).type, Sink::Type::File);
     EXPECT_EQ(config.logging.sinks.at(0).level, SilKit::Services::Logging::Level::Critical);
     EXPECT_EQ(config.logging.sinks.at(0).logName, "MyLog1");
 
     EXPECT_EQ(config.logging.sinks.at(0).format, Sink::Format::Json);
+    EXPECT_TRUE(config.logging.sinks.at(0).disabledTopics.empty());
+    EXPECT_TRUE(config.logging.sinks.at(0).enabledTopics.empty());
+
+    EXPECT_EQ(config.logging.sinks.at(1).type, Sink::Type::Stdout);
+    EXPECT_EQ(config.logging.sinks.at(1).level, SilKit::Services::Logging::Level::Debug);
+    // Json is not the default of a Stdout sink, so this is read from the configuration.
+    EXPECT_EQ(config.logging.sinks.at(1).format, Sink::Format::Json);
+    using SilKit::Services::Logging::Topic;
+    EXPECT_THAT(config.logging.sinks.at(1).disabledTopics, testing::ElementsAre(Topic::Asio, Topic::Can));
+    EXPECT_THAT(config.logging.sinks.at(1).enabledTopics, testing::ElementsAre(Topic::Lin));
 
     EXPECT_EQ(config.healthCheck.softResponseTimeout.value(), 500ms);
     EXPECT_EQ(config.healthCheck.hardResponseTimeout.value(), 5000ms);
