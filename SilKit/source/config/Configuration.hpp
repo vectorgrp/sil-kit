@@ -79,6 +79,11 @@ struct Sink
         Json
     };
 
+    static constexpr auto DefaultFormat(Type sinkType) -> Format
+    {
+        return sinkType == Type::File ? Format::Json : Format::Simple;
+    }
+
     Format format{Format::Simple};
     Type type{Type::Remote};
     Services::Logging::Level level{Services::Logging::Level::Info};

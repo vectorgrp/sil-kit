@@ -4,6 +4,8 @@
 
 #include "config/YamlWriter.hpp"
 
+#include "core/internal/string_utils_internal.hpp"
+
 namespace VSilKit {
 
 void YamlWriter::Write(const std::chrono::milliseconds& obj)
@@ -67,6 +69,12 @@ void YamlWriter::Write(const SilKit::Services::Logging::Level& obj)
         Write("Off");
         break;
     }
+}
+
+
+void YamlWriter::Write(const SilKit::Services::Logging::Topic& obj)
+{
+    Write(to_string(obj));
 }
 
 
@@ -236,6 +244,15 @@ void YamlWriter::Write(const SilKit::Config::Sink& obj)
     WriteKeyValue("Type", obj.type);
     NonDefaultWrite(obj.level, "Level", defaultSink.level);
     NonDefaultWrite(obj.logName, "LogName", defaultSink.logName);
+    NonDefaultWrite(obj.format, "Format", SilKit::Config::Sink::DefaultFormat(obj.type));
+
+    if (!obj.disabledTopics.empty() || !obj.enabledTopics.empty())
+    {
+        auto experimental = MakeImpl(node.append_child() << ryml::key("Experimental"));
+        experimental.MakeMap();
+        experimental.OptionalWrite(obj.disabledTopics, "DisabledTopics");
+        experimental.OptionalWrite(obj.enabledTopics, "EnabledTopics");
+    }
 }
 
 
