@@ -18,6 +18,7 @@
 - `config`: the new option `Experimental.UseReceiveBufferPool` (default `true`) can be set to `false` to allocate a
   fresh buffer per received message. A payload used after its handler returned then becomes a use-after-free that
   memory checkers such as AddressSanitizer report. Intended for diagnosis.
+- `Release`: Ubuntu 20.04 x86_64 tarball and `deb` packages, RHEL 7 x86_64 tarball, RHEL 8 x86_64 and aarch64 tarballs.
 
 ## Changed
 
@@ -55,6 +56,7 @@
 - Switching between `SetSimulationStepHandler` and `SetSimulationStepHandlerAsync` is now rejected once
   `StartLifecycle()` has been called (`SilKit::StateError`, `SilKit_ReturnCode_WRONGSTATE` in the C API). Setting
   another handler of the same kind at runtime, e.g., to change the step size, remains possible.
+- `Release`: Ubuntu packages are tarballs instead of zip archives.
 
 ## Fixed
 
