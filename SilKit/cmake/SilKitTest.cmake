@@ -71,7 +71,7 @@ function(add_silkit_test_to_executable SILKIT_TEST_EXECUTABLE_NAME)
         return()
     endif()
 
-    set(sva TIMEOUT)
+    set(sva TIMEOUT GTEST_FILTER)
     set(mva SOURCES LIBS CONFIGS TESTSUITE_NAME)
 
     cmake_parse_arguments(arg
@@ -122,17 +122,24 @@ function(add_silkit_test_to_executable SILKIT_TEST_EXECUTABLE_NAME)
     if (numberOfTestSuiteNames EQUAL 0)
         message(FATAL_ERROR "SIL Kit: No test suites were added to ${SILKIT_TEST_EXECUTABLE_NAME}")
     endif ()
+    if(DEFINED arg_GTEST_FILTER AND NOT numberOfTestSuiteNames EQUAL 1)
+        message(FATAL_ERROR "SIL Kit: GTEST_FILTER requires exactly one CTest entry")
+    endif()
 
     # use the test suite names to add tests (CTest)
     foreach (testSuite ${testSuiteNames})
         message(VERBOSE "-- SIL Kit: CTest ${testSuite} (${SILKIT_TEST_EXECUTABLE_NAME})")
 
+        set(gtestFilter "${testSuite}.*")
+        if(DEFINED arg_GTEST_FILTER)
+            set(gtestFilter "${arg_GTEST_FILTER}")
+        endif()
         add_test(
             NAME "${testSuite}"
             COMMAND
                 "${SILKIT_TEST_EXECUTABLE_NAME}"
                 "--gtest_output=xml:${testSuite}_gtestresults.xml"
-                "--gtest_filter=${testSuite}.*"
+                "--gtest_filter=${gtestFilter}"
             WORKING_DIRECTORY $<TARGET_FILE_DIR:${SILKIT_TEST_EXECUTABLE_NAME}>
         )
 
