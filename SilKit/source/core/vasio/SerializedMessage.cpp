@@ -119,6 +119,8 @@ void SerializedMessage::ReadNetworkHeaders()
         case RegistryMessageKind::ParticipantAnnouncement:
         case RegistryMessageKind::KnownParticipants:
         case RegistryMessageKind::RemoteParticipantConnectRequest:
+        case RegistryMessageKind::ConfigOverrideRequest:
+        case RegistryMessageKind::ConfigOverrideReply:
             _registryMessageHeader = PeekRegistryMessageHeader(_buffer);
             break;
         case RegistryMessageKind::ParticipantAnnouncementReply:

@@ -1886,6 +1886,14 @@ void VAsioConnection::ReceiveRegistryMessage(IVAsioPeer* from, SerializedMessage
         return ReceiveKnownParticpants(from, buffer);
     case RegistryMessageKind::RemoteParticipantConnectRequest:
         return ReceiveRemoteParticipantConnectRequest(from, buffer);
+    case RegistryMessageKind::ConfigOverrideRequest:
+    case RegistryMessageKind::ConfigOverrideReply:
+        // Not handled yet. The peer may not have announced itself, so its info is unset.
+        _logger->MakeMessage(Log::Level::Debug, TopicOf(*this))
+            .SetMessage("Ignoring registry message of kind {} from '{}'", static_cast<int>(kind),
+                        from->GetRemoteAddress())
+            .Dispatch();
+        return;
     }
 }
 

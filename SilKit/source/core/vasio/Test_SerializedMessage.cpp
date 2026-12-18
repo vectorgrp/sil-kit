@@ -92,6 +92,72 @@ TEST(Test_SerializedMessage, packed_handshake_message)
 }
 
 #pragma pack(push, 1)
+struct PackedConfigOverrideRequest
+{
+    // implicit message size
+    uint32_t messageSize;
+    // implicit message kind
+    uint8_t messageKind;
+    uint8_t registryMessageKind;
+    // RegistryMsgHeader
+    std::array<uint8_t, 4> preamble;
+    uint16_t versionHigh;
+    uint16_t versionLow;
+    uint32_t simulationNameSize;
+    std::array<uint8_t, sizeof("test/sim") - 1> simulationName;
+    uint32_t participantNameSize;
+    std::array<uint8_t, sizeof("ECU_FL") - 1> participantName;
+};
+#pragma pack(pop)
+
+TEST(Test_SerializedMessage, packed_config_override_request)
+{
+    // The request is sent before the protocol version is negotiated, so its layout must never change.
+    ConfigOverrideRequest request;
+    request.simulationName = "test/sim";
+    request.participantName = "ECU_FL";
+
+    SerializedMessage msg{request};
+    EXPECT_EQ(msg.GetRegistryKind(), RegistryMessageKind::ConfigOverrideRequest);
+    EXPECT_EQ(msg.GetRegistryMessageHeader(), request.messageHeader);
+
+    auto blob = msg.ReleaseStorage();
+    ASSERT_EQ(blob.size(), sizeof(PackedConfigOverrideRequest));
+    const auto* ptr = reinterpret_cast<const PackedConfigOverrideRequest*>(blob.data());
+
+    auto to_string = [](const auto& data, auto size) { return std::string{(const char*)data.data(), size}; };
+
+    EXPECT_EQ(ptr->messageSize, blob.size());
+    EXPECT_EQ(ptr->messageKind, (uint8_t)VAsioMsgKind::SilKitRegistryMessage);
+    EXPECT_EQ(ptr->registryMessageKind, 5);
+    EXPECT_EQ(ptr->preamble, REGISTRY_MESSAGE_HEADER_PREAMBLE_BYTES);
+    EXPECT_EQ(ptr->versionHigh, request.messageHeader.versionHigh);
+    EXPECT_EQ(ptr->versionLow, request.messageHeader.versionLow);
+    EXPECT_EQ(to_string(ptr->simulationName, ptr->simulationNameSize), request.simulationName);
+    EXPECT_EQ(to_string(ptr->participantName, ptr->participantNameSize), request.participantName);
+}
+
+TEST(Test_SerializedMessage, config_override_reply_header_is_read_from_the_wire)
+{
+    ConfigOverrideReply reply;
+    reply.messageHeader.versionHigh = 4;
+    reply.messageHeader.versionLow = 7;
+    reply.status = ConfigOverrideReply::Status::Success;
+    reply.overlay = "{}";
+
+    SerializedMessage sending{reply};
+    SerializedMessage receiving{sending.ReleaseStorage()};
+
+    EXPECT_EQ(receiving.GetRegistryKind(), RegistryMessageKind::ConfigOverrideReply);
+    EXPECT_EQ((int)RegistryMessageKind::ConfigOverrideReply, 6);
+    EXPECT_EQ(receiving.GetRegistryMessageHeader(), reply.messageHeader);
+
+    const auto received = receiving.Deserialize<ConfigOverrideReply>();
+    EXPECT_EQ(received.status, reply.status);
+    EXPECT_EQ(received.overlay, reply.overlay);
+}
+
+#pragma pack(push, 1)
 struct PackedSimMessage
 {
     // implicit message size

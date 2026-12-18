@@ -230,6 +230,26 @@ TEST_F(Test_VAsioConnection, current_version_connect)
     _connection.OnSocketData(&_from, message);
 }
 
+TEST_F(Test_VAsioConnection, config_override_messages_are_ignored)
+{
+    // Not handled yet: the request arrives from a peer that has not announced itself.
+    _from._protocolVersion = ProtocolVersion{};
+    ON_CALL(_from, GetProtocolVersion()).WillByDefault(Return(_from._protocolVersion));
+
+    EXPECT_CALL(_from, SendSilKitMsg(testing::Matcher<SerializedMessage>(_))).Times(0);
+
+    ConfigOverrideRequest request{};
+    request.simulationName = "sim";
+    request.participantName = "ECU_FL";
+    SerializedMessage requestMessage{request};
+    EXPECT_NO_THROW(_connection.OnSocketData(&_from, requestMessage));
+
+    ConfigOverrideReply reply{};
+    reply.status = ConfigOverrideReply::Status::Success;
+    SerializedMessage replyMessage{reply};
+    EXPECT_NO_THROW(_connection.OnSocketData(&_from, replyMessage));
+}
+
 //////////////////////////////////////////////////////////////////////
 // Versioned subscriptions: test backward compatibility
 //////////////////////////////////////////////////////////////////////
