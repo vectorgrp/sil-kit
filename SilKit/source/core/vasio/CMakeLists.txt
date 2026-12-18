@@ -11,6 +11,9 @@ add_library(O_SilKit_Core_VAsio OBJECT
     FetchConfigOverride.hpp
     FetchConfigOverride.cpp
 
+    ConfigOverride.hpp
+    ConfigOverride.cpp
+
     IRegistryEventListener.hpp
     VAsioRegistry.hpp
     VAsioRegistry.cpp

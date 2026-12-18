@@ -191,8 +191,8 @@ public:
         return _config;
     }
 
-    // Temporary Helpers
     void RegisterMessageReceiver(std::function<void(IVAsioPeer* peer, ParticipantAnnouncement)> callback);
+    void RegisterMessageReceiver(std::function<void(IVAsioPeer* peer, ConfigOverrideRequest)> callback);
 
     // Prepare Acceptor Sockets (Local Domain and TCP)
     auto PrepareAcceptorEndpointUris(const std::string& connectUri) -> std::vector<std::string>;
@@ -239,6 +239,7 @@ private: // data types
     using SilKitServiceToLinkMap = std::map<std::string, std::shared_ptr<SilKitLink<MsgT>>>;
 
     using ParticipantAnnouncementReceiver = std::function<void(IVAsioPeer* peer, ParticipantAnnouncement)>;
+    using ConfigOverrideRequestReceiver = std::function<void(IVAsioPeer* peer, ConfigOverrideRequest)>;
 
     using SilKitMessageTypes = std::tuple<
         Services::Logging::LogMsg, Services::Orchestration::NextSimTask, Services::Orchestration::SystemCommand,
@@ -282,6 +283,9 @@ private:
     void ReceiveParticipantAnnouncementReply(IVAsioPeer* from, SerializedMessage& buffer);
 
     void ReceiveKnownParticpants(IVAsioPeer* peer, SerializedMessage& buffer);
+
+    void ReceiveConfigOverrideRequest(IVAsioPeer* from, SerializedMessage& buffer);
+    void SendFailedConfigOverrideReply(IVAsioPeer* peer, ProtocolVersion version, std::string diagnostic);
 
     void ReceiveRemoteParticipantConnectRequest(IVAsioPeer* peer, SerializedMessage& buffer);
     void ReceiveRemoteParticipantConnectRequest_Registry(IVAsioPeer* peer, RemoteParticipantConnectRequest msg);
@@ -533,6 +537,7 @@ private:
 
     std::mutex _participantAnnouncementReceiversMutex;
     std::vector<ParticipantAnnouncementReceiver> _participantAnnouncementReceivers;
+    ConfigOverrideRequestReceiver _configOverrideRequestReceiver;
     std::vector<std::function<void(IVAsioPeer*)>> _peerShutdownCallbacks;
 
     VAsioCapabilities _capabilities;
