@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <chrono>
 #include <memory>
 #include <vector>
 #include <unordered_map>
@@ -47,6 +48,7 @@
 #include "util/Uri.hpp"
 #include "services/metrics/Metrics.hpp"
 
+#include "core/vasio/io/AsioSocketOptions.hpp"
 #include "core/vasio/io/IIoContext.hpp"
 #include "core/vasio/IConnectionMethods.hpp"
 #include "core/vasio/IConnectPeer.hpp"
@@ -93,6 +95,16 @@ public:
     auto GetLoggerInternal() -> SilKit::Services::Logging::ILoggerInternal*;
 
     void JoinSimulation(std::string registryUri);
+
+    //! The registry's endpoints as a participant connects to them: local domain first if enabled, then TCP.
+    static auto MakeRegistryPeerInfo(const std::string& connectUriString, bool enableDomainSockets) -> VAsioPeerInfo;
+    //! Logs that the registry could not be reached, and how to make it reachable.
+    static void LogRegistryConnectFailure(Services::Logging::ILoggerInternal& logger, Services::Logging::Topic topic,
+                                          const VAsioPeerInfo& registryPeerInfo, int connectAttempts);
+    //! Timeout of a single connection attempt and of a handshake, at least 100ms.
+    static auto GetConnectTimeout(const Config::ParticipantConfiguration& config) -> std::chrono::milliseconds;
+    static auto MakeAsioSocketOptionsFromConfiguration(const Config::ParticipantConfiguration& config)
+        -> AsioSocketOptions;
 
 private: // JoinSimulation Helper Functions
     void OpenParticipantAcceptors(const std::string& connectUri);

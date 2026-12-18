@@ -327,6 +327,10 @@ if(NOT _silkit_itests_standalone)
     )
 
     add_silkit_test_to_executable(SilKitInternalIntegrationTests
+        SOURCES ITest_Internals_ConfigOverride.cpp
+    )
+
+    add_silkit_test_to_executable(SilKitInternalIntegrationTests
         SOURCES ITest_Internals_Rpc.cpp ITest_Internals_Rpc.hpp
     )
 endif()
