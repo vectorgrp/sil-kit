@@ -1858,8 +1858,7 @@ void VAsioConnection::ReceiveConfigOverrideRequest(IVAsioPeer* from, SerializedM
 {
     SILKIT_TRACE_METHOD_(_logger, "()");
 
-    // Only a registry has a receiver, and it answers the request. The peer may not have announced itself, so its info
-    // may be unset.
+    // Only a registry has a receiver. The peer has not announced itself, so its info is unset: use its remote address.
     if (!_configOverrideRequestReceiver)
     {
         _logger->MakeMessage(Log::Level::Warn, TopicOf(*this))
@@ -1892,7 +1891,6 @@ void VAsioConnection::ReceiveConfigOverrideRequest(IVAsioPeer* from, SerializedM
                     request.participantName, header.versionHigh, header.versionLow, request.simulationName)
         .Dispatch();
 
-    // The receiver answers on the peer. The peer has not announced itself, so its info is unset.
     _configOverrideRequestReceiver(from, request);
 }
 
@@ -1905,7 +1903,6 @@ void VAsioConnection::SendFailedConfigOverrideReply(IVAsioPeer* peer, ProtocolVe
     reply.status = ConfigOverrideReply::Status::Failed;
     reply.diagnostic = std::move(diagnostic);
 
-    // The peer has not announced itself, so its info is unset.
     _logger->MakeMessage(Log::Level::Debug, TopicOf(*this))
         .SetMessage("Sending failed ConfigOverrideReply to '{}'", peer->GetRemoteAddress())
         .AddKeyValue(Log::Keys::protocolVersion, ExtractProtocolVersion(reply.messageHeader))

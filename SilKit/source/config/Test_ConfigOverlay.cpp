@@ -21,7 +21,7 @@ namespace {
 
 using namespace SilKit::Config;
 
-//! For the tests that do not look at the warnings. It overloads the function of the library by its arguments.
+//! Overload for the tests that do not look at the warnings.
 auto ApplyConfigOverlay(const ParticipantConfiguration& base, const std::string& overlayJson)
     -> ParticipantConfiguration
 {
@@ -357,7 +357,7 @@ TEST(Test_ConfigOverlay, a_trace_sink_can_be_deleted)
 TEST(Test_ConfigOverlay, a_deleted_trace_sink_may_still_be_referenced)
 {
     // CAN1 refers to Sink1. Nothing rejects that, as for a configuration that is read from a file: the participant
-    // logs a warning when it creates the controller. Whether an overlay should check it is open (merge-strategy.md).
+    // logs a warning when it creates the controller.
     const auto dangling = ApplyConfigOverlay(
         MakeBaseWithTracing(), R"({"Tracing": {"TraceSinks": [{"Name": "Sink1", "$patch": "delete"}]}})");
 
@@ -376,7 +376,7 @@ TEST(Test_ConfigOverlay, a_deleted_trace_sink_may_still_be_referenced)
 
 TEST(Test_ConfigOverlay, metrics_sinks_are_replaced_as_a_whole_with_or_without_names)
 {
-    // The name of a metrics sink is optional, so the list is not merged by name (R6).
+    // The name of a metrics sink is optional, so the list is not merged by name.
     auto base = MakeBase();
     MetricsSink unnamed;
     unnamed.type = MetricsSink::Type::JsonFile;

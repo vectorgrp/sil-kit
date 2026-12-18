@@ -98,7 +98,6 @@ public:
 
     //! The registry's endpoints as a participant connects to them: local domain first if enabled, then TCP.
     static auto MakeRegistryPeerInfo(const std::string& connectUriString, bool enableDomainSockets) -> VAsioPeerInfo;
-    //! Logs that the registry could not be reached, and how to make it reachable.
     static void LogRegistryConnectFailure(Services::Logging::ILoggerInternal& logger, Services::Logging::Topic topic,
                                           const VAsioPeerInfo& registryPeerInfo, int connectAttempts);
     //! Timeout of a single connection attempt and of a handshake, at least 100ms.
@@ -191,6 +190,7 @@ public:
         return _config;
     }
 
+    // Temporary Helpers
     void RegisterMessageReceiver(std::function<void(IVAsioPeer* peer, ParticipantAnnouncement)> callback);
     void RegisterMessageReceiver(std::function<void(IVAsioPeer* peer, ConfigOverrideRequest)> callback);
 

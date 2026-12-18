@@ -56,7 +56,6 @@ public: // methods
 private:
     auto GetLogger() -> Services::Logging::ILogger* override;
 
-    // testing only
     using ConfigOverrideLookup = std::function<ConfigOverrideReply(const ConfigOverrideRequest&)>;
     void SetConfigOverrideLookup(ConfigOverrideLookup lookup);
 
@@ -120,7 +119,6 @@ private:
 
     ServiceDescriptor _serviceDescriptor;
 
-    // unit testing support
     friend class ITest_Internals_ConfigOverride;
 };
 

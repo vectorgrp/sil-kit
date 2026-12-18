@@ -4,15 +4,14 @@
 
 #include "core/participant/CreateParticipantInternal.hpp"
 
-#include <fmt/format.h>
-
 #include "config/ConfigOverlay.hpp"
 #include "core/participant/CreateParticipantT.hpp"
 #include "core/vasio/FetchConfigOverride.hpp"
 #include "services/logging/Logger.hpp"
 #include "services/logging/QueueingLogger.hpp"
-
 #include "silkit/participant/exception.hpp"
+
+#include "fmt/format.h"
 
 namespace SilKit {
 namespace Core {
@@ -62,7 +61,6 @@ void ApplyConfigOverrideReply(Services::Logging::ILoggerInternal& logger, const 
         logger.MakeMessage(Log::Level::Debug, Log::Topic::Participant)
             .SetMessage("Configuration override: {}", reply.overlay)
             .Dispatch();
-        // Throws a ConfigurationError for an overlay that is malformed or yields an invalid configuration.
         {
             std::vector<std::string> warnings;
             configuration = Config::ApplyConfigOverlay(configuration, reply.overlay, warnings);
@@ -103,8 +101,6 @@ auto CreateParticipantInternal(std::shared_ptr<SilKit::Config::IParticipantConfi
         switch (result.outcome)
         {
         case ConfigOverrideFetchResult::Outcome::Replied:
-            // Merges into a copy and assigns on success, so a rejected overlay leaves the authored configuration for
-            // ReportBootstrapFailure.
             ApplyConfigOverrideReply(bootstrapLog, result.reply, validated.participantConfiguration);
             break;
         case ConfigOverrideFetchResult::Outcome::ConnectFailed:

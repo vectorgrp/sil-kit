@@ -11,14 +11,14 @@
 #include "core/vasio/VAsioConstants.hpp"
 #include "core/vasio/ConfigOverride.hpp"
 
-#include <cstdlib>
-
 #include "services/metrics/MetricsReceiver.hpp"
 #include "services/metrics/MetricsProcessor.hpp"
 #include "services/metrics/MetricsManager.hpp"
 #include "services/metrics/CreateMetricsSinksFromParticipantConfiguration.hpp"
 
 #include "core/internal/traits/SilKitServiceConfigTraits.hpp"
+
+#include <cstdlib>
 
 
 namespace Log = SilKit::Services::Logging;
@@ -70,8 +70,7 @@ VAsioRegistry::VAsioRegistry(std::shared_ptr<SilKit::Config::IParticipantConfigu
 
     if (const auto* overridesPath = std::getenv("SILKIT_REGISTRY_CONFIG_OVERRIDE"))
     {
-        // The variable holds the path of a file with a JSON object that maps participant names to overlays. A file
-        // that is missing or malformed fails the registry start.
+        // A missing or malformed file fails the registry start.
         auto overrides = LoadConfigOverrides(overridesPath);
         _logger->MakeMessage(Log::Level::Warn, TopicOf(*this))
             .SetMessage("SILKIT_REGISTRY_CONFIG_OVERRIDE is set: {} participant(s) in '{}' receive a configuration "
@@ -307,7 +306,7 @@ void VAsioRegistry::OnParticipantAnnouncement(IVAsioPeer* peer, const Participan
 void VAsioRegistry::OnConfigOverrideRequest(IVAsioPeer* peer, const ConfigOverrideRequest& request)
 {
     // The peer has not announced itself, and it will not: it disconnects after the reply.
-    // Success with an empty overlay: there is no override for the participant.
+    // Without a lookup, the reply is Success with an empty overlay, which means no override.
     ConfigOverrideReply reply;
     reply.status = ConfigOverrideReply::Status::Success;
     if (_configOverrideLookup)

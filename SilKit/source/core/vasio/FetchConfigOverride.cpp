@@ -1,5 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Vector Informatik GmbH
-//
 // SPDX-License-Identifier: MIT
 
 #include "core/vasio/FetchConfigOverride.hpp"
@@ -32,7 +30,7 @@ namespace Core {
 
 namespace {
 
-constexpr auto kTopic = Log::Topic::Asio;
+constexpr auto LogTopic = Log::Topic::Asio;
 
 //! One request and reply exchange, run entirely on the calling thread.
 //!
@@ -56,7 +54,7 @@ public:
 
     auto Fetch() -> ConfigOverrideFetchResult
     {
-        _logger.MakeMessage(Log::Level::Debug, kTopic)
+        _logger.MakeMessage(Log::Level::Debug, LogTopic)
             .SetMessage("Connecting to SIL Kit Registry to request the configuration override")
             .Dispatch();
 
@@ -85,7 +83,7 @@ private: // IConnectPeerListener
         _registry->SetInfo(std::move(peerInfo));
         _registry->StartAsyncRead();
 
-        _logger.MakeMessage(Log::Level::Debug, kTopic)
+        _logger.MakeMessage(Log::Level::Debug, LogTopic)
             .SetMessage("Connected to registry at '{}' via '{}' to request the configuration override",
                         _registry->GetRemoteAddress(), _registry->GetLocalAddress())
             .Dispatch();
@@ -95,7 +93,7 @@ private: // IConnectPeerListener
         // Registries that do not know the request never reply to it. The wait is kept short, because it delays every
         // participant that connects to such a registry.
         const auto timeout = std::min(500ms, VAsioConnection::GetConnectTimeout(_config));
-        _logger.MakeMessage(Log::Level::Debug, kTopic)
+        _logger.MakeMessage(Log::Level::Debug, LogTopic)
             .SetMessage("Waiting {}ms for the registry to reply to the configuration override request",
                         timeout.count())
             .AddKeyValue(Log::Keys::waitingTime, timeout.count())
@@ -109,7 +107,7 @@ private: // IConnectPeerListener
     void OnConnectPeerFailure(IConnectPeer&, VAsioPeerInfo peerInfo) override
     {
         // Nothing is pending anymore, so Run() returns with the result still being ConnectFailed.
-        VAsioConnection::LogRegistryConnectFailure(_logger, kTopic, peerInfo, _config.middleware.connectAttempts);
+        VAsioConnection::LogRegistryConnectFailure(_logger, LogTopic, peerInfo, _config.middleware.connectAttempts);
     }
 
 private: // IVAsioPeerListener
@@ -123,7 +121,7 @@ private: // IVAsioPeerListener
         if (buffer.GetMessageKind() != VAsioMsgKind::SilKitRegistryMessage
             || buffer.GetRegistryKind() != RegistryMessageKind::ConfigOverrideReply)
         {
-            _logger.MakeMessage(Log::Level::Debug, kTopic)
+            _logger.MakeMessage(Log::Level::Debug, LogTopic)
                 .SetMessage("Ignoring message that is not a ConfigOverrideReply")
                 .Dispatch();
             return;
@@ -135,7 +133,7 @@ private: // IVAsioPeerListener
         const auto header = buffer.GetRegistryMessageHeader();
         if (header.preamble != REGISTRY_MESSAGE_HEADER_PREAMBLE_VALUE)
         {
-            _logger.MakeMessage(Log::Level::Warn, kTopic)
+            _logger.MakeMessage(Log::Level::Warn, LogTopic)
                 .SetMessage("Ignoring ConfigOverrideReply from the registry with invalid preamble {}", header.preamble)
                 .Dispatch();
             return;
@@ -151,7 +149,7 @@ private: // IVAsioPeerListener
             return;
         }
 
-        _logger.MakeMessage(Log::Level::Debug, kTopic)
+        _logger.MakeMessage(Log::Level::Debug, LogTopic)
             .SetMessage("The registry closed the connection before replying to the configuration override request")
             .Dispatch();
         Finish(Outcome::ConnectionClosed);
@@ -166,7 +164,7 @@ private: // ITimerListener
             return;
         }
 
-        _logger.MakeMessage(Log::Level::Debug, kTopic)
+        _logger.MakeMessage(Log::Level::Debug, LogTopic)
             .SetMessage("The registry did not reply to the configuration override request in time")
             .Dispatch();
         Finish(Outcome::TimedOut);
@@ -181,7 +179,7 @@ private:
         request.simulationName = Uri{_config.middleware.registryUri}.Path();
         request.participantName = _config.participantName;
 
-        _logger.MakeMessage(Log::Level::Debug, kTopic)
+        _logger.MakeMessage(Log::Level::Debug, LogTopic)
             .SetMessage("Requesting the configuration override of participant '{}' in simulation '{}'",
                         request.participantName, request.simulationName)
             .Dispatch();
@@ -189,7 +187,6 @@ private:
         _registry->SendSilKitMsg(SerializedMessage{request});
     }
 
-    //! Ends the exchange. Only the first call counts.
     void Finish(Outcome outcome, ConfigOverrideReply reply = {})
     {
         if (_done)

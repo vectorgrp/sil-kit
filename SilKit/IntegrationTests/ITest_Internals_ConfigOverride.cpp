@@ -1,5 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Vector Informatik GmbH
-//
 // SPDX-License-Identifier: MIT
 
 #include <memory>
@@ -25,11 +23,7 @@ namespace Core {
 namespace {
 
 //! The overlay of participant "P1" in the tests. It sets values in several sections, to show that all of them reach the
-//! participant:
-//!   - ParticipantName: the participant announces under this name instead of the one it was created with.
-//!   - CanControllers: connects the controller named "CAN1" to another network.
-//!   - Logging: replaces the sinks by a Stdout sink that logs at Debug.
-//!   - Middleware: the number of connection attempts, which is read when the participant builds its connection.
+//! participant. The connection attempts are read when the participant builds its connection.
 constexpr auto kOverrides =R"json({
   "P1": {
     "ParticipantName": "OverriddenParticipant",
@@ -134,7 +128,6 @@ TEST_F(ITest_Internals_ConfigOverride, the_override_is_applied_before_the_partic
 
     auto participant = CreateParticipant("P1", config);
 
-    // The override replaces the participant name, the logging and the connect attempts.
     const auto& merged = Internal(participant).GetParticipantConfiguration();
     EXPECT_EQ(Internal(participant).GetParticipantName(), "OverriddenParticipant");
     EXPECT_EQ(merged.participantName, "OverriddenParticipant");
@@ -149,7 +142,6 @@ TEST_F(ITest_Internals_ConfigOverride, the_override_is_applied_before_the_partic
     EXPECT_THAT(merged.canControllers[0].useTraceSinks, testing::ElementsAre("Sink1"));
     EXPECT_TRUE(merged.middleware.tcpQuickAck);
 
-    // The configuration object of the caller is not modified.
     EXPECT_EQ(config->participantName, "");
     EXPECT_EQ(config->canControllers[0].network, "Authored");
 
@@ -229,7 +221,6 @@ TEST_F(ITest_Internals_ConfigOverride, overrides_are_looked_up_by_participant_na
 
 TEST_F(ITest_Internals_ConfigOverride, loading_a_missing_file_is_rejected)
 {
-    // No file is created: the path does not exist.
     EXPECT_THAT([] { LoadConfigOverrides("/nonexistent/dir/overrides.json"); },
                 testing::ThrowsMessage<SilKit::ConfigurationError>(testing::HasSubstr("could not be opened")));
 }

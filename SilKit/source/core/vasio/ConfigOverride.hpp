@@ -10,10 +10,8 @@
 namespace SilKit {
 namespace Core {
 
-//! Placeholder until the registry loads overrides from a document: one overlay per participant name.
-//!
-//! The overlay of a participant is a partial participant configuration in JSON, as it is sent in a
-//! ConfigOverrideReply. A participant without an entry gets no override.
+//! One overlay per participant name. The overlay of a participant is a partial participant configuration in JSON, as
+//! it is sent in a ConfigOverrideReply. A participant without an entry gets no override.
 using ConfigOverrides = std::map<std::string, std::string>;
 
 //! Parses a JSON object that maps a participant name to its overlay, for example

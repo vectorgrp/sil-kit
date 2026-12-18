@@ -1,5 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Vector Informatik GmbH
-//
 // SPDX-License-Identifier: MIT
 
 #include "config/ConfigOverlay.hpp"
@@ -22,12 +20,12 @@ namespace Config {
 
 namespace {
 
-constexpr auto kNameKey = "Name";
+constexpr auto NameKey = "Name";
 
-//! The directive key of an entry of a named list. The only directive is `"$patch": "delete"`, which removes the entry
-//! of the configuration that has the same name (R13). `$` cannot start a key of the configuration schema.
-constexpr auto kPatchKey = "$patch";
-constexpr auto kPatchDelete = "delete";
+//! `"$patch": "delete"` in a list entry removes the configured entry of the same name. `$` cannot start a key of the
+//! configuration schema.
+constexpr auto PatchKey = "$patch";
+constexpr auto PatchDelete = "delete";
 
 auto ToString(ryml::csubstr text) -> std::string
 {
@@ -50,14 +48,13 @@ auto ParseJson(const std::string& text, const char* description) -> ryml::Tree
     }
 }
 
-//! The value of the "Name" key of a map node, or an empty view.
 auto NameOf(const ryml::Tree& tree, ryml::id_type node) -> ryml::csubstr
 {
     if (!tree.is_map(node))
     {
         return {};
     }
-    const auto name = tree.find_child(node, kNameKey);
+    const auto name = tree.find_child(node, NameKey);
     if (name == ryml::NONE || !tree.has_val(name))
     {
         return {};
@@ -65,11 +62,10 @@ auto NameOf(const ryml::Tree& tree, ryml::id_type node) -> ryml::csubstr
     return tree.val(name);
 }
 
-//! The lists that are merged by name (R7): the controllers, publishers, subscribers, RPC clients and servers, and the
-//! trace sinks and sources. The reader requires a `Name` for each entry of them. Every other list is replaced as a
-//! whole (R6), also `Experimental.Metrics.Sinks`, whose `Name` is optional, so that a list of named and unnamed entries
-//! would have no consistent meaning. The paths are those of the overlay, without list indices.
-constexpr const char* kNamedListPaths[] = {
+//! The lists that are merged by name: the reader requires a `Name` for each of their entries. Every other list is
+//! replaced as a whole, also `Experimental.Metrics.Sinks`, whose `Name` is optional: merging a mix of named and unnamed
+//! entries would have no consistent meaning. The paths are those of the overlay, without list indices.
+constexpr const char* NamedListPaths[] = {
     "/CanControllers",  "/LinControllers", "/EthernetControllers", "/FlexrayControllers", "/FlexRayControllers",
     "/DataPublishers",  "/DataSubscribers", "/RpcServers",         "/RpcClients",         "/Tracing/TraceSinks",
     "/Tracing/TraceSources",
@@ -77,13 +73,12 @@ constexpr const char* kNamedListPaths[] = {
 
 auto IsNamedListPath(const std::string& path) -> bool
 {
-    return std::find(std::begin(kNamedListPaths), std::end(kNamedListPaths), path) != std::end(kNamedListPaths);
+    return std::find(std::begin(NamedListPaths), std::end(NamedListPaths), path) != std::end(NamedListPaths);
 }
 
-//! An entry of a list in the patch that carries the `$patch` directive.
 auto IsDeleteMarker(const ryml::Tree& tree, ryml::id_type node) -> bool
 {
-    return tree.is_map(node) && tree.find_child(node, kPatchKey) != ryml::NONE;
+    return tree.is_map(node) && tree.find_child(node, PatchKey) != ryml::NONE;
 }
 
 auto DeletesUnknownEntryWarning(ryml::csubstr name) -> std::string
@@ -91,10 +86,8 @@ auto DeletesUnknownEntryWarning(ryml::csubstr name) -> std::string
     return fmt::format("The configuration overlay deletes the entry \"{}\", which does not exist", ToString(name));
 }
 
-//! Checks where the `$patch` directive is used in the patch (R13), and returns whether it is used at all.
-//!
-//! It may only mark an entry of a list that is merged by name, and the entry may hold nothing but `Name` and
-//! `"$patch": "delete"`. In a list that is replaced as a whole, it would do nothing.
+//! Returns whether the overlay uses `$patch`. It may only mark an entry of a list that is merged by name, and the entry
+//! may hold nothing but `Name` and `"$patch": "delete"`. In a list that is replaced as a whole, it would do nothing.
 auto CheckPatchDirectives(const ryml::Tree& tree, ryml::id_type node, const std::string& path) -> bool
 {
     auto found = false;
@@ -119,29 +112,29 @@ auto CheckPatchDirectives(const ryml::Tree& tree, ryml::id_type node, const std:
                     "The configuration overlay is invalid: {} uses \"{}\", but the list {} is not merged by name. "
                     "Entries can only be deleted from the lists of controllers, data publishers and subscribers, RPC "
                     "clients and servers, and from the trace sinks and sources.",
-                    entryPath, kPatchKey, path)};
+                    entryPath, PatchKey, path)};
             }
 
-            const auto directive = tree.find_child(child, kPatchKey);
-            if (!tree.has_val(directive) || tree.val(directive) != ryml::to_csubstr(kPatchDelete))
+            const auto directive = tree.find_child(child, PatchKey);
+            if (!tree.has_val(directive) || tree.val(directive) != ryml::to_csubstr(PatchDelete))
             {
                 throw ConfigurationError{fmt::format(
                     "The configuration overlay is invalid: the value of \"{}\" in {} must be the string \"{}\"",
-                    kPatchKey, entryPath, kPatchDelete)};
+                    PatchKey, entryPath, PatchDelete)};
             }
             if (NameOf(tree, child).empty())
             {
                 throw ConfigurationError{fmt::format(
                     "The configuration overlay is invalid: the entry {} uses \"{}\" and needs a \"{}\" that names the "
                     "entry to delete",
-                    entryPath, kPatchKey, kNameKey)};
+                    entryPath, PatchKey, NameKey)};
             }
             if (tree.num_children(child) != 2)
             {
                 throw ConfigurationError{fmt::format(
                     "The configuration overlay is invalid: the entry {} that deletes \"{}\" must have no other key "
                     "than \"{}\" and \"{}\"",
-                    entryPath, ToString(NameOf(tree, child)), kNameKey, kPatchKey)};
+                    entryPath, ToString(NameOf(tree, child)), NameKey, PatchKey)};
             }
         }
     }
@@ -150,12 +143,12 @@ auto CheckPatchDirectives(const ryml::Tree& tree, ryml::id_type node, const std:
         for (auto child = tree.first_child(node); child != ryml::NONE; child = tree.next_sibling(child))
         {
             const auto key = ToString(tree.key(child));
-            if (key == kPatchKey)
+            if (key == PatchKey)
             {
                 throw ConfigurationError{fmt::format(
                     "The configuration overlay is invalid: \"{}\" at {}/{} is not an entry of a named list. It "
                     "can only delete an entry of such a list: {{\"{}\": \"<entry name>\", \"{}\": \"{}\"}}",
-                    kPatchKey, path, key, kNameKey, kPatchKey, kPatchDelete)};
+                    PatchKey, path, key, NameKey, PatchKey, PatchDelete)};
             }
             found |= CheckPatchDirectives(tree, child, path + "/" + key);
         }
@@ -164,13 +157,13 @@ auto CheckPatchDirectives(const ryml::Tree& tree, ryml::id_type node, const std:
     return found;
 }
 
-//! Removes the `$patch` members, which the schema does not know. What remains of a delete entry is its `Name`.
+//! The schema does not know `$patch`. What remains of a delete entry is its `Name`.
 void StripPatchDirectives(ryml::Tree& tree, ryml::id_type node)
 {
     for (auto child = tree.first_child(node); child != ryml::NONE;)
     {
         const auto next = tree.next_sibling(child);
-        if (tree.has_key(child) && tree.key(child) == ryml::to_csubstr(kPatchKey))
+        if (tree.has_key(child) && tree.key(child) == ryml::to_csubstr(PatchKey))
         {
             tree.remove(child);
         }
@@ -182,14 +175,13 @@ void StripPatchDirectives(ryml::Tree& tree, ryml::id_type node)
     }
 }
 
-//! A `null` map member of the patch: it deletes the key (R3), or is dropped from a new subtree (R4).
+//! In the overlay, a `null` map member unsets the key.
 auto IsNullMember(const ryml::Tree& tree, ryml::id_type node) -> bool
 {
     return tree.has_key(node) && tree.has_val(node) && tree.val_is_null(node);
 }
 
-//! Removes the `null` members of all maps below (and including) the node. `null` means "unset", so a subtree that is
-//! copied into the target must not carry it (R4). Elements of lists are not touched.
+//! A subtree that is copied into the target must not carry `null`, which means "unset". Null list elements stay.
 void DropNullMembers(ryml::Tree& tree, ryml::id_type node)
 {
     for (auto child = tree.first_child(node); child != ryml::NONE;)
@@ -207,8 +199,7 @@ void DropNullMembers(ryml::Tree& tree, ryml::id_type node)
     }
 }
 
-//! Removes the delete entries from the lists below (and including) the node. A copied subtree has no entries to
-//! delete, so each of them is reported as a deletion of an unknown entry.
+//! A copied subtree has no entries to delete, so each delete entry in it is reported as a deletion of an unknown entry.
 void DropDeleteMarkers(ryml::Tree& tree, ryml::id_type node, std::vector<std::string>& warnings)
 {
     for (auto child = tree.first_child(node); child != ryml::NONE;)
@@ -227,8 +218,6 @@ void DropDeleteMarkers(ryml::Tree& tree, ryml::id_type node, std::vector<std::st
     }
 }
 
-//! Copies a patch node into the destination tree below the parent, after the given sibling, without its null members
-//! and delete entries.
 void Copy(ryml::Tree& dst, ryml::id_type parent, ryml::id_type after, const ryml::Tree& src, ryml::id_type srcNode,
           std::vector<std::string>& warnings)
 {
@@ -237,7 +226,6 @@ void Copy(ryml::Tree& dst, ryml::id_type parent, ryml::id_type after, const ryml
     DropDeleteMarkers(dst, copy, warnings);
 }
 
-//! Replaces the destination node by a copy of the source node, keeping its key and position.
 void Replace(ryml::Tree& dst, ryml::id_type dstNode, const ryml::Tree& src, ryml::id_type srcNode,
              std::vector<std::string>& warnings)
 {
@@ -247,8 +235,8 @@ void Replace(ryml::Tree& dst, ryml::id_type dstNode, const ryml::Tree& src, ryml
     Copy(dst, parent, before, src, srcNode, warnings);
 }
 
-//! The copies refer to the memory of the source tree, so it must outlive the destination tree's use. The path is the
-//! one of the nodes in the overlay, such as "/Tracing/TraceSinks", and decides which lists are merged by name.
+//! The copies refer to the memory of the source tree, so it must outlive the destination tree's use. `path` is the
+//! node's path in the overlay, such as "/Tracing/TraceSinks".
 void Merge(ryml::Tree& dst, ryml::id_type dstNode, const ryml::Tree& src, ryml::id_type srcNode,
            const std::string& path, std::vector<std::string>& warnings)
 {
@@ -277,7 +265,7 @@ void Merge(ryml::Tree& dst, ryml::id_type dstNode, const ryml::Tree& src, ryml::
     else if (src.is_seq(srcNode) && dst.is_seq(dstNode) && src.has_children(srcNode) && IsNamedListPath(path))
     {
         // The entries apply in order, so that a delete entry followed by an entry of the same name replaces the
-        // configured entry (R8).
+        // configured entry.
         for (auto child = src.first_child(srcNode); child != ryml::NONE; child = src.next_sibling(child))
         {
             const auto name = NameOf(src, child);
@@ -326,8 +314,7 @@ auto ApplyConfigOverlay(const ParticipantConfiguration& base, const std::string&
         throw ConfigurationError{"The configuration overlay must be a JSON object"};
     }
 
-    // The `$patch` directive is no key of the schema. It is checked here and left out of the text that is validated
-    // below. The merge reads it from the overlay tree.
+    // `$patch` is checked here and left out of the validated text. The merge reads it from the overlay tree.
     auto validatedText = overlayJson;
     if (CheckPatchDirectives(overlay, overlay.root_id(), ""))
     {
@@ -337,8 +324,8 @@ auto ApplyConfigOverlay(const ParticipantConfiguration& base, const std::string&
     }
 
     // Unlike when reading a configuration, any diagnostic is an error, unknown keys included: they would be silently
-    // ignored otherwise. The overlay is validated by itself, before the merge, because the merge drops `null` members
-    // (R3, R4), so that a misspelled key with a `null` value would not show in the merged result.
+    // ignored otherwise. The overlay is validated by itself, before the merge, because the merge drops `null` members,
+    // so that a misspelled key with a `null` value would not show in the merged result.
     {
         std::stringstream diagnostics;
         if (!ValidateWithSchema(validatedText, diagnostics) || !diagnostics.str().empty())
@@ -354,8 +341,8 @@ auto ApplyConfigOverlay(const ParticipantConfiguration& base, const std::string&
 
     const auto mergedJson = ryml::emitrs_json<std::string>(merged);
 
-    // The base is serialized from the typed configuration and cannot hold unknown keys, and the overlay passed the
-    // check above. A diagnostic here means that the serializer emitted something the validator rejects.
+    // The base cannot hold unknown keys and the overlay passed the check above, so a diagnostic here means that the
+    // serializer emitted something the validator rejects.
     {
         std::stringstream diagnostics;
         if (!ValidateWithSchema(mergedJson, diagnostics) || !diagnostics.str().empty())
