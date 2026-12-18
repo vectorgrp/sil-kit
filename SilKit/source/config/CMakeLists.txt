@@ -69,6 +69,11 @@ add_silkit_test_to_executable(SilKitUnitTests
 )
 
 add_silkit_test_to_executable(SilKitUnitTests
+    SOURCES Test_YamlRoundTrip.cpp
+    LIBS O_SilKit_Config
+)
+
+add_silkit_test_to_executable(SilKitUnitTests
     SOURCES Test_YamlValidator.cpp
     LIBS O_SilKit_Config
 )
