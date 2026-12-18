@@ -22,21 +22,24 @@ namespace Core {
 
 namespace {
 
-//! The overlay of participant "P1" in the tests. It sets values in several sections, to show that all of them reach the
-//! participant. The connection attempts are read when the participant builds its connection.
+//! The overlay of participant "P1" in the default simulation, named "" because the registry URI has no path. It sets
+//! values in several sections, to show that all of them reach the participant. The connection attempts are read when
+//! the participant builds its connection.
 constexpr auto kOverrides =R"json({
-  "P1": {
-    "ParticipantName": "OverriddenParticipant",
-    "CanControllers": [
-      { "Name": "CAN1", "Network": "OverriddenCanNetwork" }
-    ],
-    "Logging": {
-      "Sinks": [
-        { "Type": "Stdout", "Level": "Debug" }
-      ]
-    },
-    "Middleware": {
-      "ConnectAttempts": 3
+  "": {
+    "P1": {
+      "ParticipantName": "OverriddenParticipant",
+      "CanControllers": [
+        { "Name": "CAN1", "Network": "OverriddenCanNetwork" }
+      ],
+      "Logging": {
+        "Sinks": [
+          { "Type": "Stdout", "Level": "Debug" }
+        ]
+      },
+      "Middleware": {
+        "ConnectAttempts": 3
+      }
     }
   }
 })json";
@@ -59,7 +62,7 @@ protected:
         _registryUri = _registry->StartListening("silkit://localhost:0");
     }
 
-    //! The lookup of the registry with the environment variable: an overlay per participant name.
+    //! The lookup of the registry with the environment variable: an overlay per participant and simulation name.
     static auto Override(const ConfigOverrideRequest& request) -> ConfigOverrideReply
     {
         static const auto overrides = ParseConfigOverrides(kOverrides);
@@ -191,15 +194,21 @@ TEST_F(ITest_Internals_ConfigOverride, a_participant_without_an_override_joins_u
     EXPECT_EQ(Internal(p2).GetParticipantName(), "P2");
 }
 
-TEST_F(ITest_Internals_ConfigOverride, overrides_are_looked_up_by_participant_name)
+TEST_F(ITest_Internals_ConfigOverride, overrides_are_looked_up_by_participant_name_and_simulation_name)
 {
     const auto overrides = ParseConfigOverrides(R"json({
-      "ECU_FL": { "CanControllers": [ { "Name": "CAN1", "Network": "CAN_Front" } ] },
-      "ECU_FR": { "Middleware": { "ConnectAttempts": 3 } }
+      "Sim1": {
+        "ECU_FL": { "CanControllers": [ { "Name": "CAN1", "Network": "CAN_Front" } ] },
+        "ECU_FR": { "Middleware": { "ConnectAttempts": 3 } }
+      },
+      "Sim2": {
+        "ECU_FL": { "Middleware": { "ConnectAttempts": 7 } }
+      }
     })json");
-    ASSERT_EQ(overrides.size(), 2u);
+    ASSERT_EQ(overrides.size(), 3u);
 
     ConfigOverrideRequest request;
+    request.simulationName = "Sim1";
     request.participantName = "ECU_FL";
     auto reply = MakeConfigOverrideReply(overrides, request);
     EXPECT_EQ(reply.status, ConfigOverrideReply::Status::Success);
@@ -213,9 +222,26 @@ TEST_F(ITest_Internals_ConfigOverride, overrides_are_looked_up_by_participant_na
     reply = MakeConfigOverrideReply(overrides, request);
     EXPECT_THAT(reply.overlay, testing::HasSubstr("ConnectAttempts"));
 
+    request.simulationName = "Sim2";
+    request.participantName = "ECU_FL";
+    reply = MakeConfigOverrideReply(overrides, request);
+    EXPECT_THAT(reply.overlay, testing::HasSubstr("\"ConnectAttempts\":7"));
+    EXPECT_THAT(reply.overlay, testing::Not(testing::HasSubstr("CAN_Front")));
+
     request.participantName = "Unknown";
     reply = MakeConfigOverrideReply(overrides, request);
     EXPECT_EQ(reply.status, ConfigOverrideReply::Status::Success);
+    EXPECT_TRUE(reply.overlay.empty());
+
+    request.simulationName = "Sim2";
+    request.participantName = "ECU_FR";
+    reply = MakeConfigOverrideReply(overrides, request);
+    EXPECT_EQ(reply.status, ConfigOverrideReply::Status::Success);
+    EXPECT_TRUE(reply.overlay.empty());
+
+    request.simulationName = "Unknown";
+    request.participantName = "ECU_FL";
+    reply = MakeConfigOverrideReply(overrides, request);
     EXPECT_TRUE(reply.overlay.empty());
 }
 
@@ -228,8 +254,9 @@ TEST_F(ITest_Internals_ConfigOverride, loading_a_missing_file_is_rejected)
 TEST_F(ITest_Internals_ConfigOverride, malformed_overrides_are_rejected)
 {
     EXPECT_THROW(ParseConfigOverrides("[1, 2]"), SilKit::ConfigurationError);
-    EXPECT_THROW(ParseConfigOverrides(R"({"P1": 5})"), SilKit::ConfigurationError);
-    EXPECT_THROW(ParseConfigOverrides(R"({"P1": {)"), SilKit::ConfigurationError);
+    EXPECT_THROW(ParseConfigOverrides(R"({"Sim": 5})"), SilKit::ConfigurationError);
+    EXPECT_THROW(ParseConfigOverrides(R"({"Sim": {"P1": 5}})"), SilKit::ConfigurationError);
+    EXPECT_THROW(ParseConfigOverrides(R"({"Sim": {"P1": {)"), SilKit::ConfigurationError);
 }
 
 } // namespace Core

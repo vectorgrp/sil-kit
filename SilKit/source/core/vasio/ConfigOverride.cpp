@@ -34,24 +34,38 @@ auto ParseConfigOverrides(const std::string& json) -> ConfigOverrides
     if (!tree.is_map(root))
     {
         throw SilKit::ConfigurationError{
-            "The configuration override must be a JSON object that maps participant names to overlays"};
+            "The configuration override must be a JSON object that maps simulation names to objects that map "
+            "participant names to overlays"};
     }
 
     ConfigOverrides overrides;
-    for (auto child = tree.first_child(root); child != ryml::NONE; child = tree.next_sibling(child))
+    for (auto simulation = tree.first_child(root); simulation != ryml::NONE; simulation = tree.next_sibling(simulation))
     {
-        const auto key = tree.key(child);
-        const std::string name(key.str, key.len);
-        if (!tree.is_map(child))
+        const auto simulationKey = tree.key(simulation);
+        const std::string simulationName(simulationKey.str, simulationKey.len);
+        if (!tree.is_map(simulation))
         {
             throw SilKit::ConfigurationError{
-                fmt::format("The configuration override of participant '{}' must be a JSON object", name)};
+                fmt::format("The configuration override of simulation '{}' must be a JSON object", simulationName)};
         }
 
-        // Emitting the child node itself would include its key, so the overlay is copied into a tree of its own.
-        ryml::Tree overlay{SilKitConfig::GetRapidyamlCallbacks()};
-        overlay.duplicate_contents(&tree, child, overlay.root_id());
-        overrides[name] = ryml::emitrs_json<std::string>(overlay);
+        for (auto child = tree.first_child(simulation); child != ryml::NONE; child = tree.next_sibling(child))
+        {
+            const auto key = tree.key(child);
+            const std::string participantName(key.str, key.len);
+            if (!tree.is_map(child))
+            {
+                throw SilKit::ConfigurationError{
+                    fmt::format("The configuration override of participant '{}' in simulation '{}' must be a JSON "
+                                "object",
+                                participantName, simulationName)};
+            }
+
+            // Emitting the child node itself would include its key, so the overlay is copied into a tree of its own.
+            ryml::Tree overlay{SilKitConfig::GetRapidyamlCallbacks()};
+            overlay.duplicate_contents(&tree, child, overlay.root_id());
+            overrides[{participantName, simulationName}] = ryml::emitrs_json<std::string>(overlay);
+        }
     }
     return overrides;
 }
@@ -76,7 +90,7 @@ auto MakeConfigOverrideReply(const ConfigOverrides& overrides, const ConfigOverr
     ConfigOverrideReply reply;
     reply.status = ConfigOverrideReply::Status::Success;
 
-    const auto it = overrides.find(request.participantName);
+    const auto it = overrides.find({request.participantName, request.simulationName});
     if (it != overrides.end())
     {
         reply.overlay = it->second;
