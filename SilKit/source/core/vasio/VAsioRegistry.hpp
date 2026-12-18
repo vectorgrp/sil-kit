@@ -56,6 +56,9 @@ public: // methods
 private:
     auto GetLogger() -> Services::Logging::ILogger* override;
 
+    using ConfigOverrideLookup = std::function<ConfigOverrideReply(const ConfigOverrideRequest&)>;
+    void SetConfigOverrideLookup(ConfigOverrideLookup lookup);
+
 private:
     // ----------------------------------------
     // private data types
@@ -73,6 +76,8 @@ private:
 
     void OnParticipantAnnouncement(IVAsioPeer* peer, const ParticipantAnnouncement& announcement);
     void SendKnownParticipants(IVAsioPeer* peer, const std::string& simulationName);
+    void OnConfigOverrideRequest(IVAsioPeer* peer, const ConfigOverrideRequest& request);
+    void SendConfigOverrideReply(IVAsioPeer* peer, const ConfigOverrideRequest& request, ConfigOverrideReply reply);
     void OnPeerShutdown(IVAsioPeer* peer);
 
     bool AllParticipantsAreConnected() const;
@@ -102,6 +107,7 @@ private:
     std::unordered_map<std::string, std::unordered_map<std::string, ConnectedParticipantInfo>> _connectedParticipants;
     std::function<void()> _onAllParticipantsConnected;
     std::function<void()> _onAllParticipantsDisconnected;
+    ConfigOverrideLookup _configOverrideLookup;
     std::shared_ptr<SilKit::Config::ParticipantConfiguration> _vasioConfig;
     Services::Orchestration::TimeProvider _timeProvider;
     std::unique_ptr<IMsgForMetricsReceiver> _metricsReceiver;
@@ -112,6 +118,8 @@ private:
     std::atomic<EndpointId> _localEndpointId{1};
 
     ServiceDescriptor _serviceDescriptor;
+
+    friend class ITest_Internals_ConfigOverride;
 };
 
 } // namespace Core

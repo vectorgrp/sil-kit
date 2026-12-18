@@ -16,6 +16,8 @@ add_library(O_SilKit_Services_Logging OBJECT
     ILoggerInternal.hpp
     Logger.hpp
     Logger.cpp
+    QueueingLogger.hpp
+    QueueingLogger.cpp
     #string formatting for SIL Kit types
     SilKitFmtFormatters.hpp
     LoggerMessage.hpp
@@ -44,3 +46,4 @@ add_silkit_test_to_executable(SilKitUnitTests
     LIBS S_SilKitImpl I_SilKit
 )
 add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_LoggingSerdes.cpp LIBS S_SilKitImpl)
+add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_QueueingLogger.cpp LIBS S_SilKitImpl I_SilKit)

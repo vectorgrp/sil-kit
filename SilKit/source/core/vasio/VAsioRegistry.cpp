@@ -2,6 +2,10 @@
 //
 // SPDX-License-Identifier: MIT
 
+#ifdef _MSC_VER
+#define _CRT_SECURE_NO_WARNINGS
+#endif
+
 #include "core/vasio/VAsioRegistry.hpp"
 
 #include "services/logging/Logger.hpp"
@@ -9,6 +13,7 @@
 #include "services/logging/LoggerMessage.hpp"
 #include "core/vasio/TransformAcceptorUris.hpp"
 #include "core/vasio/VAsioConstants.hpp"
+#include "core/vasio/ConfigOverride.hpp"
 
 #include "services/metrics/MetricsReceiver.hpp"
 #include "services/metrics/MetricsProcessor.hpp"
@@ -16,6 +21,8 @@
 #include "services/metrics/CreateMetricsSinksFromParticipantConfiguration.hpp"
 
 #include "core/internal/traits/SilKitServiceConfigTraits.hpp"
+
+#include <cstdlib>
 
 
 namespace Log = SilKit::Services::Logging;
@@ -61,12 +68,35 @@ VAsioRegistry::VAsioRegistry(std::shared_ptr<SilKit::Config::IParticipantConfigu
 
     _connection.RegisterPeerShutdownCallback([this](IVAsioPeer* peer) { OnPeerShutdown(peer); });
 
+    _connection.RegisterMessageReceiver([this](IVAsioPeer* from, const ConfigOverrideRequest& request) {
+        this->OnConfigOverrideRequest(from, request);
+    });
+
+    if (const auto* overridesPath = std::getenv("SILKIT_REGISTRY_CONFIG_OVERRIDE"))
+    {
+        // A missing or malformed file fails the registry start.
+        auto overrides = LoadConfigOverrides(overridesPath);
+        _logger->MakeMessage(Log::Level::Warn, TopicOf(*this))
+            .SetMessage("SILKIT_REGISTRY_CONFIG_OVERRIDE is set: {} participant(s) in '{}' receive a configuration "
+                        "override",
+                        overrides.size(), overridesPath)
+            .Dispatch();
+        SetConfigOverrideLookup([overrides = std::move(overrides)](const ConfigOverrideRequest& request) {
+            return MakeConfigOverrideReply(overrides, request);
+        });
+    }
+
     _serviceDescriptor.SetParticipantNameAndComputeId(REGISTRY_PARTICIPANT_NAME);
     _serviceDescriptor.SetParticipantId(REGISTRY_PARTICIPANT_ID);
     _serviceDescriptor.SetNetworkName("default");
     _serviceDescriptor.SetServiceId(_localEndpointId++);
 
     SetupMetrics();
+}
+
+void VAsioRegistry::SetConfigOverrideLookup(ConfigOverrideLookup lookup)
+{
+    _configOverrideLookup = std::move(lookup);
 }
 
 auto VAsioRegistry::StartListening(const std::string& listenUri) -> std::string
@@ -275,6 +305,35 @@ void VAsioRegistry::OnParticipantAnnouncement(IVAsioPeer* peer, const Participan
         if (_onAllParticipantsConnected)
             _onAllParticipantsConnected();
     }
+}
+
+void VAsioRegistry::OnConfigOverrideRequest(IVAsioPeer* peer, const ConfigOverrideRequest& request)
+{
+    // The peer has not announced itself, and it will not: it disconnects after the reply.
+    // Without a lookup, the reply is Success with an empty overlay, which means no override.
+    ConfigOverrideReply reply;
+    reply.status = ConfigOverrideReply::Status::Success;
+    if (_configOverrideLookup)
+    {
+        reply = _configOverrideLookup(request);
+    }
+
+    SendConfigOverrideReply(peer, request, std::move(reply));
+}
+
+void VAsioRegistry::SendConfigOverrideReply(IVAsioPeer* peer, const ConfigOverrideRequest& request,
+                                            ConfigOverrideReply reply)
+{
+    reply.messageHeader = MakeRegistryMsgHeader(peer->GetProtocolVersion());
+
+    GetLoggerInternal()->MakeMessage(Log::Level::Debug, TopicOf(*this))
+        .SetMessage("Answering the configuration override request of participant '{}' in simulation '{}' with status "
+                    "{}, protocol version {}.{}",
+                    request.participantName, request.simulationName, static_cast<int>(reply.status),
+                    peer->GetProtocolVersion().major, peer->GetProtocolVersion().minor)
+        .Dispatch();
+
+    peer->SendSilKitMsg(SerializedMessage{peer->GetProtocolVersion(), reply});
 }
 
 void VAsioRegistry::SendKnownParticipants(IVAsioPeer* peer, const std::string& simulationName)

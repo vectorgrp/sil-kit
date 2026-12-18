@@ -40,6 +40,16 @@ inline constexpr auto messageKind<RemoteParticipantConnectRequest>() -> VAsioMsg
 {
     return VAsioMsgKind::SilKitRegistryMessage;
 }
+template <>
+inline constexpr auto messageKind<ConfigOverrideRequest>() -> VAsioMsgKind
+{
+    return VAsioMsgKind::SilKitRegistryMessage;
+}
+template <>
+inline constexpr auto messageKind<ConfigOverrideReply>() -> VAsioMsgKind
+{
+    return VAsioMsgKind::SilKitRegistryMessage;
+}
 
 // Service subscription
 template <>
@@ -84,6 +94,16 @@ template <>
 inline constexpr auto registryMessageKind<RemoteParticipantConnectRequest>() -> RegistryMessageKind
 {
     return RegistryMessageKind::RemoteParticipantConnectRequest;
+}
+template <>
+inline constexpr auto registryMessageKind<ConfigOverrideRequest>() -> RegistryMessageKind
+{
+    return RegistryMessageKind::ConfigOverrideRequest;
+}
+template <>
+inline constexpr auto registryMessageKind<ConfigOverrideReply>() -> RegistryMessageKind
+{
+    return RegistryMessageKind::ConfigOverrideReply;
 }
 
 // Helper function to classify simulation messages based on message kind

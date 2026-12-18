@@ -232,6 +232,28 @@ inline MessageBuffer& operator>>(MessageBuffer& buffer, RemoteParticipantConnect
     return buffer;
 }
 
+inline MessageBuffer& operator<<(MessageBuffer& buffer, const ConfigOverrideRequest& msg)
+{
+    buffer << msg.messageHeader << msg.simulationName << msg.participantName;
+    return buffer;
+}
+inline MessageBuffer& operator>>(MessageBuffer& buffer, ConfigOverrideRequest& out)
+{
+    buffer >> out.messageHeader >> out.simulationName >> out.participantName;
+    return buffer;
+}
+
+inline MessageBuffer& operator<<(MessageBuffer& buffer, const ConfigOverrideReply& msg)
+{
+    buffer << msg.messageHeader << msg.status << msg.overlay << msg.diagnostic;
+    return buffer;
+}
+inline MessageBuffer& operator>>(MessageBuffer& buffer, ConfigOverrideReply& out)
+{
+    buffer >> out.messageHeader >> out.status >> out.overlay >> out.diagnostic;
+    return buffer;
+}
+
 //////////////////////////////////////////////////////////////////////
 // Public Functions
 //////////////////////////////////////////////////////////////////////
@@ -363,6 +385,24 @@ void Serialize(MessageBuffer& buffer, const RemoteParticipantConnectRequest& msg
     buffer << msg;
 }
 void Deserialize(MessageBuffer& buffer, RemoteParticipantConnectRequest& out)
+{
+    buffer >> out;
+}
+
+void Serialize(MessageBuffer& buffer, const ConfigOverrideRequest& msg)
+{
+    buffer << msg;
+}
+void Deserialize(MessageBuffer& buffer, ConfigOverrideRequest& out)
+{
+    buffer >> out;
+}
+
+void Serialize(MessageBuffer& buffer, const ConfigOverrideReply& msg)
+{
+    buffer << msg;
+}
+void Deserialize(MessageBuffer& buffer, ConfigOverrideReply& out)
 {
     buffer >> out;
 }

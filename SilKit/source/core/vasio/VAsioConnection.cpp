@@ -186,24 +186,9 @@ auto MakeCapabilitiesStringFromConfiguration(const SilKit::Config::ParticipantCo
 }
 
 
-auto MakeAsioSocketOptionsFromConfiguration(const SilKit::Config::ParticipantConfiguration& participantConfiguration)
-    -> SilKit::Core::AsioSocketOptions
-{
-    SilKit::Core::AsioSocketOptions socketOptions{};
-    socketOptions.tcp.quickAck = participantConfiguration.middleware.tcpQuickAck;
-    socketOptions.tcp.noDelay = participantConfiguration.middleware.tcpNoDelay;
-    socketOptions.tcp.sendBufferSize = participantConfiguration.middleware.tcpSendBufferSize;
-    socketOptions.tcp.receiveBufferSize = participantConfiguration.middleware.tcpReceiveBufferSize;
-
-    return socketOptions;
-}
-
-
 auto GetConnectTimeoutSeconds(const SilKit::Config::ParticipantConfiguration& config) -> std::chrono::milliseconds
 {
-    std::chrono::duration<double> seconds{config.middleware.connectTimeoutSeconds};
-    auto milliseconds{std::chrono::duration_cast<std::chrono::milliseconds>(seconds)};
-    return std::max(100ms, milliseconds);
+    return SilKit::Core::VAsioConnection::GetConnectTimeout(config);
 }
 
 
@@ -522,18 +507,7 @@ void VAsioConnection::ConnectParticipantToRegistryAndStartIoWorker(const std::st
         .SetMessage("Connecting to SIL Kit Registry")
         .Dispatch();
 
-    VAsioPeerInfo registryPeerInfo;
-    registryPeerInfo.participantName = REGISTRY_PARTICIPANT_NAME;
-    registryPeerInfo.participantId = REGISTRY_PARTICIPANT_ID;
-
-    if (_config.middleware.enableDomainSockets)
-    {
-        auto pi = makeLocalPeerInfo(REGISTRY_PARTICIPANT_NAME, REGISTRY_PARTICIPANT_ID, connectUriString);
-        std::copy(pi.acceptorUris.begin(), pi.acceptorUris.end(), std::back_inserter(registryPeerInfo.acceptorUris));
-    }
-
-    Uri connectUri{connectUriString};
-    registryPeerInfo.acceptorUris.emplace_back(Uri::MakeTcp(connectUri.Host(), connectUri.Port()).EncodedString());
+    const auto registryPeerInfo = MakeRegistryPeerInfo(connectUriString, _config.middleware.enableDomainSockets);
 
     struct ConnectRegistryCallbacks final : IConnectPeerListener
     {
@@ -562,26 +536,7 @@ void VAsioConnection::ConnectParticipantToRegistryAndStartIoWorker(const std::st
     auto registryStream{registryStreamFuture.get()};
     if (registryStream == nullptr)
     {
-        _logger->MakeMessage(Log::Level::Error, TopicOf(*this))
-            .SetMessage("Failed to connect to SIL Kit Registry")
-            .AddKeyValue(Log::Keys::connectAttempts, _config.middleware.connectAttempts)
-            .Dispatch();
-
-
-       auto lm = _logger->MakeMessage(Log::Level::Info, TopicOf(*this))
-            .SetMessage("   Make sure that the SIL Kit Registry is up and running and is listening on the following URIs: {}.",printUris(registryPeerInfo.acceptorUris))
-            .Dispatch();
-        lm.SetMessage("   If a registry is unable to open a listening socket it will only be reachable"
-                      " via local domain sockets, which depend on the working directory"
-                      " and the middleware configuration ('enableDomainSockets').")
-           .Dispatch();
-
-       lm.SetMessage("   Make sure that the hostname can be resolved and is reachable.")
-           .Dispatch();
-        lm.SetMessage("   The SIL Kit Registry executable can be found in your SIL Kit installation folder:")
-            .Dispatch();
-       lm.SetMessage("     INSTALL_DIR/bin/sil-kit-registry[.exe]").Dispatch();
-
+        LogRegistryConnectFailure(*_logger, TopicOf(*this), registryPeerInfo, _config.middleware.connectAttempts);
         throw SilKitError{"ERROR: Failed to connect to SIL Kit Registry"};
     }
 
@@ -605,6 +560,66 @@ void VAsioConnection::ConnectParticipantToRegistryAndStartIoWorker(const std::st
     _registry->StartAsyncRead();
 
     SendParticipantAnnouncement(_registry.get());
+}
+
+auto VAsioConnection::MakeRegistryPeerInfo(const std::string& connectUriString, bool enableDomainSockets)
+    -> VAsioPeerInfo
+{
+    VAsioPeerInfo registryPeerInfo;
+    registryPeerInfo.participantName = REGISTRY_PARTICIPANT_NAME;
+    registryPeerInfo.participantId = REGISTRY_PARTICIPANT_ID;
+
+    if (enableDomainSockets)
+    {
+        auto pi = makeLocalPeerInfo(REGISTRY_PARTICIPANT_NAME, REGISTRY_PARTICIPANT_ID, connectUriString);
+        std::copy(pi.acceptorUris.begin(), pi.acceptorUris.end(), std::back_inserter(registryPeerInfo.acceptorUris));
+    }
+
+    Uri connectUri{connectUriString};
+    registryPeerInfo.acceptorUris.emplace_back(Uri::MakeTcp(connectUri.Host(), connectUri.Port()).EncodedString());
+
+    return registryPeerInfo;
+}
+
+void VAsioConnection::LogRegistryConnectFailure(Services::Logging::ILoggerInternal& logger,
+                                                Services::Logging::Topic topic, const VAsioPeerInfo& registryPeerInfo,
+                                                int connectAttempts)
+{
+    logger.MakeMessage(Log::Level::Error, topic)
+        .SetMessage("Failed to connect to SIL Kit Registry")
+        .AddKeyValue(Log::Keys::connectAttempts, connectAttempts)
+        .Dispatch();
+
+    auto lm = logger.MakeMessage(Log::Level::Info, topic)
+                  .SetMessage("   Make sure that the SIL Kit Registry is up and running and is listening on the "
+                              "following URIs: {}.",
+                              printUris(registryPeerInfo.acceptorUris))
+                  .Dispatch();
+    lm.SetMessage("   If a registry is unable to open a listening socket it will only be reachable"
+                  " via local domain sockets, which depend on the working directory"
+                  " and the middleware configuration ('enableDomainSockets').")
+        .Dispatch();
+    lm.SetMessage("   Make sure that the hostname can be resolved and is reachable.").Dispatch();
+    lm.SetMessage("   The SIL Kit Registry executable can be found in your SIL Kit installation folder:").Dispatch();
+    lm.SetMessage("     INSTALL_DIR/bin/sil-kit-registry[.exe]").Dispatch();
+}
+
+auto VAsioConnection::GetConnectTimeout(const Config::ParticipantConfiguration& config) -> std::chrono::milliseconds
+{
+    std::chrono::duration<double> seconds{config.middleware.connectTimeoutSeconds};
+    auto milliseconds{std::chrono::duration_cast<std::chrono::milliseconds>(seconds)};
+    return std::max(100ms, milliseconds);
+}
+
+auto VAsioConnection::MakeAsioSocketOptionsFromConfiguration(const Config::ParticipantConfiguration& config)
+    -> AsioSocketOptions
+{
+    AsioSocketOptions socketOptions{};
+    socketOptions.tcp.quickAck = config.middleware.tcpQuickAck;
+    socketOptions.tcp.noDelay = config.middleware.tcpNoDelay;
+    socketOptions.tcp.sendBufferSize = config.middleware.tcpSendBufferSize;
+    socketOptions.tcp.receiveBufferSize = config.middleware.tcpReceiveBufferSize;
+    return socketOptions;
 }
 
 void VAsioConnection::WaitForRegistryHandshakeToComplete(std::chrono::milliseconds timeout)
@@ -1834,6 +1849,68 @@ void VAsioConnection::RegisterMessageReceiver(std::function<void(IVAsioPeer* pee
     _participantAnnouncementReceivers.emplace_back(std::move(callback));
 }
 
+void VAsioConnection::RegisterMessageReceiver(std::function<void(IVAsioPeer* peer, ConfigOverrideRequest)> callback)
+{
+    _configOverrideRequestReceiver = std::move(callback);
+}
+
+void VAsioConnection::ReceiveConfigOverrideRequest(IVAsioPeer* from, SerializedMessage& buffer)
+{
+    SILKIT_TRACE_METHOD_(_logger, "()");
+
+    // Only a registry has a receiver. The peer has not announced itself, so its info is unset: use its remote address.
+    if (!_configOverrideRequestReceiver)
+    {
+        _logger->MakeMessage(Log::Level::Warn, TopicOf(*this))
+            .SetMessage("Ignoring configuration override request from '{}': only a registry answers it",
+                        from->GetRemoteAddress())
+            .Dispatch();
+        return;
+    }
+
+    const auto header = buffer.GetRegistryMessageHeader();
+    if (!ProtocolVersionSupported(header))
+    {
+        LogAndPrintNetworkIncompatibility(header, from->GetRemoteAddress());
+
+        SendFailedConfigOverrideReply(
+            from,
+            // tell the remote peer the protocol version we intend to speak
+            _version,
+            fmt::format("protocol version {}.{} is not supported", header.versionHigh, header.versionLow));
+        return;
+    }
+
+    from->SetProtocolVersion(ExtractProtocolVersion(header));
+    buffer.SetProtocolVersion(from->GetProtocolVersion());
+    const auto request = buffer.Deserialize<ConfigOverrideRequest>();
+
+    _logger->MakeMessage(Log::Level::Debug, TopicOf(*this))
+        .SetMessage("Received configuration override request from participant '{}', protocol version {}.{}, "
+                    "simulation name '{}'",
+                    request.participantName, header.versionHigh, header.versionLow, request.simulationName)
+        .Dispatch();
+
+    _configOverrideRequestReceiver(from, request);
+}
+
+void VAsioConnection::SendFailedConfigOverrideReply(IVAsioPeer* peer, ProtocolVersion version, std::string diagnostic)
+{
+    SILKIT_TRACE_METHOD_(_logger, "()");
+
+    ConfigOverrideReply reply;
+    reply.messageHeader = MakeRegistryMsgHeader(version);
+    reply.status = ConfigOverrideReply::Status::Failed;
+    reply.diagnostic = std::move(diagnostic);
+
+    _logger->MakeMessage(Log::Level::Debug, TopicOf(*this))
+        .SetMessage("Sending failed ConfigOverrideReply to '{}'", peer->GetRemoteAddress())
+        .AddKeyValue(Log::Keys::protocolVersion, ExtractProtocolVersion(reply.messageHeader))
+        .Dispatch();
+
+    peer->SendSilKitMsg(SerializedMessage{peer->GetProtocolVersion(), reply});
+}
+
 void VAsioConnection::ReceiveRegistryMessage(IVAsioPeer* from, SerializedMessage& buffer)
 {
     const auto header = buffer.GetRegistryMessageHeader();
@@ -1886,6 +1963,14 @@ void VAsioConnection::ReceiveRegistryMessage(IVAsioPeer* from, SerializedMessage
         return ReceiveKnownParticpants(from, buffer);
     case RegistryMessageKind::RemoteParticipantConnectRequest:
         return ReceiveRemoteParticipantConnectRequest(from, buffer);
+    case RegistryMessageKind::ConfigOverrideRequest:
+        return ReceiveConfigOverrideRequest(from, buffer);
+    case RegistryMessageKind::ConfigOverrideReply:
+        _logger->MakeMessage(Log::Level::Warn, TopicOf(*this))
+            .SetMessage("Ignoring configuration override reply from '{}'",
+                        from->GetRemoteAddress())
+            .Dispatch();
+        return;
     }
 }
 

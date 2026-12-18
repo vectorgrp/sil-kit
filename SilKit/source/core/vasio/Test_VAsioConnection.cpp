@@ -122,6 +122,14 @@ MATCHER_P(AnnouncementReplyMatcher, validator,
     return validator(reply);
 }
 
+MATCHER_P(ConfigOverrideReplyMatcher, validator,
+          "Deserialize the MessageBuffer from the SerializedMessage and check the config override reply")
+{
+    SerializedMessage message = arg;
+    auto reply = message.Deserialize<ConfigOverrideReply>();
+    return validator(reply);
+}
+
 MATCHER_P(SubscriptionAcknowledgeMatcher, subscriber,
           "Deserialize the MessageBuffer from the SerializedMessage and check the subscriptions's ack")
 {
@@ -226,6 +234,71 @@ TEST_F(Test_VAsioConnection, current_version_connect)
         return reply.status == ParticipantAnnouncementReply::Status::Success;
     };
     EXPECT_CALL(_from, SendSilKitMsg(AnnouncementReplyMatcher(validator))).Times(1);
+
+    _connection.OnSocketData(&_from, message);
+}
+
+TEST_F(Test_VAsioConnection, config_override_messages_are_ignored)
+{
+    // Only a registry has a receiver for the request, and replies never belong to a VAsioConnection. The request
+    // arrives from a peer that has not announced itself.
+    _from._protocolVersion = ProtocolVersion{};
+    ON_CALL(_from, GetProtocolVersion()).WillByDefault(Return(_from._protocolVersion));
+
+    EXPECT_CALL(_from, SendSilKitMsg(testing::Matcher<SerializedMessage>(_))).Times(0);
+
+    ConfigOverrideRequest request{};
+    request.simulationName = "sim";
+    request.participantName = "ECU_FL";
+    SerializedMessage requestMessage{request};
+    EXPECT_NO_THROW(_connection.OnSocketData(&_from, requestMessage));
+
+    ConfigOverrideReply reply{};
+    reply.status = ConfigOverrideReply::Status::Success;
+    SerializedMessage replyMessage{reply};
+    EXPECT_NO_THROW(_connection.OnSocketData(&_from, replyMessage));
+}
+
+TEST_F(Test_VAsioConnection, config_override_request_with_unsupported_version_fails_the_reply)
+{
+    // Like the announcement: a protocol mismatch is answered with a failed reply, and the receiver is not called.
+    _from._protocolVersion = ProtocolVersion{};
+    ON_CALL(_from, GetProtocolVersion()).WillByDefault(Return(_from._protocolVersion));
+
+    testing::MockFunction<void(IVAsioPeer*, ConfigOverrideRequest)> receiver;
+    EXPECT_CALL(receiver, Call(_, _)).Times(0);
+    _connection.RegisterMessageReceiver(receiver.AsStdFunction());
+
+    ConfigOverrideRequest request{};
+    request.messageHeader.versionHigh = 1;
+    request.simulationName = "sim";
+    request.participantName = "ECU_FL";
+    SerializedMessage message{request};
+
+    auto validator = [](const ConfigOverrideReply& reply) {
+        return reply.status == ConfigOverrideReply::Status::Failed && !reply.diagnostic.empty();
+    };
+    EXPECT_CALL(_from, SendSilKitMsg(ConfigOverrideReplyMatcher(validator))).Times(1);
+
+    _connection.OnSocketData(&_from, message);
+}
+
+TEST_F(Test_VAsioConnection, config_override_request_with_current_version_is_passed_to_the_receiver)
+{
+    _from._protocolVersion = ProtocolVersion{};
+    ON_CALL(_from, GetProtocolVersion()).WillByDefault(Return(_from._protocolVersion));
+
+    testing::MockFunction<void(IVAsioPeer*, ConfigOverrideRequest)> receiver;
+    EXPECT_CALL(receiver, Call(&_from, testing::Field(&ConfigOverrideRequest::participantName, "ECU_FL"))).Times(1);
+    _connection.RegisterMessageReceiver(receiver.AsStdFunction());
+
+    // Answering is the receiver's job, so the connection itself sends nothing.
+    EXPECT_CALL(_from, SendSilKitMsg(testing::Matcher<SerializedMessage>(_))).Times(0);
+
+    ConfigOverrideRequest request{}; // sets the current version in the header
+    request.simulationName = "sim";
+    request.participantName = "ECU_FL";
+    SerializedMessage message{request};
 
     _connection.OnSocketData(&_from, message);
 }

@@ -15,6 +15,12 @@ auto CreateParticipantT(std::shared_ptr<SilKit::Config::IParticipantConfiguratio
                         const std::string& participantName, const std::string& registryUri,
                         Args&&... args) -> std::unique_ptr<Participant<ConnectionT>>;
 
+//! For a configuration that has already been validated and sanitized. Replays its log messages into the new
+//! participant's logger.
+template <typename ConnectionT, typename... Args>
+auto CreateParticipantT(ValidateAndSanitizeConfigResult result, Args&&... args)
+    -> std::unique_ptr<Participant<ConnectionT>>;
+
 // ================================================================================
 //  Inline Implementations
 // ================================================================================
@@ -24,7 +30,15 @@ auto CreateParticipantT(std::shared_ptr<SilKit::Config::IParticipantConfiguratio
                         const std::string& participantName, const std::string& registryUri,
                         Args&&... args) -> std::unique_ptr<Participant<ConnectionT>>
 {
-    auto&& result = ValidateAndSanitizeConfig(std::move(participantConfig), participantName, registryUri);
+    return CreateParticipantT<ConnectionT>(
+        ValidateAndSanitizeConfig(std::move(participantConfig), participantName, registryUri),
+        std::forward<Args>(args)...);
+}
+
+template <typename ConnectionT, typename... Args>
+auto CreateParticipantT(ValidateAndSanitizeConfigResult result, Args&&... args)
+    -> std::unique_ptr<Participant<ConnectionT>>
+{
     auto&& participant = std::make_unique<Participant<ConnectionT>>(std::move(result.participantConfiguration),
                                                                     std::forward<Args>(args)...);
 

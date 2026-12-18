@@ -18,7 +18,13 @@ First, the `ParticipantAnnouncement` message is transmitted.
 When connecting to the SIL Kit Registry a `KnownParticipants` message is returned.
 In any case, a `ParticipantAnnouncementReply` is returned.
 
-All three message types contain a header of type `RegistryMsgHeader`.
+Before that, a participant opens a separate, short-lived connection to the registry.
+Using that, the participant sends a `ConfigOverrideRequest`, waits for a `ConfigOverrideReply` and
+closes the connection without announcing itself.
+As for the `ParticipantAnnouncementReply`, the protocol version of a failed reply is not checked.
+Registries that do not know the request ignore it, and the participant stops waiting after a timeout.
+
+All these message types contain a header of type `RegistryMsgHeader`.
 This header contains the `protocol version` of the connection.
 A change of this protocol version indicates a breaking change.
 The protocol version is available to the MessageBuffer class during

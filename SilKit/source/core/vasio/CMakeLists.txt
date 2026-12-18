@@ -8,6 +8,12 @@ add_library(O_SilKit_Core_VAsio OBJECT
     VAsioConnection.hpp
     VAsioConnection.cpp
 
+    FetchConfigOverride.hpp
+    FetchConfigOverride.cpp
+
+    ConfigOverride.hpp
+    ConfigOverride.cpp
+
     IRegistryEventListener.hpp
     VAsioRegistry.hpp
     VAsioRegistry.cpp
@@ -86,6 +92,7 @@ endif()
 
 
 add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_VAsioConnection.cpp LIBS S_SilKitImpl I_SilKit)
+add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_FetchConfigOverride.cpp LIBS S_SilKitImpl I_SilKit)
 add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_VAsioRegistry.cpp LIBS S_SilKitImpl)
 
 add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_VAsioSerdes.cpp LIBS S_SilKitImpl)
