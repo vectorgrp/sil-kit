@@ -48,6 +48,10 @@ public: // CTor
 public: // methods
     auto StartListening(const std::string& listenUri) -> std::string override;
 
+    //! True if StartListening opened a TCP socket. It is false if the registry only accepts connections on local
+    //! domain sockets, e.g., because another process already uses the port.
+    auto IsListeningOnTcp() const -> bool;
+
     void SetAllConnectedHandler(std::function<void()> handler) override;
     void SetAllDisconnectedHandler(std::function<void()> handler) override;
 
@@ -111,6 +115,8 @@ private:
     VAsioConnection _connection;
 
     std::atomic<EndpointId> _localEndpointId{1};
+
+    bool _listeningOnTcp{false};
 
     ServiceDescriptor _serviceDescriptor;
 };

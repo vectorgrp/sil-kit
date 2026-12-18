@@ -10,6 +10,7 @@
 #include <iostream>
 #include <iomanip>
 #include <optional>
+#include <stdexcept>
 
 #include "silkit/config/IParticipantConfiguration.hpp"
 #include "silkit/services/logging/string_utils.hpp"
@@ -249,6 +250,14 @@ auto StartRegistry(std::shared_ptr<SilKit::Config::IParticipantConfiguration> co
     }
 
     const auto chosenListenUri = registry->StartListening(listenUri);
+
+    // Without a TCP socket (e.g., the port is used by another registry), only participants on this host can connect
+    // through domain sockets. Do not report a successful start with a URI that nobody can reach.
+    if (!SilKit::Vendor::Vector::IsListeningOnTcp(registry.get()))
+    {
+        throw std::runtime_error("SIL Kit Registry could not listen on " + listenUri
+                                 + ". Is another registry or process using this port? See the error above.");
+    }
 
     std::cout << "SIL Kit Registry listening on " << chosenListenUri << std::endl;
 

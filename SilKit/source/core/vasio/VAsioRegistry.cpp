@@ -69,6 +69,11 @@ VAsioRegistry::VAsioRegistry(std::shared_ptr<SilKit::Config::IParticipantConfigu
     SetupMetrics();
 }
 
+auto VAsioRegistry::IsListeningOnTcp() const -> bool
+{
+    return _listeningOnTcp;
+}
+
 auto VAsioRegistry::StartListening(const std::string& listenUri) -> std::string
 {
     auto uri = Uri::Parse(listenUri);
@@ -126,6 +131,8 @@ auto VAsioRegistry::StartListening(const std::string& listenUri) -> std::string
                 .Dispatch();
         }
     }
+
+    _listeningOnTcp = hasTcpSocket;
 
     if (hasTcpSocket && hasDomainSocket)
     {
