@@ -2,6 +2,10 @@
 //
 // SPDX-License-Identifier: MIT
 
+#ifdef _MSC_VER
+#define _CRT_SECURE_NO_WARNINGS
+#endif
+
 #include "core/vasio/VAsioRegistry.hpp"
 
 #include "services/logging/Logger.hpp"
