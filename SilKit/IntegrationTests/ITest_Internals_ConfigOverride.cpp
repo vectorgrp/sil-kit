@@ -225,7 +225,7 @@ TEST_F(ITest_Internals_ConfigOverride, overrides_are_looked_up_by_participant_na
     request.simulationName = "Sim2";
     request.participantName = "ECU_FL";
     reply = MakeConfigOverrideReply(overrides, request);
-    EXPECT_THAT(reply.overlay, testing::HasSubstr("\"ConnectAttempts\":7"));
+    EXPECT_THAT(reply.overlay, testing::HasSubstr("\"ConnectAttempts\": 7"));
     EXPECT_THAT(reply.overlay, testing::Not(testing::HasSubstr("CAN_Front")));
 
     request.participantName = "Unknown";
