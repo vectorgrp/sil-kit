@@ -4,6 +4,9 @@
 
 #include "core/participant/CreateParticipantInternal.hpp"
 
+#include <fmt/format.h>
+
+#include "config/ConfigOverlay.hpp"
 #include "core/participant/CreateParticipantT.hpp"
 #include "core/vasio/FetchConfigOverride.hpp"
 #include "services/logging/Logger.hpp"
@@ -34,8 +37,10 @@ void ReportBootstrapFailure(const ValidateAndSanitizeConfigResult& validated,
     bootstrapLog.ReplayInto(logger);
 }
 
-//! The reply is not applied yet, so this only reports what the registry answered.
-void LogConfigOverrideReply(Services::Logging::ILoggerInternal& logger, const ConfigOverrideReply& reply)
+//! Applies what the registry answered to the configuration. The configuration stays untouched if this throws, so
+//! the authored logging configuration can still report the failure.
+void ApplyConfigOverrideReply(Services::Logging::ILoggerInternal& logger, const ConfigOverrideReply& reply,
+                              Config::ParticipantConfiguration& configuration)
 {
     namespace Log = Services::Logging;
 
@@ -44,23 +49,33 @@ void LogConfigOverrideReply(Services::Logging::ILoggerInternal& logger, const Co
     case ConfigOverrideReply::Status::Success:
         if (reply.overlay.empty())
         {
+            // Not merged: an empty overlay is no JSON object, and merging one would only round-trip the configuration.
             logger.MakeMessage(Log::Level::Debug, Log::Topic::Participant)
                 .SetMessage("The registry has no configuration override for this participant")
                 .Dispatch();
             break;
         }
         logger.MakeMessage(Log::Level::Info, Log::Topic::Participant)
-            .SetMessage("Received a configuration override of {} bytes from the registry, applying it is not "
-                        "supported yet",
+            .SetMessage("Applying the configuration override of {} bytes received from the registry",
                         reply.overlay.size())
             .Dispatch();
+        logger.MakeMessage(Log::Level::Debug, Log::Topic::Participant)
+            .SetMessage("Configuration override: {}", reply.overlay)
+            .Dispatch();
+        // Throws a ConfigurationError for an overlay that is malformed or yields an invalid configuration.
+        {
+            std::vector<std::string> warnings;
+            configuration = Config::ApplyConfigOverlay(configuration, reply.overlay, warnings);
+            for (const auto& warning : warnings)
+            {
+                logger.MakeMessage(Log::Level::Warn, Log::Topic::Participant).SetMessage("{}", warning).Dispatch();
+            }
+        }
         break;
     case ConfigOverrideReply::Status::Failed:
-        logger.MakeMessage(Log::Level::Error, Log::Topic::Participant)
-            .SetMessage("The registry failed the configuration override request: {}",
-                        reply.diagnostic.empty() ? "(no diagnostic message was delivered)" : reply.diagnostic)
-            .Dispatch();
-        break;
+        throw SilKitError{fmt::format("The registry failed the configuration override request: {}",
+                                      reply.diagnostic.empty() ? "(no diagnostic message was delivered)"
+                                                               : reply.diagnostic)};
     default:
         // Also covers status values added by newer registries.
         logger.MakeMessage(Log::Level::Warn, Log::Topic::Participant)
@@ -88,7 +103,9 @@ auto CreateParticipantInternal(std::shared_ptr<SilKit::Config::IParticipantConfi
         switch (result.outcome)
         {
         case ConfigOverrideFetchResult::Outcome::Replied:
-            LogConfigOverrideReply(bootstrapLog, result.reply);
+            // Merges into a copy and assigns on success, so a rejected overlay leaves the authored configuration for
+            // ReportBootstrapFailure.
+            ApplyConfigOverrideReply(bootstrapLog, result.reply, validated.participantConfiguration);
             break;
         case ConfigOverrideFetchResult::Outcome::ConnectFailed:
             // The participant could not join the simulation either, so fail here instead of retrying.
