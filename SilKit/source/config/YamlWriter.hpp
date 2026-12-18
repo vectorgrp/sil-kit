@@ -38,6 +38,7 @@ public:
     void Write(const SilKit::Services::MatchingLabel::Kind& obj);
     void Write(const SilKit::Services::MatchingLabel& obj);
     void Write(const SilKit::Services::Logging::Level& obj);
+    void Write(const SilKit::Services::Logging::Topic& obj);
     void Write(const SilKit::Services::Flexray::FlexrayClusterParameters& obj);
     void Write(const SilKit::Services::Flexray::FlexrayNodeParameters& obj);
     void Write(const SilKit::Services::Flexray::FlexrayTxBufferConfig& obj);
