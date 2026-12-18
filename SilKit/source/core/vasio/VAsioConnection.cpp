@@ -1298,7 +1298,7 @@ void VAsioConnection::AcceptLocalConnections(const std::string& uniqueId)
     catch (const std::exception& exception)
     {
         _logger->MakeMessage(Log::Level::Error, TopicOf(*this))
-            .SetMessage("SIL Kit failed to listening on {}", localEndpoint.path())
+            .SetMessage("SIL Kit failed to listen on {}", localEndpoint.path())
             .AddKeyValue(Log::Keys::exception, exception.what())
             .Dispatch();
         throw;
@@ -1356,7 +1356,7 @@ auto VAsioConnection::AcceptTcpConnectionsOn(const std::string& hostName,
     catch (const std::exception& exception)
     {
         _logger->MakeMessage(Log::Level::Error, TopicOf(*this))
-            .SetMessage("SIL Kit failed to listening on {}:{}", endpoint.address().to_string(),
+            .SetMessage("SIL Kit failed to listen on {}:{}", endpoint.address().to_string(),
                                  endpoint.port())
             .AddKeyValue(Log::Keys::exception, exception.what())
             .Dispatch();
