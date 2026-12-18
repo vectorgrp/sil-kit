@@ -73,6 +73,11 @@ auto CreateTraceMessageSinks(Services::Logging::ILoggerInternal* logger,
             //the `config' contains information about the links, which
             // will be useful when naming the MDF4 channels
             auto sink = CreateMdf4Tracing(participantConfig, logger, participantConfig.participantName, sinkCfg.name);
+            if (!sink)
+            {
+                throw ExtensionError{"Tracing: the MDF extension could not create the trace sink '" + sinkCfg.name
+                                     + "'"};
+            }
             sink->Open(SinkType::Mdf4File, sinkCfg.outputPath);
             newSinks.emplace_back(std::move(sink));
             break;
@@ -111,6 +116,11 @@ auto CreateReplayFiles(Services::Logging::ILoggerInternal* logger, const Config:
         case Config::TraceSource::Type::Mdf4File:
         {
             auto file = CreateMdf4Replay(participantConfig, logger, source.inputPath);
+            if (!file)
+            {
+                throw ExtensionError{"Tracing: the MDF extension could not open the replay file '" + source.inputPath
+                                     + "'"};
+            }
             replayFiles.insert({source.name, std::move(file)});
             break;
         }
