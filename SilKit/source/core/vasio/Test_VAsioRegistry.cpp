@@ -91,5 +91,36 @@ TEST(Test_VAsioRegistry, start_listening_on_ipv6_literal_uses_tcp)
     ASSERT_NE(registryUri.Port(), 0);
 }
 
+TEST(Test_VAsioRegistry, start_listening_reports_tcp)
+{
+    auto configuration{SilKit::Config::MakeEmptyParticipantConfigurationImpl()};
+
+    SilKit::Core::VAsioRegistry vAsioRegistry{configuration};
+    ASSERT_FALSE(vAsioRegistry.IsListeningOnTcp());
+    vAsioRegistry.StartListening("silkit://127.0.0.1:0");
+    ASSERT_TRUE(vAsioRegistry.IsListeningOnTcp());
+}
+
+TEST(Test_VAsioRegistry, second_registry_on_a_used_port_is_not_listening_on_tcp)
+{
+    auto configuration{SilKit::Config::MakeEmptyParticipantConfigurationImpl()};
+
+    SilKit::Core::VAsioRegistry first{configuration};
+    SilKit::Core::Uri firstUri{first.StartListening("silkit://127.0.0.1:0")};
+    ASSERT_TRUE(first.IsListeningOnTcp());
+
+    // the port is taken: the second registry may fall back to domain sockets, but must not claim TCP
+    SilKit::Core::VAsioRegistry second{configuration};
+    try
+    {
+        second.StartListening("silkit://127.0.0.1:" + std::to_string(firstUri.Port()));
+    }
+    catch (const std::exception&)
+    {
+        // no domain socket available either: nothing listens, which is just as good
+    }
+    ASSERT_FALSE(second.IsListeningOnTcp());
+}
+
 
 } // namespace
