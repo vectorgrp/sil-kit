@@ -6,13 +6,29 @@
   registry, the system controller and each participant in its own container, using Docker Compose. Its image takes
   SIL Kit from a release package or another package, or builds it from the sources, e.g., for arm64. See "Demos in
   Containers" in the documentation. The pull request CI runs it with the package of its Linux build.
+- Experimental service discovery API: observe the user-facing services of all participants in a simulation, without
+  any configuration on the observed participants. It reports bus controllers, publishers/subscribers, RPC
+  clients/servers, network simulator links, pub/sub and RPC matches (with the peer's identity), and each
+  participant's lifecycle and time sync services.
+  - C API (`silkit/capi/ServiceDiscovery.h`): `SilKit_Experimental_ServiceDiscovery_Create` and
+    `SilKit_Experimental_ServiceDiscovery_SetServiceDiscoveryHandler`.
+  - C++ API: `SilKit::Experimental::Participant::CreateServiceDiscovery`.
+  - The first call that sets the handler replays the services already known, before it returns. Later calls replace
+    the handler.
+- `config`: the new option `Experimental.UseReceiveBufferPool` (default `true`) can be set to `false` to allocate a
+  fresh buffer per received message. A payload used after its handler returned then becomes a use-after-free that
+  memory checkers such as AddressSanitizer report. Intended for diagnosis.
 
 ## Changed
 
-- Add Integration Test for Timestamp Behavior
-- The documentation now lists every third party dependency found in the source tree with its
-  version and license on the Licenses page, followed by the full license text of each component
-  that ships one.
+- Performance: fewer payload copies and allocations on the send and receive path. Fan-out to several peers
+  serializes a message once instead of once per peer, and up to 16 queued messages are gathered into one write.
+  With 10 byte payloads between two participants, this saves about 17% of the instructions and 46% of the allocations
+  per message. The public API, the ABI and the wire format don't change.
+  - Payloads passed to message handlers, e.g., `DataMessageEvent::data`, are only valid until the handler returns, as
+    before. A payload that is used after its handler returned may now read the bytes of a later message. Copy the
+    payload to keep it. See `Experimental.UseReceiveBufferPool` to find such uses.
+- Documentation: the online documentation has a version drop-down and shows a banner on pages of older releases.
 - `demos`: the `SilKit-Demos` folder of a release package now contains a `CMakePresets.json` with
   presets for the architecture of the package only (`x64-release`/`x64-debug` or
   `x86-release`/`x86-debug` on Windows, `release`/`debug` on Linux). Visual Studio ("Open Folder")
@@ -61,3 +77,8 @@
 - LIN: Calling a master-only method on a slave, or a method that is not available after `InitDynamic`, now throws a
   `SilKit::StateError` (`SilKit_ReturnCode_WRONGSTATE` in the C API), as documented. Previously, a plain
   `SilKit::SilKitError` was thrown (`SilKit_ReturnCode_UNSPECIFIEDERROR`).
+- With message aggregation (`Experimental.TimeSynchronization.EnableMessageAggregation`), a message that is not
+  aggregated could overtake aggregated messages sent before it that were still waiting to be flushed.
+- Time synchronization: fixed a data race when an async simulation step handler was set again from a user thread.
+- Registering a service discovery handler from within a service discovery handler now throws a
+  `SilKit::StateError`. Before, it modified the list of handlers while that list was being iterated.
