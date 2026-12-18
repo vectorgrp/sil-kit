@@ -84,3 +84,8 @@
 - Time synchronization: fixed a data race when an async simulation step handler was set again from a user thread.
 - Registering a service discovery handler from within a service discovery handler now throws a
   `SilKit::StateError`. Before, it modified the list of handlers while that list was being iterated.
+- `config`: `SilKit_ParticipantConfiguration_ToJson` and the `SilKit/Participant/JsonConfig` metric now
+  contain a logging sink's `Format`, if it differs from the default of the sink type, and its
+  `Experimental/EnabledTopics` and `Experimental/DisabledTopics`. Previously, they were dropped, so reading
+  the JSON again gave a different logging configuration, e.g., a File sink with `Format: Simple` came back
+  as `Json`.
