@@ -325,9 +325,10 @@ endif()
     )
 endif()
 
-#make our local build dir usable for other projects
+# Make the build directory usable with find_package(SilKit CONFIG): SilKitConfig.cmake, in the
+# binary directory of SilKit/, includes this file from its own folder.
 export(EXPORT SilKitTargets
     NAMESPACE "SilKit::"
-    FILE SilKitTargets.cmake
+    FILE "${PROJECT_BINARY_DIR}/SilKitTargets.cmake"
     )
 

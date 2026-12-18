@@ -42,6 +42,9 @@
 
 ## Fixed
 
+- `cmake`: a SIL Kit build directory works with `find_package(SilKit CONFIG)`, without installing: point
+  `SilKit_DIR` to `<build directory>/SilKit`. The exported `SilKitTargets.cmake` was written to another folder
+  than the `SilKitConfig.cmake` that includes it.
 - Windows: local-domain socket files (`*.silkit`) of killed processes no longer pile up in the temp directory.
   The default socket files now live in `%TEMP%\SilKit\`, and each process removes stale files from there on startup.
   A participant and registry of different versions connect to each other over TCP instead of the local-domain
