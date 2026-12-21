@@ -12,3 +12,20 @@ Until then, we would kindly ask you to not open pull requests.
 
 We will update this document when we are ready for your submissions.
 Thank you and stay tuned!
+
+## License Headers
+
+New source files only carry the SPDX license identifier as their first line,
+using the comment syntax of the file type, for example:
+
+```cpp
+// SPDX-License-Identifier: MIT
+```
+
+```cmake
+# SPDX-License-Identifier: MIT
+```
+
+Do not add `SPDX-FileCopyrightText` lines or other author / copyright lists to new files.
+The original author of a file and all later contributors are recorded in the git history.
+The CI license check only requires the `SPDX-License-Identifier`.
