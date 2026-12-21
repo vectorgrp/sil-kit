@@ -60,7 +60,7 @@ private:
     void StartWorker();
 
 private: // SilKit::Core::IRegistryEventListener
-    void OnLoggerCreated(SilKit::Services::Logging::ILoggerInternal* logger) override;
+    void OnLoggerCreated(std::shared_ptr<SilKit::Services::Logging::ILoggerInternal> logger) override;
     void OnRegistryUri(const std::string& registryUri) override;
     void OnParticipantConnected(const std::string& simulationName, const std::string& participantName) override;
     void OnParticipantDisconnected(const std::string& simulationName, const std::string& participantName) override;
@@ -77,8 +77,9 @@ private: // SilKit::Core::IRegistryEventListener
 private:
     const std::string _dashboardUri;
 
-    /// Assigned in OnLoggerCreated
-    SilKit::Services::Logging::ILoggerInternal* _logger{nullptr};
+    /** Assigned in OnLoggerCreated. Shared with the registry, which is destroyed before this instance: the
+     *  worker thread and the REST client log through it until the destructor has joined the worker. */
+    std::shared_ptr<SilKit::Services::Logging::ILoggerInternal> _logger;
     /// Assigned in OnRegistryUri
     std::optional<SilKit::Core::Uri> _registryUri;
 

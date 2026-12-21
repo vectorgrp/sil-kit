@@ -114,19 +114,19 @@ void DashboardInstance::StartWorker()
 {
     SILKIT_ASSERT(_eventQueueWorkerThread.get_id() == std::thread::id{});
 
-    _dashboardRestClient = std::make_unique<SilKit::Dashboard::DashboardRestClient>(_logger, _dashboardUri);
+    _dashboardRestClient = std::make_unique<SilKit::Dashboard::DashboardRestClient>(_logger.get(), _dashboardUri);
 
-    EventQueueWorkerThread worker{_logger, _dashboardRestClient.get(), &_silKitEventQueue, &_abortWorker};
+    EventQueueWorkerThread worker{_logger.get(), _dashboardRestClient.get(), &_silKitEventQueue, &_abortWorker};
     _eventQueueWorkerThread = std::thread{[worker] {
         SilKit::Util::SetThreadName("SK-Dash-Cons");
         worker();
     }};
 }
 
-void DashboardInstance::OnLoggerCreated(SilKit::Services::Logging::ILoggerInternal* logger)
+void DashboardInstance::OnLoggerCreated(std::shared_ptr<SilKit::Services::Logging::ILoggerInternal> logger)
 {
     SILKIT_ASSERT(_logger == nullptr);
-    _logger = logger;
+    _logger = std::move(logger);
 }
 
 void DashboardInstance::OnRegistryUri(const std::string& registryUri)
