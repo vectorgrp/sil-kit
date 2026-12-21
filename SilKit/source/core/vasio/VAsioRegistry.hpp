@@ -97,7 +97,8 @@ private: // IMetricsReceiverListener
 private:
     // ----------------------------------------
     // private members
-    std::unique_ptr<Services::Logging::ILoggerInternal> _logger;
+    //! Shared with the registry event listener, which can outlive the registry (see IRegistryEventListener).
+    std::shared_ptr<Services::Logging::ILoggerInternal> _logger;
     IRegistryEventListener* _registryEventListener{nullptr};
     std::unordered_map<std::string, std::unordered_map<std::string, ConnectedParticipantInfo>> _connectedParticipants;
     std::function<void()> _onAllParticipantsConnected;

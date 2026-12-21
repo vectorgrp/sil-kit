@@ -104,6 +104,7 @@ if(SILKIT_BUILD_DASHBOARD)
         http/FakeHttpServer.hpp
         Mocks/MockRestClient.hpp
         Test_DashboardEventQueueWorker.cpp
+        Test_DashboardInstance.cpp
         Test_DashboardSilKitEventQueue.cpp
         client/Test_DashboardSystemServiceClient.cpp
         http/Test_AsioHttpClient.cpp

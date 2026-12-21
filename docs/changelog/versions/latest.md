@@ -91,3 +91,6 @@
   `Experimental/EnabledTopics` and `Experimental/DisabledTopics`. Previously, they were dropped, so reading
   the JSON again gave a different logging configuration, e.g., a File sink with `Format: Simple` came back
   as `Json`.
+- Registry: with a `--dashboard-uri` that cannot be reached, the registry no longer crashes on Windows when it is
+  stopped with Ctrl+C (exit code `0xC0000005` or `0xC0000409` instead of 0). The dashboard's worker thread logged
+  through the registry's logger after the registry had destroyed it.

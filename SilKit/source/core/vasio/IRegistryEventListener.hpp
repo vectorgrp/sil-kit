@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <memory>
 #include <string>
 
 #include "silkit/services/orchestration/OrchestrationDatatypes.hpp"
@@ -24,12 +25,15 @@ namespace Core {
  *  The registry holds its listener as a raw, non-owning pointer and calls every method below from
  *  its asio I/O thread, except OnLoggerCreated and OnRegistryUri, which happen earlier on the
  *  thread that constructs and starts the registry. A listener must therefore outlive the registry.
+ *
+ *  OnLoggerCreated shares the registry's logger: a listener may keep using it after the registry is
+ *  gone, e.g. from a worker thread that it joins in its own destructor.
  */
 struct IRegistryEventListener
 {
     virtual ~IRegistryEventListener() = default;
 
-    virtual void OnLoggerCreated(SilKit::Services::Logging::ILoggerInternal* logger) = 0;
+    virtual void OnLoggerCreated(std::shared_ptr<SilKit::Services::Logging::ILoggerInternal> logger) = 0;
     virtual void OnRegistryUri(const std::string& registryUri) = 0;
     virtual void OnParticipantConnected(const std::string& simulationName, const std::string& participantName) = 0;
     virtual void OnParticipantDisconnected(const std::string& simulationName, const std::string& participantName) = 0;
