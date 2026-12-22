@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: MIT
 
 add_library(O_SilKit_Config OBJECT
+    ConfigOverlay.hpp
+    ConfigOverlay.cpp
     Configuration.hpp
     Configuration.cpp
     ParticipantConfiguration.hpp
@@ -61,6 +63,14 @@ add_silkit_test_to_executable(SilKitUnitTests
         TestParticipantConfigs/ParticipantConfiguration_FromString_Reference.yaml
 
         ParticipantConfiguration_Logging_Without_File.json
+)
+
+add_silkit_test_to_executable(SilKitUnitTests
+    SOURCES Test_ConfigOverlay.cpp
+    LIBS S_SilKitImpl
+    CONFIGS
+        ParticipantConfiguration_Full.json
+        ParticipantConfiguration_Full.yaml
 )
 
 add_silkit_test_to_executable(SilKitUnitTests

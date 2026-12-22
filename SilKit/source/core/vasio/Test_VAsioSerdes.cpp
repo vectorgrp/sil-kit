@@ -34,6 +34,18 @@ static bool operator==(const KnownParticipants& lhs, const KnownParticipants& rh
     return lhs.messageHeader == rhs.messageHeader && lhs.peerInfos == rhs.peerInfos;
 }
 
+static bool operator==(const ConfigOverrideRequest& lhs, const ConfigOverrideRequest& rhs)
+{
+    return lhs.messageHeader == rhs.messageHeader && lhs.simulationName == rhs.simulationName
+           && lhs.participantName == rhs.participantName;
+}
+
+static bool operator==(const ConfigOverrideReply& lhs, const ConfigOverrideReply& rhs)
+{
+    return lhs.messageHeader == rhs.messageHeader && lhs.status == rhs.status && lhs.overlay == rhs.overlay
+           && lhs.diagnostic == rhs.diagnostic;
+}
+
 } // namespace Core
 } // namespace SilKit
 
@@ -125,6 +137,75 @@ TEST(Test_VAsioSerdes, vasio_knownParticipants)
     Deserialize(buffer, out);
 
     EXPECT_EQ(in, out);
+}
+
+TEST(Test_VAsioSerdes, vasio_configOverrideRequest)
+{
+    MessageBuffer buffer;
+    ConfigOverrideRequest in{}, out{};
+
+    in.simulationName = "sim/generation1";
+    in.participantName = "ECU_FL";
+
+    ASSERT_NE(in.messageHeader.versionHigh, 0);
+    Serialize(buffer, in);
+    Deserialize(buffer, out);
+
+    EXPECT_EQ(in, out);
+}
+
+TEST(Test_VAsioSerdes, vasio_configOverrideRequest_ignores_trailing_fields)
+{
+    // A later version may append fields; an older reader must still read the known ones.
+    MessageBuffer buffer;
+    ConfigOverrideRequest in{}, out{};
+    in.simulationName = "sim";
+    in.participantName = "ECU_FL";
+
+    Serialize(buffer, in);
+    buffer << std::string{"field from the future"};
+    Deserialize(buffer, out);
+
+    EXPECT_EQ(in, out);
+}
+
+TEST(Test_VAsioSerdes, vasio_configOverrideRequest_truncated_throws)
+{
+    MessageBuffer buffer;
+    ConfigOverrideRequest in{};
+    in.simulationName = "sim";
+    in.participantName = "ECU_FL";
+    Serialize(buffer, in);
+
+    auto bytes = buffer.ReleaseStorage();
+    bytes.resize(bytes.size() - 1);
+
+    MessageBuffer truncated{std::move(bytes)};
+    ConfigOverrideRequest out{};
+    EXPECT_THROW(Deserialize(truncated, out), SilKit::Core::end_of_buffer);
+}
+
+TEST(Test_VAsioSerdes, vasio_configOverrideReply)
+{
+    for (const auto status : {ConfigOverrideReply::Status::Failed, ConfigOverrideReply::Status::Success})
+    {
+        MessageBuffer buffer;
+        ConfigOverrideReply in{}, out{};
+
+        in.status = status;
+        in.overlay = R"({"CanControllers":[{"Name":"EDTDemo_CAN","Network":"CAN_Front"}]})";
+        in.diagnostic = "some diagnostic";
+
+        Serialize(buffer, in);
+        Deserialize(buffer, out);
+
+        EXPECT_EQ(in, out);
+    }
+}
+
+TEST(Test_VAsioSerdes, vasio_configOverrideReply_defaults_to_failed)
+{
+    EXPECT_EQ(ConfigOverrideReply{}.status, ConfigOverrideReply::Status::Failed);
 }
 
 } // namespace

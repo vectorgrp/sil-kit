@@ -101,6 +101,31 @@ struct RemoteParticipantConnectRequest
     Status status{INVALID};
 };
 
+//! Asks the registry for the participant's configuration override. Sent on a separate connection that never carries
+//! a ParticipantAnnouncement, before the participant is created.
+struct ConfigOverrideRequest
+{
+    RegistryMsgHeader messageHeader;
+    std::string simulationName;
+    std::string participantName;
+};
+
+//! The registry's answer to a ConfigOverrideRequest.
+struct ConfigOverrideReply
+{
+    enum class Status : uint8_t
+    {
+        Failed = 0,
+        Success = 1
+    };
+
+    RegistryMsgHeader messageHeader;
+    Status status{Status::Failed};
+    //! Empty if no override is configured for the participant.
+    std::string overlay;
+    std::string diagnostic;
+};
+
 enum class RegistryMessageKind : uint8_t
 {
     Invalid = 0,
@@ -115,6 +140,8 @@ enum class RegistryMessageKind : uint8_t
     ParticipantAnnouncementReply = 2,
     KnownParticipants = 3,
     RemoteParticipantConnectRequest = 4,
+    ConfigOverrideRequest = 5,
+    ConfigOverrideReply = 6,
 };
 
 struct ProxyMessageHeader
