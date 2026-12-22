@@ -124,10 +124,10 @@ public:
                 (override));
 };
 
-class Test_CapiNetsim : public testing::Test
+class Test_CapiNetSim : public testing::Test
 {
 public:
-    Test_CapiNetsim()
+    Test_CapiNetSim()
     {
         mockSimulatedNetwork = std::make_unique<MockSimulatedNetwork>();
     }
@@ -143,7 +143,7 @@ protected:
     MockFlexRayEventProducer mockFlexRayEventProducer;
 };
 
-TEST_F(Test_CapiNetsim, netsim_nullpointer_params)
+TEST_F(Test_CapiNetSim, netsim_nullpointer_params)
 {
     SilKit_ReturnCode returnCode;
     auto cMockParticipant = (SilKit_Participant*)&mockParticipant;
@@ -232,7 +232,7 @@ TEST_F(Test_CapiNetsim, netsim_nullpointer_params)
     EXPECT_EQ(returnCode, SilKit_ReturnCode_BADPARAMETER);
 }
 
-TEST_F(Test_CapiNetsim, netsim_function_mapping)
+TEST_F(Test_CapiNetSim, netsim_function_mapping)
 {
     SilKit_ReturnCode returnCode;
     auto cMockParticipant = (SilKit_Participant*)&mockParticipant;

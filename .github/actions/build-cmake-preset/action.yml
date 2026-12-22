@@ -74,7 +74,7 @@ runs:
       uses: actions/upload-artifact@v7
       with:
         name: "${{ inputs.artifact-label }}-test-results"
-        path: '_build/**/*gtestresults.xml'
+        path: '_build/**/gtestresults/**/*.xml'
         retention-days: 2
 
     - name: create cmake package for ${{ inputs.preset-name }}
