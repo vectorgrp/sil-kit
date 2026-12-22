@@ -50,9 +50,8 @@ auto CreateSilKitRegistryImpl(std::shared_ptr<SilKit::Config::IParticipantConfig
 auto GetLoggerInternal(ISilKitRegistry* participant)
     -> SilKit::Services::Logging::ILoggerInternal*; 
 
-//! True if the registry listens on a TCP socket after StartListening. False if it only accepts connections on
-//! local domain sockets, e.g., because the TCP port is used by another process.
-auto IsListeningOnTcp(ISilKitRegistry* registry) -> bool;
+//! Makes StartListening throw if it cannot open the TCP socket, instead of falling back to local domain sockets.
+void SetTcpRequired(ISilKitRegistry* registry, bool required);
 } // namespace Vector
 } // namespace Vendor
 } // namespace SilKit

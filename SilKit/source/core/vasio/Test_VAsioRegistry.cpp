@@ -122,5 +122,19 @@ TEST(Test_VAsioRegistry, second_registry_on_a_used_port_is_not_listening_on_tcp)
     ASSERT_FALSE(second.IsListeningOnTcp());
 }
 
+TEST(Test_VAsioRegistry, required_tcp_on_a_used_port_throws_without_fallback)
+{
+    auto configuration{SilKit::Config::MakeEmptyParticipantConfigurationImpl()};
+
+    SilKit::Core::VAsioRegistry first{configuration};
+    SilKit::Core::Uri firstUri{first.StartListening("silkit://127.0.0.1:0")};
+
+    // another URI string for the same port: its domain socket would be free, the TCP port is not
+    SilKit::Core::VAsioRegistry second{configuration};
+    second.SetTcpRequired(true);
+    ASSERT_THROW(second.StartListening("silkit://localhost:" + std::to_string(firstUri.Port())), SilKit::StateError);
+    ASSERT_FALSE(second.IsListeningOnTcp());
+}
+
 
 } // namespace

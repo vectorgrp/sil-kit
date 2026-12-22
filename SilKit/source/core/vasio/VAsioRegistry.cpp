@@ -74,6 +74,11 @@ auto VAsioRegistry::IsListeningOnTcp() const -> bool
     return _listeningOnTcp;
 }
 
+void VAsioRegistry::SetTcpRequired(bool required)
+{
+    _tcpRequired = required;
+}
+
 auto VAsioRegistry::StartListening(const std::string& listenUri) -> std::string
 {
     auto uri = Uri::Parse(listenUri);
@@ -106,6 +111,13 @@ auto VAsioRegistry::StartListening(const std::string& listenUri) -> std::string
             .SetMessage("SIL Kit Registry failed to create listening socket {}:{} (uri: {}). Reason: {}",
                                  uri.Host(), uri.Port(), uri.EncodedString(), e.what())
             .Dispatch();
+    }
+
+    if (!hasTcpSocket && _tcpRequired)
+    {
+        // no fallback to local domain sockets: the error above says why the TCP socket failed
+        throw SilKit::StateError{"SIL Kit Registry could not listen on " + listenUri
+                                 + ". Is another registry or process using this port? See the error above."};
     }
 
     if (enableDomainSockets)
