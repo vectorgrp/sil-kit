@@ -8,7 +8,10 @@
 
 set(_SilKitTest_BASE_DIR "${CMAKE_CURRENT_LIST_DIR}" CACHE INTERNAL "" FORCE)
 
-# LABEL is attached to every CTest entry of the executable; CI selects tests by label
+include(GoogleTest)
+
+# CTest asks the built executable for its test cases and registers one entry per case, so suites need no
+# registration of their own. LABEL is attached to every entry; CI selects tests by label
 # ("unit", "integration", "functional").
 function(add_silkit_test_executable SILKIT_TEST_EXECUTABLE_NAME)
     if(NOT ${SILKIT_BUILD_TESTS})
@@ -18,6 +21,11 @@ function(add_silkit_test_executable SILKIT_TEST_EXECUTABLE_NAME)
     cmake_parse_arguments(arg "" "LABEL" "" ${ARGN})
     if(NOT arg_LABEL)
         message(FATAL_ERROR "SIL Kit: add_silkit_test_executable(${SILKIT_TEST_EXECUTABLE_NAME}) requires a LABEL")
+    endif()
+
+    if(CMAKE_VERSION VERSION_LESS 3.18)
+        message(FATAL_ERROR "SIL Kit: building the tests requires CMake 3.18 or newer (found ${CMAKE_VERSION}). "
+            "Set SILKIT_BUILD_TESTS=OFF to build without tests.")
     endif()
 
     # If we can bump our required CMake version to 3.17 we can use
@@ -49,7 +57,6 @@ function(add_silkit_test_executable SILKIT_TEST_EXECUTABLE_NAME)
         LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>"
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>"
         SILKIT_TEST_CONFIGURATION_FILES "${dummyConfig}"
-        SILKIT_TEST_LABEL "${arg_LABEL}"
     )
 
     add_custom_command(
@@ -64,32 +71,33 @@ function(add_silkit_test_executable SILKIT_TEST_EXECUTABLE_NAME)
     if (MSVC)
         target_compile_options("${SILKIT_TEST_EXECUTABLE_NAME}" PRIVATE "/bigobj")
     endif(MSVC)
+
+    # PRE_TEST lists the cases when ctest runs. The default, POST_BUILD, would run the executable while
+    # building, which fails when cross-compiling or before the DLLs it needs have been copied next to it.
+    #
+    # TIMEOUT bounds every case so a hung test (e.g. a time-sync regression that never reaches its shutdown
+    # condition) fails instead of waiting for CTest's implicit 1500s default. Sanitizer builds are much
+    # slower, hence the generous value.
+    gtest_discover_tests("${SILKIT_TEST_EXECUTABLE_NAME}"
+        DISCOVERY_MODE PRE_TEST
+        DISCOVERY_TIMEOUT 60
+        WORKING_DIRECTORY "$<TARGET_FILE_DIR:${SILKIT_TEST_EXECUTABLE_NAME}>"
+        XML_OUTPUT_DIR "${CMAKE_BINARY_DIR}/gtestresults/${SILKIT_TEST_EXECUTABLE_NAME}/"
+        PROPERTIES LABELS "${arg_LABEL}" TIMEOUT 600
+    )
 endfunction()
 
+# Adds test sources, and the libraries and configuration files they need, to a test executable.
 function(add_silkit_test_to_executable SILKIT_TEST_EXECUTABLE_NAME)
     if(NOT ${SILKIT_BUILD_TESTS})
         return()
     endif()
 
-    set(sva TIMEOUT GTEST_FILTER)
-    set(mva SOURCES LIBS CONFIGS TESTSUITE_NAME)
-
-    cmake_parse_arguments(arg
-        ""
-        "${sva}"
-        "${mva}"
-        ${ARGN}
-    )
-
-    # Bound every CTest entry so a hung test (e.g. a time-sync regression that never reaches its
-    # shutdown condition) fails fast instead of waiting for CTest's implicit 1500s default. Each
-    # entry runs a whole gtest suite and sanitizer builds are much slower, hence the generous
-    # default. Callers may override per suite with TIMEOUT.
-    if(NOT DEFINED arg_TIMEOUT)
-        set(arg_TIMEOUT 600)
+    cmake_parse_arguments(arg "" "" "SOURCES;LIBS;CONFIGS" ${ARGN})
+    if(arg_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "SIL Kit: add_silkit_test_to_executable(${SILKIT_TEST_EXECUTABLE_NAME}) got unknown "
+            "arguments: ${arg_UNPARSED_ARGUMENTS}")
     endif()
-
-    get_target_property(testLabel "${SILKIT_TEST_EXECUTABLE_NAME}" SILKIT_TEST_LABEL)
 
     target_sources("${SILKIT_TEST_EXECUTABLE_NAME}" PRIVATE ${arg_SOURCES})
 
@@ -99,50 +107,4 @@ function(add_silkit_test_to_executable SILKIT_TEST_EXECUTABLE_NAME)
         get_filename_component(configPath "${config}" ABSOLUTE)
         set_property(TARGET "${SILKIT_TEST_EXECUTABLE_NAME}" APPEND PROPERTY SILKIT_TEST_CONFIGURATION_FILES "${configPath}")
     endforeach()
-
-    # initialize the list of test suite names with the multi-value argument
-    set(testSuiteNames "${arg_TESTSUITE_NAME}")
-
-    # add each matching TU name as a test suite name
-    foreach(translationUnit ${arg_SOURCES})
-        if (NOT ${translationUnit} MATCHES .*Test_.*\.cpp$)
-            continue()
-        endif ()
-
-        get_filename_component(tuName "${translationUnit}" NAME_WE)
-        list(APPEND testSuiteNames "${tuName}")
-    endforeach()
-
-    # strip each test suite name and remove duplicates
-    list(TRANSFORM testSuiteNames STRIP)
-    list(REMOVE_DUPLICATES testSuiteNames)
-
-    # check that the test has at least a single test suite name
-    list(LENGTH testSuiteNames numberOfTestSuiteNames)
-    if (numberOfTestSuiteNames EQUAL 0)
-        message(FATAL_ERROR "SIL Kit: No test suites were added to ${SILKIT_TEST_EXECUTABLE_NAME}")
-    endif ()
-    if(DEFINED arg_GTEST_FILTER AND NOT numberOfTestSuiteNames EQUAL 1)
-        message(FATAL_ERROR "SIL Kit: GTEST_FILTER requires exactly one CTest entry")
-    endif()
-
-    # use the test suite names to add tests (CTest)
-    foreach (testSuite ${testSuiteNames})
-        message(VERBOSE "-- SIL Kit: CTest ${testSuite} (${SILKIT_TEST_EXECUTABLE_NAME})")
-
-        set(gtestFilter "${testSuite}.*")
-        if(DEFINED arg_GTEST_FILTER)
-            set(gtestFilter "${arg_GTEST_FILTER}")
-        endif()
-        add_test(
-            NAME "${testSuite}"
-            COMMAND
-                "${SILKIT_TEST_EXECUTABLE_NAME}"
-                "--gtest_output=xml:${testSuite}_gtestresults.xml"
-                "--gtest_filter=${gtestFilter}"
-            WORKING_DIRECTORY $<TARGET_FILE_DIR:${SILKIT_TEST_EXECUTABLE_NAME}>
-        )
-
-        set_tests_properties("${testSuite}" PROPERTIES TIMEOUT ${arg_TIMEOUT} LABELS "${testLabel}")
-    endforeach ()
 endfunction()

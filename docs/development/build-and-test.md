@@ -31,10 +31,10 @@ format only the lines you write (see [C++ Style](style.md)).
 
 ## Tests
 
-**CTest registers one entry per test source file and defaults to `--gtest_filter=<file stem>.*`.
-A filter that matches no cases reports PASS without running any tests.** When a file contains parameterized
-suites or other names that don't match the default, register it in a separate
-`add_silkit_test_to_executable` call and supply `GTEST_FILTER`.
+CTest registers one entry per test case, which it reads from the built test executables
+(`gtest_discover_tests` in `SilKit/cmake/SilKitTest.cmake`). Adding a source file with
+`add_silkit_test_to_executable` is enough: suites may have any name, and parameterized suites are found too.
+Building the tests requires CMake 3.18.
 
 | Files | Label | Rules |
 |---|---|---|

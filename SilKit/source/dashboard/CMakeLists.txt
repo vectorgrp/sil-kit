@@ -96,7 +96,9 @@ if(SILKIT_BUILD_DASHBOARD)
     set_property(TARGET O_SilKit_Dashboard PROPERTY FOLDER "Dashboard")
 
 
-    # Register the dashboard tests with a shared set of libraries.
+    # Every dashboard test links the same set, so register them in one call. It also keeps the
+    # SILKIT_BUILD_TESTS check inside add_silkit_test_to_executable, which a bare target_sources on
+    # SilKitDashboardTests would bypass - that target does not exist when tests are off.
     add_silkit_test_to_executable(SilKitDashboardTests
         SOURCES
         http/FakeHttpServer.hpp
@@ -105,6 +107,7 @@ if(SILKIT_BUILD_DASHBOARD)
         Test_DashboardSilKitEventQueue.cpp
         client/Test_DashboardSystemServiceClient.cpp
         http/Test_AsioHttpClient.cpp
+        http/Test_HttpResponseParser.cpp
         http/Test_RetryingHttpClient.cpp
         json/Test_DashboardJsonWriter.cpp
         service/Test_DashboardDtoMapper.cpp
@@ -114,11 +117,6 @@ if(SILKIT_BUILD_DASHBOARD)
         S_SilKitImpl
         O_SilKit_Dashboard
         I_SilKit
-    )
-
-    add_silkit_test_to_executable(SilKitDashboardTests
-        SOURCES http/Test_HttpResponseParser.cpp
-        GTEST_FILTER "*/Test_HttpResponseParser_Head.*:*/Test_HttpResponseParser_ChunkSize.*"
     )
 
 else()
