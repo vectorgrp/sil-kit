@@ -29,6 +29,16 @@ auto GetLoggerInternal(ISilKitRegistry* participant) -> SilKit::Services::Loggin
     return participantImpl->GetLoggerInternal();
 }
 
+void SetTcpRequired(ISilKitRegistry* registry, bool required)
+{
+    auto registryImpl = dynamic_cast<Core::VAsioRegistry*>(registry);
+    if (registryImpl == nullptr)
+    {
+        throw SilKit::ConfigurationError("The provided registry is not a valid SilKit::Core::VAsioRegistry");
+    }
+    registryImpl->SetTcpRequired(required);
+}
+
 } // namespace Vector
 } // namespace Vendor
 } // namespace SilKit

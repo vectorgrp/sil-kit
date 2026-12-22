@@ -49,6 +49,9 @@ auto CreateSilKitRegistryImpl(std::shared_ptr<SilKit::Config::IParticipantConfig
 
 auto GetLoggerInternal(ISilKitRegistry* participant)
     -> SilKit::Services::Logging::ILoggerInternal*; 
+
+//! Makes StartListening throw if it cannot open the TCP socket, instead of falling back to local domain sockets.
+void SetTcpRequired(ISilKitRegistry* registry, bool required);
 } // namespace Vector
 } // namespace Vendor
 } // namespace SilKit

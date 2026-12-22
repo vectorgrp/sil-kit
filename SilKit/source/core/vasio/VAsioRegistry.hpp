@@ -48,6 +48,14 @@ public: // CTor
 public: // methods
     auto StartListening(const std::string& listenUri) -> std::string override;
 
+    //! True if StartListening opened a TCP socket. It is false if the registry only accepts connections on local
+    //! domain sockets, e.g., because another process already uses the port.
+    auto IsListeningOnTcp() const -> bool;
+
+    //! With required TCP, StartListening throws a SilKit::StateError if it cannot open the TCP socket, instead of
+    //! falling back to local domain sockets only. Used by the sil-kit-registry utility, whose URI must be reachable.
+    void SetTcpRequired(bool required);
+
     void SetAllConnectedHandler(std::function<void()> handler) override;
     void SetAllDisconnectedHandler(std::function<void()> handler) override;
 
@@ -111,6 +119,9 @@ private:
     VAsioConnection _connection;
 
     std::atomic<EndpointId> _localEndpointId{1};
+
+    bool _listeningOnTcp{false};
+    bool _tcpRequired{false};
 
     ServiceDescriptor _serviceDescriptor;
 };

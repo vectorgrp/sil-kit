@@ -248,6 +248,10 @@ auto StartRegistry(std::shared_ptr<SilKit::Config::IParticipantConfiguration> co
         throw;
     }
 
+    // Without a TCP socket (e.g., the port is used by another registry), only participants on this host could connect
+    // through domain sockets. Fail instead of falling back and reporting a URI that nobody can reach.
+    SilKit::Vendor::Vector::SetTcpRequired(registry.get(), true);
+
     const auto chosenListenUri = registry->StartListening(listenUri);
 
     std::cout << "SIL Kit Registry listening on " << chosenListenUri << std::endl;
