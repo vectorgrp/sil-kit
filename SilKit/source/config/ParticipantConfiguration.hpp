@@ -279,6 +279,17 @@ struct Extensions
 //  VAsio Middleware
 // ================================================================================
 
+//! \brief Settings of the shared memory transport between participants on the same computer
+struct SharedMemory
+{
+    //! Both participants of a connection have to enable it.
+    bool enabled{false};
+    //! Limits the memory for payloads that this participant sends, further payloads are sent through sockets.
+    int maxPoolSizeMiB{256};
+    //! How long to poll for further messages before sleeping, which reduces latency at the cost of CPU time.
+    int spinMicroseconds{0};
+};
+
 struct Middleware
 {
     std::string registryUri{}; //!< Registry URI to connect to (configuration has priority)
@@ -297,6 +308,7 @@ struct Middleware
     bool experimentalRemoteParticipantConnection{true};
     //! Timeout for individual connection attempts (TCP, Local-Domain) and handshakes.
     double connectTimeoutSeconds{5.0};
+    SharedMemory sharedMemory{};
 };
 
 
@@ -407,6 +419,7 @@ bool operator==(const Extensions& lhs, const Extensions& rhs);
 bool operator==(const Middleware& lhs, const Middleware& rhs);
 bool operator==(const Includes& lhs, const Includes& rhs);
 bool operator==(const ParticipantConfiguration& lhs, const ParticipantConfiguration& rhs);
+bool operator==(const SharedMemory& lhs, const SharedMemory& rhs);
 bool operator==(const TimeSynchronization& lhs, const TimeSynchronization& rhs);
 bool operator==(const Experimental& lhs, const Experimental& rhs);
 bool operator==(const Label& lhs, const Label& rhs);

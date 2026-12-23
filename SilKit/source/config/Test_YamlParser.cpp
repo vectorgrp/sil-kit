@@ -290,9 +290,13 @@ TEST_F(Test_YamlParser, middleware_convert)
             "TcpSendBufferSize": 3456,
             "TcpReceiveBufferSize": 3456,
             "EnableDomainSockets": false,
-            "RegistryAsFallbackProxy": false
+            "RegistryAsFallbackProxy": false,
+            "SharedMemory": {"Enabled": true, "MaxPoolSizeMiB": 12, "SpinMicroseconds": 34}
         }
     )");
+    EXPECT_EQ(config.sharedMemory.enabled, true);
+    EXPECT_EQ(config.sharedMemory.maxPoolSizeMiB, 12);
+    EXPECT_EQ(config.sharedMemory.spinMicroseconds, 34);
     EXPECT_EQ(config.registryUri, "silkit://not-localhost:12345");
     EXPECT_EQ(config.connectAttempts, 9);
 
@@ -302,6 +306,18 @@ TEST_F(Test_YamlParser, middleware_convert)
     EXPECT_EQ(config.tcpSendBufferSize, 3456);
     EXPECT_EQ(config.tcpReceiveBufferSize, 3456);
     EXPECT_EQ(config.registryAsFallbackProxy, false);
+}
+
+TEST_F(Test_YamlParser, shared_memory_is_off_by_default)
+{
+    EXPECT_FALSE(Deserialize<Middleware>("{}").sharedMemory.enabled);
+    EXPECT_FALSE(Deserialize<Middleware>(R"({"SharedMemory": {"SpinMicroseconds": 1}})").sharedMemory.enabled);
+}
+
+TEST_F(Test_YamlParser, shared_memory_rejects_negative_values)
+{
+    EXPECT_THROW(Deserialize<Middleware>(R"({"SharedMemory": {"MaxPoolSizeMiB": -1}})"), SilKit::ConfigurationError);
+    EXPECT_THROW(Deserialize<Middleware>(R"({"SharedMemory": {"SpinMicroseconds": -1}})"), SilKit::ConfigurationError);
 }
 
 const auto deprecatedFlexRayControllersConfiguration = R"raw(

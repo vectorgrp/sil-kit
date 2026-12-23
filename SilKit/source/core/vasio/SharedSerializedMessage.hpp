@@ -33,6 +33,8 @@ public:
     //! \brief The bytes shared between all peers, which belong at SharedPos() of the metadata. May be empty.
     auto Shared() const -> const Util::SharedSpan<uint8_t>&;
     auto SharedPos() const -> size_t;
+    //! \brief True if the shared bytes are the payload, false if they are everything behind the header.
+    auto SharedIsPayload() const -> bool;
 
     auto RemoteIndexOffset() const -> size_t;
     auto TotalSize() const -> size_t;
@@ -42,6 +44,7 @@ private:
     std::vector<uint8_t> _metadata;
     Util::SharedSpan<uint8_t> _shared;
     size_t _sharedPos{0};
+    bool _sharedIsPayload{false};
     size_t _remoteIndexOffset{0};
     MessageAggregationKind _aggregationKind{MessageAggregationKind::Other};
 };
@@ -75,6 +78,7 @@ SharedSerializedMessage::SharedSerializedMessage(const MessageT& message, Endpoi
     _metadata = std::move(parts.metadata);
     _shared = std::move(parts.payload);
     _sharedPos = parts.payloadPos;
+    _sharedIsPayload = !_shared.empty();
 }
 
 inline auto SharedSerializedMessage::Metadata() const -> Util::Span<const uint8_t>
@@ -90,6 +94,11 @@ inline auto SharedSerializedMessage::Shared() const -> const Util::SharedSpan<ui
 inline auto SharedSerializedMessage::SharedPos() const -> size_t
 {
     return _sharedPos;
+}
+
+inline auto SharedSerializedMessage::SharedIsPayload() const -> bool
+{
+    return _sharedIsPayload;
 }
 
 inline auto SharedSerializedMessage::RemoteIndexOffset() const -> size_t

@@ -4,6 +4,7 @@
 
 #include "silkit/services/logging/ILogger.hpp"
 
+#include "core/internal/CopyPayload.hpp"
 #include "core/service/IServiceDiscovery.hpp"
 #include "services/rpc/RpcServer.hpp"
 #include "services/rpc/RpcDatatypeUtils.hpp"
@@ -75,6 +76,8 @@ void RpcServer::SubmitResult(IRpcCallHandle* callHandle, Util::Span<const uint8_
         throw SilKit::StateError{std::move(errorMsg)};
     }
 
+    const auto sharedResultData = VSilKit::CopyPayload(_participant->GetPayloadAllocator(), resultData);
+
     // counts the number of RpcServerInternal's living within this RpcServer that returned the FunctionCall
     uint32_t submitResultCounter = 0;
 
@@ -82,7 +85,7 @@ void RpcServer::SubmitResult(IRpcCallHandle* callHandle, Util::Span<const uint8_
         std::unique_lock<decltype(_internalRpcServersMx)> lock{_internalRpcServersMx};
         for (auto internalRpcServer : _internalRpcServers)
         {
-            submitResultCounter += (internalRpcServer.second->SubmitResult(callHandle, resultData) ? 1 : 0);
+            submitResultCounter += (internalRpcServer.second->SubmitResult(callHandle, sharedResultData) ? 1 : 0);
         }
     }
 

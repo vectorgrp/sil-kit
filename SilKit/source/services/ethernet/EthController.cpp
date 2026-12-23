@@ -5,6 +5,7 @@
 #include "services/ethernet/EthController.hpp"
 #include "silkit/services/logging/ILogger.hpp"
 
+#include "core/internal/CopyPayload.hpp"
 #include "core/service/IServiceDiscovery.hpp"
 #include "core/service/ServiceDatatypes.hpp"
 #include "tracing/Tracing.hpp"
@@ -139,7 +140,15 @@ void EthController::SendFrame(EthernetFrame frame, void* userContext)
 void EthController::SendFrameInternal(EthernetFrame frame, void* userContext)
 {
     WireEthernetFrameEvent msg{};
-    msg.frame = MakeWireEthernetFrame(frame);
+    if (frame.raw.size() >= Core::OutOfLinePayloadThreshold)
+    {
+        msg.frame.raw = VSilKit::CopyPayload(_participant->GetPayloadAllocator(), frame.raw);
+    }
+    else
+    {
+        // NB: also pads short frames
+        msg.frame = MakeWireEthernetFrame(frame);
+    }
     msg.userContext = userContext;
     msg.timestamp = _timeProvider->Now();
 

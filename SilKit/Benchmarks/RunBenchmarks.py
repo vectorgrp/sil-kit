@@ -35,6 +35,32 @@ TRANSPORTS = {
     "local": {"Middleware": {"EnableDomainSockets": True}},
 }
 
+# Build options. Shared memory is negotiated on top of the transport of the case.
+SHARED_MEMORY = {
+    "shm": {"Enabled": True},
+    "shm-spin": {"Enabled": True, "SpinMicroseconds": 100},
+}
+
+
+@dataclasses.dataclass(frozen=True)
+class Build:
+    """A build of the library, and how to use it. Variants of one build are compared like different builds."""
+    directory: str
+    shared_memory: dict | None = None
+
+    @classmethod
+    def parse(cls, text: str) -> "Build":
+        directory, *options = text.split(",")
+        if len(options) > 1 or not set(options) <= SHARED_MEMORY.keys():
+            sys.exit(f"expected at most one build option of {', '.join(SHARED_MEMORY)} instead of '{','.join(options)}'")
+        return cls(os.path.abspath(directory), SHARED_MEMORY[options[0]] if options else None)
+
+    def configuration(self, transport: str) -> dict:
+        middleware = dict(TRANSPORTS[transport]["Middleware"])
+        if self.shared_memory:
+            middleware["SharedMemory"] = self.shared_memory
+        return {"Middleware": middleware}
+
 
 @dataclasses.dataclass(frozen=True)
 class Case:
@@ -110,18 +136,18 @@ def wait_for_port(port: int, process: subprocess.Popen):
     raise RuntimeError("the registry did not start")
 
 
-def run_case(case: Case, build_dir: str, executable: str, seconds: float) -> dict:
+def run_case(case: Case, build: Build, executable: str, seconds: float) -> dict:
     """Runs all participants of a case. Returns the merged metrics."""
     environment = dict(os.environ)
     # the executable is shared by all builds, the library is not
     for variable in ("PATH", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
-        environment[variable] = build_dir + os.pathsep + environment.get(variable, "")
+        environment[variable] = build.directory + os.pathsep + environment.get(variable, "")
 
     port = free_port()
     uri = f"silkit://127.0.0.1:{port}"
     with tempfile.TemporaryDirectory() as directory:
         registry_log = open(os.path.join(directory, "registry.log"), "wb")
-        registry = subprocess.Popen([os.path.join(build_dir, "sil-kit-registry" + EXE_SUFFIX), "-u", uri],
+        registry = subprocess.Popen([os.path.join(build.directory, "sil-kit-registry" + EXE_SUFFIX), "-u", uri],
                                     stdout=registry_log, stderr=subprocess.STDOUT, cwd=directory, env=environment)
         processes = []
         try:
@@ -129,7 +155,7 @@ def run_case(case: Case, build_dir: str, executable: str, seconds: float) -> dic
             for index in range(case.participants):
                 output = os.path.join(directory, f"{index}.json")
                 command = [executable, "--scenario", case.scenario, "--service", case.service,
-                           "--registry-uri", uri, "--configuration", json.dumps(TRANSPORTS[case.transport]),
+                           "--registry-uri", uri, "--configuration", json.dumps(build.configuration(case.transport)),
                            "--output", output, "--index", str(index), "--participants", str(case.participants),
                            "--size", str(case.size), "--seconds", str(seconds), "--rate", str(case.rate),
                            "--messages-per-step", str(case.messages_per_step)]
@@ -202,9 +228,9 @@ def command_run(args) -> int:
         name, separator, path = build.partition("=")
         if not separator:
             sys.exit(f"expected NAME=DIRECTORY instead of '{build}'")
-        builds[name] = os.path.abspath(path)
+        builds[name] = Build.parse(path)
     executable = os.path.abspath(args.executable or os.path.join(
-        list(builds.values())[-1], "SilKitEndToEndBenchmark" + EXE_SUFFIX))
+        list(builds.values())[-1].directory, "SilKitEndToEndBenchmark" + EXE_SUFFIX))
 
     cases = [case for case in SUITES[args.suite]() if all(part in case.name for part in args.filter)]
     if args.list:
@@ -222,10 +248,10 @@ def command_run(args) -> int:
             order = list(builds.items())
             if repetition % 2:
                 order.reverse()
-            for name, directory in order:
+            for name, build in order:
                 print(f"[{repetition + 1}/{args.repetitions}] {case.name} ({name})", flush=True)
                 try:
-                    samples[case.name][name].append(run_case(case, directory, executable, args.seconds))
+                    samples[case.name][name].append(run_case(case, build, executable, args.seconds))
                 except (RuntimeError, subprocess.TimeoutExpired) as error:
                     failures.append({"case": case.name, "build": name, "error": str(error)})
                     print(f"  FAILED: {error}", flush=True)
@@ -236,7 +262,7 @@ def command_run(args) -> int:
         "machine": {"cpu": cpu_name(), "cores": os.cpu_count(), "os": platform.platform()},
         "time": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "seconds": args.seconds,
-        "builds": builds,
+        "builds": {name: dataclasses.asdict(build) for name, build in builds.items()},
         "samples": samples,
         "failures": failures,
     }
@@ -322,7 +348,7 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
 
     run = commands.add_parser("run", help="measure one or more builds")
-    run.add_argument("--build", action="append", required=True, metavar="NAME=DIRECTORY",
+    run.add_argument("--build", action="append", required=True, metavar="NAME=DIRECTORY[,OPTION]",
                      help="directory with the SIL Kit library and registry to measure, can be repeated")
     run.add_argument("--executable", help="benchmark executable, default: the one of the last build")
     run.add_argument("--suite", choices=SUITES, default="short")

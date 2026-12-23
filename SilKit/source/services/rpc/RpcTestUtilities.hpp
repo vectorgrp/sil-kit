@@ -109,6 +109,13 @@ struct MockConnection
 
     void AddAsyncSubscriptionsCompletionHandler(std::function<void()> /*completionHandler*/){};
 
+    auto GetPayloadAllocator() -> VSilKit::IPayloadAllocator&
+    {
+        return payloadAllocator;
+    }
+
+    VSilKit::HeapPayloadAllocator payloadAllocator;
+
     void Test_SetTimeProvider(SilKit::Services::Orchestration::ITimeProvider* timeProvider)
     {
         for (auto& service : services.rpcClient)

@@ -27,11 +27,16 @@ void FullFence()
     std::atomic_thread_fence(std::memory_order_seq_cst);
 }
 
-auto ConsumeFlag(ShmAtomic& flag) -> bool
+auto IsFlagSet(const ShmAtomic& flag) -> bool
 {
     FullFence();
+    return flag.value.load(std::memory_order_relaxed) != 0;
+}
+
+auto ConsumeFlag(ShmAtomic& flag) -> bool
+{
     // NB: reading first is much cheaper, and the flag is rarely set
-    return flag.value.load(std::memory_order_relaxed) != 0 && flag.value.exchange(0, std::memory_order_relaxed) != 0;
+    return IsFlagSet(flag) && flag.value.exchange(0, std::memory_order_relaxed) != 0;
 }
 
 } // namespace
@@ -101,6 +106,11 @@ auto ShmRingWriter::TryWrite(uint32_t kind, std::initializer_list<SilKit::Util::
 auto ShmRingWriter::ConsumeReaderSleeps() -> bool
 {
     return ConsumeFlag(_control->readerSleeps);
+}
+
+auto ShmRingWriter::ReaderSleeps() const -> bool
+{
+    return IsFlagSet(_control->readerSleeps);
 }
 
 auto ShmRingWriter::HasSpaceFor(uint32_t size) -> bool
@@ -214,6 +224,11 @@ auto ShmRingReader::PrepareToSleep() -> bool
 auto ShmRingReader::ConsumeWriterSleeps() -> bool
 {
     return ConsumeFlag(_control->writerSleeps);
+}
+
+auto ShmRingReader::WriterSleeps() const -> bool
+{
+    return IsFlagSet(_control->writerSleeps);
 }
 
 void ShmRingReader::Advance(uint32_t size)

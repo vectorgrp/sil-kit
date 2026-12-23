@@ -71,7 +71,7 @@ void RpcServerInternal::ReceiveMessage(const FunctionCall& msg)
     _handler(_parent, RpcCallEvent{msg.timestamp, callHandle.get(), msg.data.AsSpan()});
 }
 
-bool RpcServerInternal::SubmitResult(IRpcCallHandle* callHandlePtr, Util::Span<const uint8_t> resultData)
+bool RpcServerInternal::SubmitResult(IRpcCallHandle* callHandlePtr, Util::SharedSpan<uint8_t> resultData)
 {
     const auto& callHandle = static_cast<const RpcCallHandle&>(*callHandlePtr);
 
@@ -82,9 +82,8 @@ bool RpcServerInternal::SubmitResult(IRpcCallHandle* callHandlePtr, Util::Span<c
         return false;
     }
 
-    _participant->SendMsg(
-        this, FunctionCallResponse{_timeProvider->Now(), callHandle.GetCallUuid(), resultData,
-                                   FunctionCallResponse::Status::Success});
+    _participant->SendMsg(this, FunctionCallResponse{_timeProvider->Now(), callHandle.GetCallUuid(),
+                                                     std::move(resultData), FunctionCallResponse::Status::Success});
     _activeCalls.erase(it);
 
     // The call was handled, therefore return true

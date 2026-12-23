@@ -300,6 +300,11 @@ auto ShmChannel::ConsumeNeedsDoorbell() -> bool
     return readerSleeps || writerSleeps;
 }
 
+auto ShmChannel::NeedsDoorbell() const -> bool
+{
+    return _writer.ReaderSleeps() || _reader.WriterSleeps();
+}
+
 auto ShmChannel::TryLend(const SharedBytes& payload) -> std::optional<Reference>
 {
     const auto location = _pool->Locate(payload.AsSpan());

@@ -57,7 +57,7 @@ public:
     inline auto GetServiceDescriptor() const -> const Core::ServiceDescriptor& override;
 
 private:
-    void TriggerCall(Util::Span<const uint8_t> data, bool hasTimeout, std::chrono::nanoseconds timeout,
+    void TriggerCall(Util::SharedSpan<uint8_t> data, bool hasTimeout, std::chrono::nanoseconds timeout,
                      void* userContext);
     void TimeHandler(std::chrono::nanoseconds now, std::chrono::nanoseconds duration);
 

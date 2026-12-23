@@ -358,6 +358,24 @@ void Deserialize(MessageBuffer& buffer, ProxyMessage& out)
 }
 
 
+void Serialize(MessageBuffer& buffer, const SharedMemoryControl& msg)
+{
+    buffer << msg.kind;
+    if (msg.kind == SharedMemoryControlKind::Offer)
+    {
+        buffer << msg.layoutVersion << msg.segmentName << msg.nonce;
+    }
+}
+void Deserialize(MessageBuffer& buffer, SharedMemoryControl& out)
+{
+    buffer >> out.kind;
+    if (out.kind == SharedMemoryControlKind::Offer)
+    {
+        buffer >> out.layoutVersion >> out.segmentName >> out.nonce;
+    }
+}
+
+
 void Serialize(MessageBuffer& buffer, const RemoteParticipantConnectRequest& msg)
 {
     buffer << msg;

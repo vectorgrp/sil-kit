@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "services/pubsub/DataPublisher.hpp"
+#include "core/internal/CopyPayload.hpp"
 #include "core/internal/IParticipantInternal.hpp"
 #include "services/pubsub/DataMessageDatatypeUtils.hpp"
 #include "wire/pubsub/WireDataMessages.hpp"
@@ -26,9 +27,9 @@ DataPublisher::DataPublisher(Core::IParticipantInternal* participant,
 {
 }
 
-void DataPublisher::PublishInternal(Util::Span<const uint8_t> data)
+void DataPublisher::PublishInternal(Util::SharedSpan<uint8_t> data)
 {
-    WireDataMessageEvent msg{_timeProvider->Now(), data};
+    WireDataMessageEvent msg{_timeProvider->Now(), std::move(data)};
     _tracer.Trace(SilKit::Services::TransmitDirection::TX, msg.timestamp, ToDataMessageEvent(msg));
     _participant->SendMsg(this, msg);
 }
@@ -39,7 +40,7 @@ void DataPublisher::Publish(Util::Span<const uint8_t> data)
     {
         return;
     }
-    PublishInternal(data);
+    PublishInternal(VSilKit::CopyPayload(_participant->GetPayloadAllocator(), data));
 }
 
 void DataPublisher::ReplayMessage(const SilKit::IReplayMessage* message)
@@ -51,7 +52,7 @@ void DataPublisher::ReplayMessage(const SilKit::IReplayMessage* message)
         if (IsReplayEnabledFor(_config.replay, Config::Replay::Direction::Send))
         {
             auto&& msg = dynamic_cast<const WireDataMessageEvent&>(*message);
-            PublishInternal(msg.data.AsSpan());
+            PublishInternal(msg.data);
         }
         break;
     case SilKit::Services::TransmitDirection::RX:

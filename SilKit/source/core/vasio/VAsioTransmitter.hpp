@@ -43,8 +43,7 @@ struct MessageHistory<MsgT, 1>
         _hasHistory = historyLength != 0;
     }
 
-    // NB: the saved payload is retained, so it must not alias a received blob. This holds because
-    //     only locally published messages, which own a copy of the user's bytes, reach this.
+    // NB: the saved message references its payload, whose memory is not reused for as long as it is saved.
     void Save(const IServiceEndpoint* from, const MsgT& msg)
     {
         if (!_hasHistory)

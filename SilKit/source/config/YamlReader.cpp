@@ -451,6 +451,22 @@ void YamlReader::Read(SilKit::Config::Extensions& obj)
     OptionalRead(obj.searchPathHints, "SearchPathHints");
 }
 
+void YamlReader::Read(SilKit::Config::SharedMemory& obj)
+{
+    OptionalRead(obj.enabled, "Enabled");
+    OptionalRead(obj.maxPoolSizeMiB, "MaxPoolSizeMiB");
+    OptionalRead(obj.spinMicroseconds, "SpinMicroseconds");
+
+    if (obj.maxPoolSizeMiB < 0)
+    {
+        throw MakeError("Middleware.SharedMemory.MaxPoolSizeMiB must not be negative");
+    }
+    if (obj.spinMicroseconds < 0)
+    {
+        throw MakeError("Middleware.SharedMemory.SpinMicroseconds must not be negative");
+    }
+}
+
 void YamlReader::Read(SilKit::Config::Middleware& obj)
 {
     OptionalRead(obj.registryUri, "RegistryUri");
@@ -464,6 +480,7 @@ void YamlReader::Read(SilKit::Config::Middleware& obj)
     OptionalRead(obj.registryAsFallbackProxy, "RegistryAsFallbackProxy");
     OptionalRead(obj.experimentalRemoteParticipantConnection, "ExperimentalRemoteParticipantConnection");
     OptionalRead(obj.connectTimeoutSeconds, "ConnectTimeoutSeconds");
+    OptionalRead(obj.sharedMemory, "SharedMemory");
 }
 
 void YamlReader::Read(SilKit::Config::Includes& obj)

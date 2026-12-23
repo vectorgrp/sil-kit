@@ -43,6 +43,8 @@
 #include "services/logging/LoggerMessage.hpp"
 #include "core/vasio/VAsioCapabilities.hpp"
 #include "core/vasio/ReceiveBlobPool.hpp"
+#include "core/vasio/VAsioPeer.hpp"
+#include "core/internal/IPayloadAllocator.hpp"
 #include "wire/lin/WireLinMessages.hpp"
 #include "util/Uri.hpp"
 #include "services/metrics/Metrics.hpp"
@@ -214,6 +216,9 @@ public:
                                               const std::string& msgTypeName) -> std::vector<std::string>;
 
     bool ParticipantHasCapability(const std::string& participantName, const std::string& capability) const;
+
+    //! \brief Provides the memory of payloads, shared memory if it is enabled. Thread-safe.
+    auto GetPayloadAllocator() -> VSilKit::IPayloadAllocator&;
 
 public: // IVAsioPeerListener
     void OnSocketData(IVAsioPeer* from, SerializedMessage& buffer) override;
@@ -497,6 +502,8 @@ private:
     SilKit::Config::ParticipantConfiguration _config;
     // NB: declared early so that it outlives the peers, which read received messages into it.
     ReceiveBlobPool _receiveBlobPool;
+    VAsioPeer::SharedMemoryOptions _sharedMemoryOptions;
+    VSilKit::HeapPayloadAllocator _heapPayloadAllocator;
     std::string _participantName;
     ParticipantId _participantId{0};
     Services::Logging::ILoggerInternal* _logger{nullptr};

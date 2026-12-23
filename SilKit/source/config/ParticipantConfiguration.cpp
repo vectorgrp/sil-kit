@@ -141,6 +141,12 @@ bool operator==(const Extensions& lhs, const Extensions& rhs)
 }
 
 
+bool operator==(const SharedMemory& lhs, const SharedMemory& rhs)
+{
+    return lhs.enabled == rhs.enabled && lhs.maxPoolSizeMiB == rhs.maxPoolSizeMiB
+           && lhs.spinMicroseconds == rhs.spinMicroseconds;
+}
+
 bool operator==(const Middleware& lhs, const Middleware& rhs)
 {
     return lhs.registryUri == rhs.registryUri && lhs.connectAttempts == rhs.connectAttempts
@@ -149,7 +155,8 @@ bool operator==(const Middleware& lhs, const Middleware& rhs)
            && lhs.tcpSendBufferSize == rhs.tcpSendBufferSize && lhs.acceptorUris == rhs.acceptorUris
            && lhs.registryAsFallbackProxy == rhs.registryAsFallbackProxy
            && lhs.connectTimeoutSeconds == rhs.connectTimeoutSeconds
-           && lhs.experimentalRemoteParticipantConnection == rhs.experimentalRemoteParticipantConnection;
+           && lhs.experimentalRemoteParticipantConnection == rhs.experimentalRemoteParticipantConnection
+           && lhs.sharedMemory == rhs.sharedMemory;
 }
 
 bool operator==(const Includes& lhs, const Includes& rhs)

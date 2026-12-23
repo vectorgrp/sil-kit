@@ -20,6 +20,13 @@ SerializedMessage::SerializedMessage(Util::SharedSpan<uint8_t> blob)
     ReadNetworkHeaders();
 }
 
+SerializedMessage::SerializedMessage(Util::SharedSpan<uint8_t> metadata, Util::SharedSpan<uint8_t> payload,
+                                     size_t payloadPos)
+    : _buffer{std::move(metadata), std::move(payload), payloadPos}
+{
+    ReadNetworkHeaders();
+}
+
 auto SerializedMessage::ReleaseStorage() -> std::vector<uint8_t>
 {
     auto parts = ReleaseParts();

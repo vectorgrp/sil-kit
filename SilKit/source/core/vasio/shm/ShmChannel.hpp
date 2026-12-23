@@ -104,6 +104,8 @@ public: // sending
      * To be called after a batch of calls to TrySend or TryReceive.
      */
     auto ConsumeNeedsDoorbell() -> bool;
+    //! \brief Like ConsumeNeedsDoorbell, but the doorbell is still needed.
+    auto NeedsDoorbell() const -> bool;
 
     void ReleaseReturnedPayloads() override;
 

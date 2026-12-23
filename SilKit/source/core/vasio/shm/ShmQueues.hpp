@@ -107,6 +107,8 @@ public:
 
     //! \brief True if the reader has to be woken up. Then it is up to the caller to do that.
     auto ConsumeReaderSleeps() -> bool;
+    //! \brief Like ConsumeReaderSleeps, but the reader still has to be woken up.
+    auto ReaderSleeps() const -> bool;
 
 private:
     auto HasSpaceFor(uint32_t size) -> bool;
@@ -139,6 +141,8 @@ public:
 
     //! \brief True if the writer waits for space, and has to be woken up. Then it is up to the caller to do that.
     auto ConsumeWriterSleeps() -> bool;
+    //! \brief Like ConsumeWriterSleeps, but the writer still has to be woken up.
+    auto WriterSleeps() const -> bool;
 
 private:
     void Advance(uint32_t size);

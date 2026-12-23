@@ -83,6 +83,13 @@ struct NullConnection
     {
         return true;
     }
+
+    auto GetPayloadAllocator() -> VSilKit::IPayloadAllocator&
+    {
+        return payloadAllocator;
+    }
+
+    VSilKit::HeapPayloadAllocator payloadAllocator;
 };
 } // anonymous namespace
 

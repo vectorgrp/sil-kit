@@ -46,6 +46,9 @@ struct MiddlewareCache
     std::optional<bool> enableDomainSockets;
     std::optional<bool> registryAsFallbackProxy;
     std::optional<bool> experimentalRemoteParticipantConnection;
+    std::optional<bool> sharedMemoryEnabled;
+    std::optional<int> sharedMemoryMaxPoolSizeMiB;
+    std::optional<int> sharedMemorySpinMicroseconds;
 };
 
 struct GlobalLogCache
@@ -285,6 +288,12 @@ void Cache(const Middleware& root, MiddlewareCache& cache)
                     cache.experimentalRemoteParticipantConnection);
     CacheNonDefault(defaultObject.connectTimeoutSeconds, root.connectTimeoutSeconds, "Middleware.ConnectTimeoutSeconds",
                     cache.connectTimeoutSeconds);
+    CacheNonDefault(defaultObject.sharedMemory.enabled, root.sharedMemory.enabled, "Middleware.SharedMemory.Enabled",
+                    cache.sharedMemoryEnabled);
+    CacheNonDefault(defaultObject.sharedMemory.maxPoolSizeMiB, root.sharedMemory.maxPoolSizeMiB,
+                    "Middleware.SharedMemory.MaxPoolSizeMiB", cache.sharedMemoryMaxPoolSizeMiB);
+    CacheNonDefault(defaultObject.sharedMemory.spinMicroseconds, root.sharedMemory.spinMicroseconds,
+                    "Middleware.SharedMemory.SpinMicroseconds", cache.sharedMemorySpinMicroseconds);
 }
 void CacheLoggingOptions(const Logging& config, GlobalLogCache& cache)
 {
@@ -506,6 +515,9 @@ void MergeMiddleware(const MiddlewareCache& cache, Middleware& middleware)
     MergeCacheField(cache.registryAsFallbackProxy, middleware.registryAsFallbackProxy);
     MergeCacheField(cache.experimentalRemoteParticipantConnection, middleware.experimentalRemoteParticipantConnection);
     MergeCacheField(cache.connectTimeoutSeconds, middleware.connectTimeoutSeconds);
+    MergeCacheField(cache.sharedMemoryEnabled, middleware.sharedMemory.enabled);
+    MergeCacheField(cache.sharedMemoryMaxPoolSizeMiB, middleware.sharedMemory.maxPoolSizeMiB);
+    MergeCacheField(cache.sharedMemorySpinMicroseconds, middleware.sharedMemory.spinMicroseconds);
 
     middleware.acceptorUris = cache.acceptorUris;
 }

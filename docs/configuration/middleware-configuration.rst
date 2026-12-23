@@ -43,6 +43,10 @@ running on 'localhost' listening on port 8500. These values can be changed via t
       AcceptorUris:
         - tcp://0.0.0.0:0
         - local:///tmp/my.own.socket
+      SharedMemory:
+        Enabled: false
+        MaxPoolSizeMiB: 256
+        SpinMicroseconds: 0
 
 .. list-table:: Middleware Configuration
    :widths: 15 85
@@ -111,3 +115,50 @@ running on 'localhost' listening on port 8500. These values can be changed via t
          * ``local:///tmp/my.socket`` to listen on a local domain socket identified by the path ``/tmp/my.socket``
 
        |NormalOperationNotice|
+
+   * - SharedMemory
+     - Exchange messages through shared memory with participants on the same host.
+       See :ref:`sec:cfg-participant-middleware-shared-memory`.
+
+.. _sec:cfg-participant-middleware-shared-memory:
+
+Shared Memory
+~~~~~~~~~~~~~
+
+Participants on the same host can exchange messages through shared memory instead of sockets.
+This increases the throughput and reduces the CPU time, above all for payloads of several KiB and more, and for many
+receivers of the same data.
+
+Shared memory is used between two participants if both of them enable it and support it.
+All others, e.g., participants on other hosts, of older versions, or without this setting, continue to use sockets,
+also within the same simulation.
+The connection to the registry, and connections that the registry proxies, always use sockets.
+Applications do not have to be changed.
+
+.. list-table:: Shared Memory Configuration
+   :widths: 15 85
+   :header-rows: 1
+
+   * - Property Name
+     - Description
+
+   * - Enabled
+     - Set to ``true`` to use shared memory. The default is ``false``.
+
+   * - MaxPoolSizeMiB
+     - The most memory, in MiB, that this participant uses for the payloads it sends. The default is ``256``.
+       The memory grows on demand. If it is exhausted, for example because a receiver is slow, further large payloads are
+       sent through the socket.
+       In a 32-bit process, at most 128 MiB are used.
+
+   * - SpinMicroseconds
+     - How long, in microseconds, a participant actively waits for the next message before it sleeps.
+       This reduces the latency considerably, but occupies a CPU core of each participant while it waits.
+       Use it only if there are more cores than participants. The default is ``0``, i.e., it sleeps at once.
+
+.. admonition:: Note
+
+   - In a container, ``/dev/shm`` is often limited to 64 MiB. If there is not enough space, participants continue with
+     sockets. Participants in different containers can only use shared memory if they share ``/dev/shm``.
+   - On Windows, participants can only use shared memory if they run in the same session.
+     In particular, a Windows service and an interactive application use sockets.

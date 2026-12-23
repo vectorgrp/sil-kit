@@ -36,7 +36,7 @@ public:
     //! \param callHandlePtr The call handle identifying the call to submit a result for
     //! \param resultData The result of the call
     //! \returns True if the call was handled, false if the call was unknown to this RpcServerInternal
-    bool SubmitResult(IRpcCallHandle* callHandlePtr, Util::Span<const uint8_t> resultData);
+    bool SubmitResult(IRpcCallHandle* callHandlePtr, Util::SharedSpan<uint8_t> resultData);
 
     //! \brief Accepts messages originating from SIL Kit communications.
     void ReceiveMsg(const Core::IServiceEndpoint* from, const FunctionCall& msg) override;

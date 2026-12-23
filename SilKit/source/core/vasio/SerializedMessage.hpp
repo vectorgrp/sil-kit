@@ -71,6 +71,8 @@ public: // Receiving a SerializedMessage: from binary blob to SilKitMessage<T>
     explicit SerializedMessage(std::vector<uint8_t>&& blob);
     //! \brief Read from a shared blob. Deserialized byte payloads alias it instead of copying.
     explicit SerializedMessage(Util::SharedSpan<uint8_t> blob);
+    //! \brief Read from the separate parts of a message, see ReleaseParts.
+    SerializedMessage(Util::SharedSpan<uint8_t> metadata, Util::SharedSpan<uint8_t> payload, size_t payloadPos);
 
     template <typename ApiMessageT>
     auto Deserialize() -> ApiMessageT;

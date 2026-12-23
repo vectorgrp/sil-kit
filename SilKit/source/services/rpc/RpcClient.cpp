@@ -6,6 +6,7 @@
 #include "services/logging/LoggerMessage.hpp"
 
 #include "services/rpc/RpcClient.hpp"
+#include "core/internal/CopyPayload.hpp"
 #include "core/service/IServiceDiscovery.hpp"
 #include "core/internal/IParticipantInternal.hpp"
 #include "services/rpc/RpcDatatypeUtils.hpp"
@@ -79,12 +80,12 @@ void RpcClient::RegisterServiceDiscovery()
 
 void RpcClient::Call(Util::Span<const uint8_t> data, void* userContext)
 {
-    TriggerCall(std::move(data), false, {}, userContext);
+    TriggerCall(VSilKit::CopyPayload(_participant->GetPayloadAllocator(), data), false, {}, userContext);
 }
 
 void RpcClient::CallWithTimeout(Util::Span<const uint8_t> data, std::chrono::nanoseconds timeout, void* userContext)
 {
-    TriggerCall(std::move(data), true, timeout, userContext);
+    TriggerCall(VSilKit::CopyPayload(_participant->GetPayloadAllocator(), data), true, timeout, userContext);
 }
 
 
@@ -131,7 +132,7 @@ void RpcClient::TimeHandler(std::chrono::nanoseconds now, std::chrono::nanosecon
 }
 
 
-void RpcClient::TriggerCall(Util::Span<const uint8_t> data, bool hasTimeout, std::chrono::nanoseconds timeout,
+void RpcClient::TriggerCall(Util::SharedSpan<uint8_t> data, bool hasTimeout, std::chrono::nanoseconds timeout,
                             void* userContext)
 {
     if (_numCounterparts == 0)
@@ -146,7 +147,7 @@ void RpcClient::TriggerCall(Util::Span<const uint8_t> data, bool hasTimeout, std
     {
         const auto callUuid = Util::Uuid::GenerateRandom();
 
-        FunctionCall msg{_timeProvider->Now(), callUuid, data};
+        FunctionCall msg{_timeProvider->Now(), callUuid, std::move(data)};
 
         {
             {
