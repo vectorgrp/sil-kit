@@ -5,7 +5,9 @@
 #include "core/vasio/shm/ShmChannel.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
+#include <limits>
 #include <random>
 #include <utility>
 
@@ -43,7 +45,7 @@ constexpr uint32_t Message = 1;
 //! ReferenceRecord, then the message without its payload.
 constexpr uint32_t Reference = 2;
 //! Empty. The next message arrives through the socket.
-constexpr uint32_t MessageInSocket = 3;
+constexpr uint32_t MessagesInSocket = 3;
 //! SegmentRecord, then the name of a payload segment of the sender.
 constexpr uint32_t SegmentOffer = 4;
 //! SegmentRecord. The receiver can read the segment.
@@ -234,7 +236,7 @@ auto ShmChannel::TrySend(const OutgoingMessage& message) -> SendResult
 {
     ThrowIfFailed();
     UpdateOfferedSegments();
-    if (!TrySendPendingNotices())
+    if (!TrySendPendingNotices() || !TryMarkMessagesInSocket(0))
     {
         return SendResult::Full;
     }
@@ -283,7 +285,34 @@ auto ShmChannel::TrySend(const OutgoingMessage& message) -> SendResult
                                                                                                 : SendResult::Full;
     }
 
-    return _writer.TryWrite(RecordKind::MessageInSocket, {}) ? SendResult::UseSocket : SendResult::Full;
+    return TryMarkMessagesInSocket(1) ? SendResult::UseSocket : SendResult::Full;
+}
+
+auto ShmChannel::TrySendDirectly(size_t messageSize) -> bool
+{
+    ThrowIfFailed();
+    if (messageSize > MaximumDirectSize || _unmarkedMessagesInSocket == (std::numeric_limits<uint32_t>::max)() - 1
+        || !_writer.IsReaderIdle())
+    {
+        return false;
+    }
+    // NB: nothing is written to the shared memory, this is what makes it fast
+    ++_unmarkedMessagesInSocket;
+    return true;
+}
+
+auto ShmChannel::TryMarkMessagesInSocket(uint32_t additionalCount) -> bool
+{
+    const auto count = _unmarkedMessagesInSocket + additionalCount;
+    if (count != 0)
+    {
+        if (!_writer.TryWrite(RecordKind::MessagesInSocket, {ToBytes(count)}))
+        {
+            return false;
+        }
+        _unmarkedMessagesInSocket = 0;
+    }
+    return true;
 }
 
 void ShmChannel::SendPendingNotices()
@@ -445,18 +474,31 @@ auto ShmChannel::TryReceive(SilKit::Core::ReceiveBlobPool& blobPool) -> std::opt
 {
     ThrowIfFailed();
 
-    while (const auto info = _reader.Peek())
+    while (true)
     {
-        if (info->kind == RecordKind::MessageInSocket)
+        if (_messagesFromSocketBalance < 0)
         {
-            if (info->size != 0)
-            {
-                throw ShmProtocolError{"A record in a shared memory ring has an unexpected size"};
-            }
-            _reader.Read({});
             IncomingMessage message;
             message.isInSocket = true;
             return message;
+        }
+
+        const auto info = _reader.Peek();
+        if (!info.has_value())
+        {
+            return std::nullopt;
+        }
+
+        if (info->kind == RecordKind::MessagesInSocket)
+        {
+            std::array<uint8_t, sizeof(uint32_t)> bytes{};
+            if (info->size != bytes.size())
+            {
+                throw ShmProtocolError{"A record in a shared memory ring has an unexpected size"};
+            }
+            _reader.Read(SilKit::Util::Span<uint8_t>{bytes.data(), bytes.size()});
+            _messagesFromSocketBalance -= FromBytes<uint32_t>(ByteSpan{bytes.data(), bytes.size()});
+            continue;
         }
 
         // Copied to private memory, because the sender could still change it while it is parsed.
@@ -476,7 +518,16 @@ auto ShmChannel::TryReceive(SilKit::Core::ReceiveBlobPool& blobPool) -> std::opt
         }
         ReceiveNotice(info->kind, record.AsSpan());
     }
-    return std::nullopt;
+}
+
+void ShmChannel::CountMessageFromSocket()
+{
+    ++_messagesFromSocketBalance;
+}
+
+void ShmChannel::StayAwake()
+{
+    _reader.StayAwake();
 }
 
 auto ShmChannel::PrepareToSleep() -> bool

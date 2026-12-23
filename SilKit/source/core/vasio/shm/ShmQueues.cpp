@@ -105,6 +105,12 @@ auto ShmRingWriter::TryWrite(uint32_t kind, std::initializer_list<SilKit::Util::
     return true;
 }
 
+auto ShmRingWriter::IsReaderIdle() const -> bool
+{
+    return _control->tail.value.load(std::memory_order_acquire) == _head
+           && _control->readerSleeps.value.load(std::memory_order_relaxed) != 0;
+}
+
 auto ShmRingWriter::ConsumeReaderSleeps() -> bool
 {
     return std::exchange(_hasNews, false) && ConsumeFlag(_control->readerSleeps);
@@ -223,6 +229,11 @@ auto ShmRingReader::PrepareToSleep() -> bool
     }
     _control->readerSleeps.value.store(0, std::memory_order_relaxed);
     return false;
+}
+
+void ShmRingReader::StayAwake()
+{
+    _control->readerSleeps.value.store(0, std::memory_order_relaxed);
 }
 
 auto ShmRingReader::ConsumeWriterSleeps() -> bool

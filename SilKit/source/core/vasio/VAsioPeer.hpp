@@ -187,6 +187,8 @@ private: // Shared memory
     void Post(void (VAsioPeer::*function)());
     void RingDoorbell();
     void HandleDoorbell();
+    void EndTurn();
+    auto IsTakingTurns() const -> bool;
     auto HasMessagesForSharedMemory() -> bool;
     void ReceiveScheduledFromSharedMemory();
 
@@ -267,6 +269,9 @@ private:
     // Busy-waiting is only worth its CPU time if both sides send, not for the receiver of a stream.
     bool _hasSentSinceLastReceive{false};
     bool _bothSidesSend{false};
+    // A turn ends when a message is received.
+    size_t _messagesSentInThisTurn{0};
+    bool _hasSentOneMessageInLastTurn{false};
     bool _lastDoorbellWasForOneMessage{false};
     size_t _messagesSinceDoorbell{0};
     std::chrono::steady_clock::time_point _lastReceivedFromSharedMemory{};

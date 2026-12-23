@@ -41,6 +41,8 @@ struct ShmChannelOffer
  * a reference is sent. The receiver returns it when the payload is not used anymore.
  *
  * Messages that cannot be sent this way must be sent through a socket. Their place in the order is marked in the ring.
+ * A small message to a sleeping receiver may also be sent through the socket, instead of a doorbell. It is only marked
+ * once something else is written to the ring, therefore it may arrive before its mark. Both sides count these messages.
  *
  * To be used by one thread at a time, except for ReleaseReturnedPayloads. All functions throw a ShmProtocolError if the
  * other process does not follow the protocol. The channel cannot be used afterwards.
@@ -52,6 +54,8 @@ public:
 
     //! Larger messages are only sent through shared memory if their payload is in a payload segment.
     static constexpr size_t MaximumInlineSize{16 * 1024};
+    //! Up to this size, a message through the socket is faster than a message in the ring and a doorbell.
+    static constexpr size_t MaximumDirectSize{2 * 1024};
 
     /*! \brief Create a channel that another process can open.
      *
@@ -96,6 +100,12 @@ public: // sending
 
     auto TrySend(const OutgoingMessage& message) -> SendResult;
 
+    /*! \brief Reserve a place for a message that is sent through the socket instead of a doorbell.
+     *
+     * \return False if the message is too large or the receiver is not idle. Then TrySend must be used.
+     */
+    auto TrySendDirectly(size_t messageSize) -> bool;
+
     //! \brief Send what the channel itself wants to tell the other side. Does nothing if the ring is full.
     void SendPendingNotices();
 
@@ -112,7 +122,8 @@ public: // sending
 public: // receiving
     struct IncomingMessage
     {
-        //! The next message arrives through the socket, all other members are empty.
+        //! The next message arrives through the socket, all other members are empty. Returned again until
+        //! CountMessageFromSocket was called.
         bool isInSocket{false};
         SharedBytes metadata;
         SharedBytes payload;
@@ -120,6 +131,12 @@ public: // receiving
     };
 
     auto TryReceive(SilKit::Core::ReceiveBlobPool& blobPool) -> std::optional<IncomingMessage>;
+
+    //! \brief To be called for each message from the socket, after everything that TryReceive returns before it.
+    void CountMessageFromSocket();
+
+    //! \brief To be called if a message from the socket has woken up this side, and it will not sleep again soon.
+    void StayAwake();
 
     //! \brief Request a doorbell. Returns false if there is something to receive first.
     auto PrepareToSleep() -> bool;
@@ -162,6 +179,7 @@ private:
     void UpdateOfferedSegments();
     void AddNotice(uint32_t kind, uint32_t segmentId, uint64_t segmentSize = 0, const std::string& segmentName = {});
     auto TrySendPendingNotices() -> bool;
+    auto TryMarkMessagesInSocket(uint32_t additionalCount) -> bool;
     void ReceiveNotice(uint32_t kind, SilKit::Util::Span<const uint8_t> body);
     auto ReceiveReference(const SharedBytes& record) -> IncomingMessage;
 
@@ -182,6 +200,7 @@ private:
     };
     std::deque<Notice> _pendingNotices;
     uint64_t _knownPoolVersion{0};
+    uint32_t _unmarkedMessagesInSocket{0};
     std::unordered_map<uint32_t, SegmentState> _ownSegments;
 
     // sending, also used by threads that allocate a payload
@@ -193,6 +212,8 @@ private:
 
     // receiving
     std::unordered_map<uint32_t, std::shared_ptr<const SharedMemorySegment>> _peerSegments;
+    //! Received minus marked. If negative, that many messages must arrive before the ring may be read any further.
+    int64_t _messagesFromSocketBalance{0};
 };
 
 } // namespace VSilKit

@@ -106,6 +106,9 @@ public:
      */
     auto TryWrite(uint32_t kind, std::initializer_list<SilKit::Util::Span<const uint8_t>> parts) -> bool;
 
+    //! \brief True if the reader has read all records, and waits for a doorbell.
+    auto IsReaderIdle() const -> bool;
+
     //! \brief True if the reader has to be woken up. Then it is up to the caller to do that.
     auto ConsumeReaderSleeps() -> bool;
     //! \brief Like ConsumeReaderSleeps, but the reader still has to be woken up.
@@ -140,6 +143,9 @@ public:
 
     //! \brief Request a doorbell for the next record. Returns false if there already is one, which must be read first.
     auto PrepareToSleep() -> bool;
+
+    //! \brief The opposite of PrepareToSleep, to be called by a sleeping reader that was not woken up by a doorbell.
+    void StayAwake();
 
     //! \brief True if the writer waits for space, and has to be woken up. Then it is up to the caller to do that.
     auto ConsumeWriterSleeps() -> bool;

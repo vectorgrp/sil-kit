@@ -1012,8 +1012,11 @@ void VAsioPeer::SendThroughSharedMemory()
                 break;
             }
 
+            // If the participants take turns in sending single messages, the message itself wakes up the other side.
             const auto result =
-                _sharedMemory->TrySend({item->Metadata(), item->shared, item->sharedPos, item->sharedIsPayload});
+                IsTakingTurns() && _sharedMemory->TrySendDirectly(item->Size())
+                    ? VSilKit::ShmChannel::SendResult::UseSocket
+                    : _sharedMemory->TrySend({item->Metadata(), item->shared, item->sharedPos, item->sharedIsPayload});
             if (result == VSilKit::ShmChannel::SendResult::Full)
             {
                 // continues with a doorbell
@@ -1025,6 +1028,7 @@ void VAsioPeer::SendThroughSharedMemory()
             }
 
             ++_messagesSinceDoorbell;
+            ++_messagesSentInThisTurn;
             _hasSentSinceLastReceive = true;
 
             std::unique_lock<std::mutex> lock{_sendingQueueMutex};
@@ -1157,8 +1161,24 @@ void VAsioPeer::ReceiveFromSharedMemory()
     });
 }
 
+void VAsioPeer::EndTurn()
+{
+    if (_messagesSentInThisTurn > 0)
+    {
+        _hasSentOneMessageInLastTurn = _messagesSentInThisTurn == 1;
+        _messagesSentInThisTurn = 0;
+    }
+}
+
+auto VAsioPeer::IsTakingTurns() const -> bool
+{
+    return _hasSentOneMessageInLastTurn && _messagesSentInThisTurn == 0;
+}
+
 void VAsioPeer::DeliverFromSharedMemory(VSilKit::ShmChannel::IncomingMessage incoming)
 {
+    EndTurn();
+
     SerializedMessage message{std::move(incoming.metadata), std::move(incoming.payload), incoming.payloadPos};
     message.SetProtocolVersion(GetProtocolVersion());
 
@@ -1171,13 +1191,17 @@ void VAsioPeer::DeliverFromSharedMemory(VSilKit::ShmChannel::IncomingMessage inc
 void VAsioPeer::DeliverInOrder(SerializedMessage& messageFromSocket)
 {
     UseSharedMemory([&] {
+        // Everything in front of the mark of this message comes first. If there is no mark yet, the other side has sent
+        // it instead of a doorbell, and nothing in the ring is older.
+        auto continuesWithRing = _waitsForMessageFromSocket;
         while (!_waitsForMessageFromSocket)
         {
             auto message = _sharedMemory->TryReceive(*_receiveBlobPool);
             if (!message.has_value())
             {
-                throw VSilKit::ShmProtocolError{"unexpected message in the socket"};
+                break;
             }
+            continuesWithRing = true;
             if (message->isInSocket)
             {
                 break;
@@ -1189,8 +1213,26 @@ void VAsioPeer::DeliverInOrder(SerializedMessage& messageFromSocket)
             }
         }
         _waitsForMessageFromSocket = false;
-        ScheduleReceiveFromSharedMemory();
+        _sharedMemory->CountMessageFromSocket();
 
+        if (_sharedMemoryOptions.spinDuration > 0us)
+        {
+            _lastReceivedFromSharedMemory = std::chrono::steady_clock::now();
+            _bothSidesSend = _hasSentSinceLastReceive;
+            _hasSentSinceLastReceive = false;
+            if (_bothSidesSend)
+            {
+                _sharedMemory->StayAwake();
+                continuesWithRing = true;
+            }
+        }
+        if (continuesWithRing)
+        {
+            // NB: before the message is handled, because the handler may throw
+            ScheduleReceiveFromSharedMemory();
+        }
+
+        EndTurn();
         _listener->OnSocketData(this, messageFromSocket);
     });
 }

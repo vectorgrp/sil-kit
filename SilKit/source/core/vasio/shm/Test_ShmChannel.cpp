@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <deque>
 #include <numeric>
 #include <optional>
 #include <random>
@@ -62,6 +63,10 @@ struct Side
     auto Receive() -> std::optional<ShmChannel::IncomingMessage>
     {
         auto message = channel->TryReceive(blobPool);
+        if (message.has_value() && message->isInSocket)
+        {
+            channel->CountMessageFromSocket();
+        }
         channel->SendPendingNotices();
         return message;
     }
@@ -170,6 +175,104 @@ TEST_F(Test_ShmChannel, message_through_the_socket_keeps_its_place)
     EXPECT_FALSE(b.Receive()->isInSocket);
     EXPECT_TRUE(b.Receive()->isInSocket);
     EXPECT_EQ(ToVector(b.Receive()->metadata), Bytes{2});
+}
+
+TEST_F(Test_ShmChannel, direct_messages_are_only_sent_to_an_idle_receiver)
+{
+    EXPECT_FALSE(a.channel->TrySendDirectly(10)) << "does not sleep";
+    ASSERT_TRUE(b.channel->PrepareToSleep());
+    EXPECT_FALSE(a.channel->TrySendDirectly(ShmChannel::MaximumDirectSize + 1)) << "too large";
+    EXPECT_TRUE(a.channel->TrySendDirectly(10));
+    EXPECT_FALSE(a.channel->NeedsDoorbell());
+
+    b.channel->StayAwake();
+    EXPECT_FALSE(a.channel->TrySendDirectly(10)) << "does not sleep anymore";
+
+    ASSERT_TRUE(b.channel->PrepareToSleep());
+    ASSERT_EQ(a.Send({1}), SendResult::Sent);
+    EXPECT_FALSE(a.channel->TrySendDirectly(10)) << "has something to read";
+}
+
+TEST_F(Test_ShmChannel, any_mix_of_ring_and_socket_stays_in_order)
+{
+    std::mt19937 random{4711};
+    size_t directCount{0};
+    size_t inOrderCount{0};
+    std::deque<uint32_t> socket;
+    uint32_t nextToSend{0};
+    uint32_t nextToReceive{0};
+    auto isWaiting = false;
+
+    const auto expect = [&](uint32_t number) {
+        ASSERT_EQ(number, nextToReceive);
+        ++nextToReceive;
+        ++inOrderCount;
+    };
+    // NB: the same steps as in VAsioPeer
+    const auto readRing = [&](size_t maximum) {
+        for (size_t i = 0; i < maximum && !isWaiting; ++i)
+        {
+            const auto message = b.channel->TryReceive(b.blobPool);
+            if (!message.has_value())
+            {
+                b.channel->PrepareToSleep();
+                return;
+            }
+            isWaiting = message->isInSocket;
+            if (!isWaiting)
+            {
+                uint32_t number{0};
+                std::memcpy(&number, message->metadata.AsSpan().data(), sizeof(number));
+                expect(number);
+            }
+        }
+    };
+
+    for (int step = 0; step < 200'000 && !HasFatalFailure(); ++step)
+    {
+        switch (random() % 4)
+        {
+        case 0:
+        case 1:
+        {
+            Bytes bytes(sizeof(nextToSend));
+            std::memcpy(bytes.data(), &nextToSend, sizeof(nextToSend));
+            const auto isLarge = random() % 4 == 0;
+            if (random() % 2 == 0 && a.channel->TrySendDirectly(bytes.size()))
+            {
+                ++directCount;
+                socket.push_back(nextToSend++);
+                break;
+            }
+            const auto result = isLarge ? a.Send(Bytes(MiB)) : a.Send(bytes);
+            if (result == SendResult::UseSocket)
+            {
+                socket.push_back(nextToSend);
+            }
+            nextToSend += result == SendResult::Full ? 0 : 1;
+            break;
+        }
+        case 2:
+            readRing(1 + random() % 5);
+            break;
+        case 3:
+            if (!socket.empty())
+            {
+                if (!isWaiting)
+                {
+                    readRing(1'000'000);
+                }
+                isWaiting = false;
+                b.channel->CountMessageFromSocket();
+                expect(socket.front());
+                socket.pop_front();
+            }
+            break;
+        }
+    }
+
+    EXPECT_GT(directCount, 1000u);
+    EXPECT_GT(inOrderCount, 50'000u);
 }
 
 TEST_F(Test_ShmChannel, large_payload_from_the_heap_is_copied_once)

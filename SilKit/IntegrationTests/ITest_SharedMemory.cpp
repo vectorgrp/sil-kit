@@ -113,9 +113,10 @@ struct Message
 class Inbox
 {
 public:
-    void Subscribe(SilKit::IParticipant* participant, std::chrono::microseconds handlerDuration = 0us)
+    void Subscribe(SilKit::IParticipant* participant, std::chrono::microseconds handlerDuration = 0us,
+                   const std::string& topic = "Topic")
     {
-        participant->CreateDataSubscriber("Subscriber", PubSubSpec{"Topic", {}},
+        participant->CreateDataSubscriber("Subscriber", PubSubSpec{topic, {}},
                                           [this, handlerDuration](IDataSubscriber*, const DataMessageEvent& event) {
             const auto isShared = event.data.size() >= 1024 && IsInSharedMemory(event.data.data());
             if (handlerDuration > 0us)
@@ -323,6 +324,49 @@ TEST_F(ITest_SharedMemory, first_messages_are_in_order_while_the_connection_swit
             ASSERT_TRUE(IsIntact(received[i].bytes, second + i - 1)) << "round " << round << " message " << i;
         }
         receiver.reset();
+    }
+}
+
+TEST_F(ITest_SharedMemory, answers_and_bursts_stay_in_order)
+{
+    // Single messages that are answered take a different path than bursts, change between them all the time.
+    for (const auto& configuration : {On, OnWithSpinning})
+    {
+        auto pinging = Join("Pinging", configuration);
+        auto echoing = Join("Echoing", configuration);
+
+        auto* echo = echoing->CreateDataPublisher("Publisher", PubSubSpec{"Echo", {}}, 1);
+        std::atomic<uint32_t> errors{0};
+        echoing->CreateDataSubscriber("Subscriber", PubSubSpec{"Topic", {}},
+                                      [&, expected = 0u](IDataSubscriber*, const DataMessageEvent& event) mutable {
+            errors += IsIntact(event.data, expected++) ? 0 : 1;
+            echo->Publish(event.data);
+        });
+
+        Inbox inbox;
+        inbox.Subscribe(pinging.get(), 0us, "Echo");
+        auto* publisher = CreatePublisher(pinging.get());
+
+        const std::vector<size_t> sizes{16, 16, 1500, 16, 3000, 16, 50'000};
+        uint32_t number{0};
+        for (uint32_t round = 0; round < 3000; ++round)
+        {
+            const auto count = round % 20 < 15 ? 1u : round % 20 - 13;
+            const auto first = number;
+            for (uint32_t i = 0; i < count; ++i, ++number)
+            {
+                Publish(publisher, sizes[number % sizes.size()], number);
+            }
+
+            const auto answers = inbox.WaitFor(count);
+            ASSERT_EQ(answers.size(), count) << "round " << round;
+            for (uint32_t i = 0; i < count; ++i)
+            {
+                ASSERT_TRUE(IsIntact(answers[i].bytes, first + i)) << "round " << round << " message " << i;
+            }
+            inbox.Clear();
+        }
+        EXPECT_EQ(errors, 0u);
     }
 }
 
