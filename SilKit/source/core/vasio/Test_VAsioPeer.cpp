@@ -9,6 +9,7 @@
 #include <deque>
 #include <functional>
 #include <memory>
+#include <random>
 #include <vector>
 
 #include "core/internal/OrchestrationDatatypes.hpp"
@@ -105,6 +106,7 @@ public:
         });
         ON_CALL(*_stream, AsyncReadSome(_)).WillByDefault([this](VSilKit::MutableBufferSequence sequence) {
             _reads.emplace_back(sequence.begin(), sequence.end());
+            ++_readCount;
         });
 
         _peer = std::make_unique<VAsioPeer>(&_listener, &_ioContext, std::move(stream), &_logger,
@@ -129,6 +131,22 @@ public:
     auto LastWrite() const -> const std::vector<VSilKit::ConstBuffer>&
     {
         return _writes.back();
+    }
+
+    auto ReadCount() const -> size_t
+    {
+        return _readCount;
+    }
+
+    //! The number of bytes that the pending read can take.
+    auto OfferedReadSize() const -> size_t
+    {
+        size_t size{0};
+        for (const auto& buffer : _reads.back())
+        {
+            size += buffer.GetSize();
+        }
+        return size;
     }
 
     //! Complete every pending write, the first ones with the given byte counts and the rest in full.
@@ -214,6 +232,7 @@ private:
     VSilKit::IRawByteStreamListener* _streamListener{nullptr};
     std::vector<std::vector<VSilKit::ConstBuffer>> _writes;
     size_t _completedWrites{0};
+    size_t _readCount{0};
     std::vector<std::vector<VSilKit::MutableBuffer>> _reads;
 
     std::unique_ptr<VAsioPeer> _peer;
@@ -684,6 +703,89 @@ TEST_P(Test_VAsioPeerReceive, retained_large_payload_is_not_overwritten)
 
     ASSERT_EQ(retained.size(), 1u);
     EXPECT_EQ(ToStdVector(retained[0].data.AsSpan()), ToStdVector(kept.data.AsSpan()));
+}
+
+TEST_P(Test_VAsioPeerReceive, any_sequence_of_messages_and_reads)
+{
+    std::mt19937 random{4711};
+    const auto pick = [&random](std::initializer_list<size_t> values) {
+        return *(values.begin() + random() % values.size());
+    };
+
+    for (int round = 0; round < 300; ++round)
+    {
+        SCOPED_TRACE(round);
+        PeerUnderTest peer{GetParam()};
+        peer.Peer().StartAsyncRead();
+        const auto isRetaining = round % 3 == 0;
+        std::vector<SilKit::Util::SharedSpan<uint8_t>> kept;
+        std::vector<std::vector<uint8_t>> received;
+        peer.Listener().onData = [&](SerializedMessage& message) {
+            auto event = message.Deserialize<WireDataMessageEvent>();
+            received.push_back(ToStdVector(event.data.AsSpan()));
+            if (isRetaining)
+            {
+                kept.push_back(event.data);
+            }
+        };
+
+        std::vector<std::vector<uint8_t>> expected;
+        std::vector<uint8_t> bytes;
+        for (int i = 0; i < 40; ++i)
+        {
+            const auto size = pick({0, 1, 100, 4000, 4030, 4096, 5000, 9000, 9000, 9000, 9000, 20'000});
+            const auto event = MakeEvent(size, static_cast<uint8_t>(i));
+            expected.push_back(ToStdVector(event.data.AsSpan()));
+            const auto message = Reference(event, 42);
+            bytes.insert(bytes.end(), message.begin(), message.end());
+        }
+        std::deque<size_t> chunks;
+        for (int i = 0; i < 100; ++i)
+        {
+            chunks.push_back(pick({1, 2, 3, 5, 500, 4096, 9000, 9100, 50'000, 50'000, 50'000}));
+        }
+        peer.Feed(bytes, chunks);
+
+        ASSERT_EQ(received, expected);
+        for (size_t i = 0; i < kept.size(); ++i)
+        {
+            ASSERT_EQ(ToStdVector(kept[i].AsSpan()), expected[i]) << i;
+        }
+    }
+}
+
+TEST_P(Test_VAsioPeerReceive, repeated_large_messages_take_one_read_each)
+{
+    PeerUnderTest peer{GetParam()};
+    peer.Peer().StartAsyncRead();
+    size_t received{0};
+    peer.Listener().onData = [&](SerializedMessage&) { ++received; };
+    const auto message = Reference(MakeEvent(65536, 1), 42);
+
+    peer.Feed(message);
+    for (size_t i = 0; i < 5; ++i)
+    {
+        const auto readsBefore = peer.ReadCount();
+        peer.Feed(message);
+        EXPECT_EQ(peer.ReadCount(), readsBefore + 1);
+    }
+    EXPECT_EQ(received, 6u);
+}
+
+TEST_P(Test_VAsioPeerReceive, small_messages_after_a_large_one_stop_reading_ahead)
+{
+    PeerUnderTest peer{GetParam()};
+    peer.Peer().StartAsyncRead();
+    const auto small = Reference(MakeEvent(10, 1), 42);
+
+    const auto initialSize = peer.OfferedReadSize();
+    peer.Feed(Reference(MakeEvent(65536, 1), 42));
+    EXPECT_GT(peer.OfferedReadSize(), 65536u);
+    for (size_t i = 0; i < 100; ++i)
+    {
+        peer.Feed(small);
+    }
+    EXPECT_EQ(peer.OfferedReadSize(), initialSize);
 }
 
 TEST_P(Test_VAsioPeerReceive, byte_by_byte_delivery)

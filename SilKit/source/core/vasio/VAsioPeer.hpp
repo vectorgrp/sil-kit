@@ -123,7 +123,14 @@ private:
     void WriteSomeAsync();
     void ReadSomeAsync();
     void DispatchBuffer();
-    void DispatchBlob(std::shared_ptr<std::vector<uint8_t>> blob, size_t size);
+    void DispatchBlob(SilKit::Util::SharedSpan<uint8_t> blob);
+    void DispatchReadAhead(size_t bytesTransferred);
+    //! \brief Memory for a message that does not fit the ring buffer.
+    auto AcquireLargeBlob(size_t size) -> std::shared_ptr<std::vector<uint8_t>>;
+    //! \brief Keep the memory for the next large message, unless its payload has been retained.
+    void ReleaseLargeBlob(std::shared_ptr<std::vector<uint8_t>> blob);
+    void WriteToRingBuffer(SilKit::Util::Span<const uint8_t> bytes);
+    auto CheckMessageSize(size_t size) -> bool;
     void EnqueueSendItem(SendItem item);
     void DispatchSendItem(SendItem item, MessageAggregationKind aggregationKind);
     void BuildCurrentSendingBuffers();
@@ -160,6 +167,15 @@ private:
     // A message that does not fit the ring buffer is read directly into its blob. Null if there is none.
     std::shared_ptr<std::vector<uint8_t>> _directBlob;
     size_t _directBlobFilled{0};
+
+    // While a peer sends large messages, an idle peer reads directly into a blob with the size of the last one of them.
+    // Otherwise the first read would get no more than what fits the ring buffer, and each message would take two reads.
+    static constexpr size_t MaxReadAheadSize{2 * 1024 * 1024};
+    static constexpr size_t MaxReadsWithoutLargeMessage{64};
+    std::shared_ptr<std::vector<uint8_t>> _readAheadBlob; //!< used by the pending read, null if it does not read ahead
+    std::shared_ptr<std::vector<uint8_t>> _largeBlob; //!< reused, see ReleaseLargeBlob
+    size_t _readAheadSize{0}; //!< 0 if no large message is expected
+    size_t _readsWithoutLargeMessage{0};
 
     // sending
     mutable std::mutex _sendingQueueMutex;
