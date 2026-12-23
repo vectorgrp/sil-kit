@@ -14,8 +14,13 @@
 
 #if defined(_WIN32)
 #define SILKIT_SHM_WINDOWS 1
+#define SILKIT_SHM_POSIX 0
 #elif (defined(__linux__) && !defined(__ANDROID__)) || defined(__APPLE__)
+#define SILKIT_SHM_WINDOWS 0
 #define SILKIT_SHM_POSIX 1
+#else
+#define SILKIT_SHM_WINDOWS 0
+#define SILKIT_SHM_POSIX 0
 #endif
 
 #if SILKIT_SHM_WINDOWS

@@ -459,15 +459,34 @@ void VAsioPeer::DispatchBuffer()
     }
 }
 
+//! The doorbell is the most frequent control message and always the same, so it is serialized only once.
+static auto GetDoorbellMessage() -> const std::vector<uint8_t>&
+{
+    static const auto message = [] {
+        SharedMemoryControl control;
+        control.kind = SharedMemoryControlKind::Doorbell;
+        return SerializedMessage{control}.ReleaseStorage();
+    }();
+    return message;
+}
+
 void VAsioPeer::DispatchBlob(std::shared_ptr<std::vector<uint8_t>> blob, size_t size)
 {
+    const auto& doorbell = GetDoorbellMessage();
+    const auto isDoorbell =
+        size == doorbell.size() && std::memcmp(blob->data(), doorbell.data(), doorbell.size()) == 0;
+
     SerializedMessage message{SilKit::Util::SharedSpan<uint8_t>{std::move(blob)}.Subspan(0, size)};
     message.SetProtocolVersion(GetProtocolVersion());
 
     _peerMetrics->RxBytes(message.GetStorageSize());
     _peerMetrics->RxPacket();
 
-    if (message.GetMessageKind() == VAsioMsgKind::SilKitSharedMemoryControl)
+    if (isDoorbell && _sharedMemory != nullptr)
+    {
+        UseSharedMemory([this] { HandleDoorbell(); });
+    }
+    else if (message.GetMessageKind() == VAsioMsgKind::SilKitSharedMemoryControl)
     {
         HandleSharedMemoryControl(message.Deserialize<SharedMemoryControl>());
     }
@@ -692,18 +711,29 @@ void VAsioPeer::HandleSharedMemoryControl(const SharedMemoryControl& control)
             SwitchReceivingToSharedMemory();
             return;
         case SharedMemoryControlKind::Doorbell:
-            // NB: may arrive before the other side has switched, if it was sent because of messages from this side
-            if (_sendsThroughSharedMemory)
-            {
-                SendThroughSharedMemory();
-            }
-            ReceiveFromSharedMemory();
+            HandleDoorbell();
             return;
         case SharedMemoryControlKind::Invalid:
             break;
         }
         throw VSilKit::ShmProtocolError{"unexpected control message"};
     });
+}
+
+void VAsioPeer::HandleDoorbell()
+{
+    // NB: may arrive before the other side has switched, if it was sent because of messages from this side
+    if (_sendsThroughSharedMemory && HasMessagesForSharedMemory())
+    {
+        SendThroughSharedMemory();
+    }
+    ReceiveFromSharedMemory();
+}
+
+auto VAsioPeer::HasMessagesForSharedMemory() -> bool
+{
+    std::unique_lock<std::mutex> lock{_sendingQueueMutex};
+    return !_sharedMemorySendingQueue.empty();
 }
 
 void VAsioPeer::AcceptSharedMemory(const SharedMemoryControl& offer)
@@ -827,6 +857,9 @@ void VAsioPeer::SendThroughSharedMemory()
                 QueueForSocket(std::move(*item));
             }
 
+            ++_messagesSinceDoorbell;
+            _hasSentSinceLastReceive = true;
+
             std::unique_lock<std::mutex> lock{_sendingQueueMutex};
             _sharedMemorySendingQueue.pop_front();
         }
@@ -840,6 +873,12 @@ void VAsioPeer::ScheduleDoorbell()
     //     to the socket takes longer than sending many messages through shared memory.
     if (!_doorbellIsScheduled && _sharedMemory->NeedsDoorbell())
     {
+        if (_lastDoorbellWasForOneMessage && _messagesSinceDoorbell <= 1)
+        {
+            // The participants take turns in sending single messages, so there is nothing to wait for.
+            RingDoorbell();
+            return;
+        }
         _doorbellIsScheduled = true;
         Post(&VAsioPeer::RingDoorbell);
     }
@@ -850,7 +889,12 @@ void VAsioPeer::RingDoorbell()
     _doorbellIsScheduled = false;
     if (!_isShuttingDown && _sharedMemory->ConsumeNeedsDoorbell())
     {
-        SendSharedMemoryControl(SharedMemoryControlKind::Doorbell);
+        _lastDoorbellWasForOneMessage = _messagesSinceDoorbell <= 1;
+        _messagesSinceDoorbell = 0;
+
+        SendItem item;
+        item.SetMetadata(SilKit::Util::ToSpan(GetDoorbellMessage()));
+        QueueForSocket(std::move(item));
     }
 }
 
@@ -930,8 +974,10 @@ void VAsioPeer::ReceiveFromSharedMemory()
             if (count > 0)
             {
                 _lastReceivedFromSharedMemory = now;
+                _bothSidesSend = _hasSentSinceLastReceive;
+                _hasSentSinceLastReceive = false;
             }
-            if (now - _lastReceivedFromSharedMemory < _sharedMemoryOptions.spinDuration)
+            if (_bothSidesSend && now - _lastReceivedFromSharedMemory < _sharedMemoryOptions.spinDuration)
             {
                 ScheduleReceiveFromSharedMemory();
                 return;

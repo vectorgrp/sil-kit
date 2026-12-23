@@ -179,6 +179,8 @@ private: // Shared memory
     //! Call a member function later on the io thread, unless the peer is destroyed until then.
     void Post(void (VAsioPeer::*function)());
     void RingDoorbell();
+    void HandleDoorbell();
+    auto HasMessagesForSharedMemory() -> bool;
     void ReceiveScheduledFromSharedMemory();
 
 private: // IRawByteStreamListener
@@ -246,6 +248,11 @@ private:
     bool _waitsForMessageFromSocket{false};
     bool _receiveIsScheduled{false};
     bool _doorbellIsScheduled{false};
+    // Busy-waiting is only worth its CPU time if both sides send, not for the receiver of a stream.
+    bool _hasSentSinceLastReceive{false};
+    bool _bothSidesSend{false};
+    bool _lastDoorbellWasForOneMessage{false};
+    size_t _messagesSinceDoorbell{0};
     std::chrono::steady_clock::time_point _lastReceivedFromSharedMemory{};
     //! Expires with the peer.
     std::shared_ptr<VAsioPeer*> _self{std::make_shared<VAsioPeer*>(this)};

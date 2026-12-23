@@ -154,6 +154,7 @@ Applications do not have to be changed.
    * - SpinMicroseconds
      - How long, in microseconds, a participant actively waits for the next message before it sleeps.
        This reduces the latency considerably, but occupies a CPU core of each participant while it waits.
+       It only does so while messages are exchanged in both directions, not to receive a stream of messages.
        Use it only if there are more cores than participants. The default is ``0``, i.e., it sleeps at once.
 
 .. admonition:: Note
