@@ -4,7 +4,9 @@
 
 #include "core/vasio/VAsioPeer.hpp"
 
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstring>
 #include <iomanip>
 #include <sstream>
@@ -379,6 +381,11 @@ void VAsioPeer::ReadSomeAsync()
         _currentReceivingBuffers.emplace_back(_directBlob->data() + _directBlobFilled,
                                               _currentMsgSize - _directBlobFilled);
     }
+    else if (_readAheadSize != 0 && _currentMsgSize == 0 && _msgBuffer.Size() == 0)
+    {
+        _readAheadBlob = AcquireLargeBlob(_readAheadSize);
+        _currentReceivingBuffers.emplace_back(_readAheadBlob->data(), _readAheadSize);
+    }
     // NB: also behind a direct blob, so that the start of the following messages needs no extra read.
     _msgBuffer.GetWritingBuffers(_currentReceivingBuffers);
 
@@ -416,12 +423,8 @@ void VAsioPeer::DispatchBuffer()
         }
 
         // validate the received size
-        if (_currentMsgSize == 0 || _currentMsgSize > 1024 * 1024 * 1024)
+        if (!CheckMessageSize(_currentMsgSize))
         {
-            _logger->MakeMessage(Services::Logging::Level::Error, TopicOf(*this))
-                .SetMessage("Received invalid Message Size: {}", _currentMsgSize.load())
-                .Dispatch();
-            Shutdown();
             break;
         }
 
@@ -431,7 +434,7 @@ void VAsioPeer::DispatchBuffer()
             if (_msgBuffer.Capacity() < _currentMsgSize)
             {
                 // Continue in the blob of the message, which saves copying the rest of it out of the ring buffer.
-                _directBlob = _receiveBlobPool->Acquire(_currentMsgSize);
+                _directBlob = AcquireLargeBlob(_currentMsgSize);
                 _directBlobFilled = _msgBuffer.Size();
                 if (!_msgBuffer.Read(SilKit::Util::Span<uint8_t>{_directBlob->data(), _directBlobFilled}))
                 {
@@ -454,9 +457,162 @@ void VAsioPeer::DispatchBuffer()
             {
                 throw SilKitError("Reading data from ring buffer failed.");
             }
-            DispatchBlob(std::move(currentMsg), blobSize);
+            DispatchBlob(SilKit::Util::SharedSpan<uint8_t>{std::move(currentMsg)}.Subspan(0, blobSize));
         }
     }
+}
+
+auto VAsioPeer::CheckMessageSize(size_t size) -> bool
+{
+    if (size != 0 && size <= 1024 * 1024 * 1024)
+    {
+        return true;
+    }
+    _logger->MakeMessage(Services::Logging::Level::Error, TopicOf(*this))
+        .SetMessage("Received invalid Message Size: {}", size)
+        .Dispatch();
+    Shutdown();
+    return false;
+}
+
+auto VAsioPeer::AcquireLargeBlob(size_t size) -> std::shared_ptr<std::vector<uint8_t>>
+{
+    if (_largeBlob != nullptr && _largeBlob->size() >= size)
+    {
+        return std::move(_largeBlob);
+    }
+    return std::make_shared<std::vector<uint8_t>>(size);
+}
+
+void VAsioPeer::ReleaseLargeBlob(std::shared_ptr<std::vector<uint8_t>> blob)
+{
+    if (_receiveBlobPool->IsEnabled() && blob.use_count() == 1 && blob->size() <= MaxReadAheadSize)
+    {
+        // NB: same reason as in ReceiveBlobPool::Acquire
+        std::atomic_thread_fence(std::memory_order_acquire);
+        _largeBlob = std::move(blob);
+    }
+}
+
+void VAsioPeer::WriteToRingBuffer(SilKit::Util::Span<const uint8_t> bytes)
+{
+    if (_msgBuffer.Capacity() < _msgBuffer.Size() + bytes.size())
+    {
+        _msgBuffer.Reserve(_msgBuffer.Size() + bytes.size());
+    }
+
+    _currentReceivingBuffers.clear();
+    _msgBuffer.GetWritingBuffers(_currentReceivingBuffers);
+    auto remaining = bytes;
+    for (const auto& buffer : _currentReceivingBuffers)
+    {
+        const auto count = (std::min)(remaining.size(), buffer.GetSize());
+        std::copy_n(remaining.begin(), count, static_cast<uint8_t*>(buffer.GetData()));
+        remaining = {remaining.data() + count, remaining.size() - count};
+    }
+    _msgBuffer.AdvanceWPos(bytes.size());
+}
+
+void VAsioPeer::DispatchReadAhead(size_t bytesTransferred)
+{
+    auto blob = std::move(_readAheadBlob);
+    const auto filled = (std::min)(bytesTransferred, _readAheadSize);
+    _msgBuffer.AdvanceWPos(bytesTransferred - filled);
+
+    if (++_readsWithoutLargeMessage > MaxReadsWithoutLargeMessage)
+    {
+        // The peer sends small messages only, do not keep the memory for large ones.
+        _readAheadSize = 0;
+    }
+
+    size_t position{0};
+    uint32_t size{0};
+    while (filled - position >= sizeof(size))
+    {
+        std::memcpy(&size, blob->data() + position, sizeof(size));
+        if (!CheckMessageSize(size))
+        {
+            return;
+        }
+        if (size > filled - position)
+        {
+            break;
+        }
+
+        if (size > _msgBuffer.Capacity())
+        {
+            _readsWithoutLargeMessage = 0;
+            DispatchBlob(SilKit::Util::SharedSpan<uint8_t>{blob}.Subspan(position, size));
+        }
+        else
+        {
+            // NB: copied, because a retained payload would keep the memory of the large blob
+            auto smallBlob = _receiveBlobPool->Acquire(size);
+            std::copy_n(blob->data() + position, size, smallBlob->data());
+            DispatchBlob(SilKit::Util::SharedSpan<uint8_t>{std::move(smallBlob)}.Subspan(0, size));
+        }
+        if (_isShuttingDown)
+        {
+            return;
+        }
+        position += size;
+    }
+
+    const auto remaining = filled - position;
+    if (remaining > 0)
+    {
+        const auto isSizeKnown = remaining >= sizeof(size);
+        if (isSizeKnown && size > _msgBuffer.Capacity() && bytesTransferred == filled)
+        {
+            // the start of a large message, which is completed like any other
+            _currentMsgSize = size;
+            _directBlobFilled = remaining;
+            if (position == 0 && size <= blob->size())
+            {
+                _directBlob = std::move(blob);
+            }
+            else
+            {
+                _directBlob = AcquireLargeBlob(size);
+                std::copy_n(blob->data() + position, remaining, _directBlob->data());
+                ReleaseLargeBlob(std::move(blob));
+            }
+            ReadSomeAsync();
+            return;
+        }
+
+        // The ring buffer continues where the blob ends, so the remaining bytes must get in front of its content.
+        std::vector<uint8_t> bytes(remaining + _msgBuffer.Size());
+        std::copy_n(blob->data() + position, remaining, bytes.data());
+        if (_msgBuffer.Size() > 0
+            && !_msgBuffer.Read(SilKit::Util::Span<uint8_t>{bytes.data() + remaining, bytes.size() - remaining}))
+        {
+            throw SilKitError("Reading data from ring buffer failed.");
+        }
+        SilKit::Util::Span<const uint8_t> rest{bytes};
+
+        if (isSizeKnown && size > _msgBuffer.Capacity() && size <= rest.size())
+        {
+            auto message = std::make_shared<std::vector<uint8_t>>(rest.begin(), rest.begin() + size);
+            _readsWithoutLargeMessage = 0;
+            DispatchBlob(SilKit::Util::SharedSpan<uint8_t>{std::move(message)});
+            rest = {rest.data() + size, rest.size() - size};
+        }
+        else if (isSizeKnown && size > _msgBuffer.Capacity())
+        {
+            _currentMsgSize = size;
+            _directBlob = AcquireLargeBlob(size);
+            _directBlobFilled = rest.size();
+            std::copy(rest.begin(), rest.end(), _directBlob->begin());
+            ReleaseLargeBlob(std::move(blob));
+            ReadSomeAsync();
+            return;
+        }
+        WriteToRingBuffer(rest);
+    }
+
+    ReleaseLargeBlob(std::move(blob));
+    DispatchBuffer();
 }
 
 //! The doorbell is the most frequent control message and always the same, so it is serialized only once.
@@ -470,13 +626,13 @@ static auto GetDoorbellMessage() -> const std::vector<uint8_t>&
     return message;
 }
 
-void VAsioPeer::DispatchBlob(std::shared_ptr<std::vector<uint8_t>> blob, size_t size)
+void VAsioPeer::DispatchBlob(SilKit::Util::SharedSpan<uint8_t> blob)
 {
     const auto& doorbell = GetDoorbellMessage();
-    const auto isDoorbell =
-        size == doorbell.size() && std::memcmp(blob->data(), doorbell.data(), doorbell.size()) == 0;
+    const auto isDoorbell = blob.size() == doorbell.size()
+                            && std::memcmp(blob.AsSpan().data(), doorbell.data(), doorbell.size()) == 0;
 
-    SerializedMessage message{SilKit::Util::SharedSpan<uint8_t>{std::move(blob)}.Subspan(0, size)};
+    SerializedMessage message{std::move(blob)};
     message.SetProtocolVersion(GetProtocolVersion());
 
     _peerMetrics->RxBytes(message.GetStorageSize());
@@ -511,6 +667,12 @@ void VAsioPeer::OnAsyncReadSomeDone(IRawByteStream& stream, size_t bytesTransfer
     SILKIT_UNUSED_ARG(stream);
     SILKIT_TRACE_METHOD_(_logger, "({}, {})", static_cast<const void*>(&stream), bytesTransferred);
 
+    if (_readAheadBlob != nullptr)
+    {
+        DispatchReadAhead(bytesTransferred);
+        return;
+    }
+
     if (_directBlob != nullptr)
     {
         const auto direct = (std::min)(bytesTransferred, _currentMsgSize - _directBlobFilled);
@@ -523,8 +685,13 @@ void VAsioPeer::OnAsyncReadSomeDone(IRawByteStream& stream, size_t bytesTransfer
             return;
         }
 
-        // NB: moved, so that the blob returns to the pool once the message has been handled.
-        DispatchBlob(std::move(_directBlob), _directBlobFilled);
+        _readAheadSize = _directBlobFilled <= MaxReadAheadSize ? _directBlobFilled : 0;
+        _readsWithoutLargeMessage = 0;
+
+        // NB: moved, because the handling of the message may shut down this peer
+        auto blob = std::move(_directBlob);
+        DispatchBlob(SilKit::Util::SharedSpan<uint8_t>{blob}.Subspan(0, _directBlobFilled));
+        ReleaseLargeBlob(std::move(blob));
     }
     else
     {

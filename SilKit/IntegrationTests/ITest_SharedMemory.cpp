@@ -16,6 +16,8 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#elif defined(__APPLE__)
+#include <mach/mach.h>
 #else
 #include <fstream>
 #include <sstream>
@@ -71,6 +73,17 @@ auto IsInSharedMemory(const uint8_t* bytes) -> bool
 #ifdef _WIN32
     MEMORY_BASIC_INFORMATION information{};
     return VirtualQuery(bytes, &information, sizeof(information)) != 0 && information.Type == MEM_MAPPED;
+#elif defined(__APPLE__)
+    auto address = reinterpret_cast<vm_address_t>(bytes);
+    vm_size_t size{0};
+    vm_region_basic_info_data_64_t information{};
+    mach_msg_type_number_t count{VM_REGION_BASIC_INFO_COUNT_64};
+    mach_port_t object{MACH_PORT_NULL};
+    const auto result = vm_region_64(mach_task_self(), &address, &size, VM_REGION_BASIC_INFO_64,
+                                     reinterpret_cast<vm_region_info_t>(&information), &count, &object);
+    // NB: finds the next region if there is none at this address
+    return result == KERN_SUCCESS && address <= reinterpret_cast<vm_address_t>(bytes)
+           && information.inheritance == VM_INHERIT_SHARE;
 #else
     std::ifstream maps{"/proc/self/maps"};
     const auto address = reinterpret_cast<uintptr_t>(bytes);

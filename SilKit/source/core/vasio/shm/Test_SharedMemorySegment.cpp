@@ -126,7 +126,7 @@ TEST_F(Test_SharedMemorySegment, assignment_releases_the_old_segment)
 TEST_F(Test_SharedMemorySegment, impossible_size_fails)
 {
     EXPECT_THROW(SharedMemorySegment::Create(0), SilKit::SilKitError);
-    EXPECT_THROW(SharedMemorySegment::Create(SIZE_MAX / 4), SilKit::SilKitError);
+    EXPECT_THROW(SharedMemorySegment::Create(SIZE_MAX - 0xffff), SilKit::SilKitError);
 }
 
 #if defined(__linux__)
