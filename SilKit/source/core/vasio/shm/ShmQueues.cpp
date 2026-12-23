@@ -5,6 +5,7 @@
 #include "core/vasio/shm/ShmQueues.hpp"
 
 #include <cstring>
+#include <utility>
 
 #include "util/Assert.hpp"
 
@@ -100,17 +101,20 @@ auto ShmRingWriter::TryWrite(uint32_t kind, std::initializer_list<SilKit::Util::
 
     _head += recordSize;
     _control->head.value.store(_head, std::memory_order_release);
+    _hasNews = true;
     return true;
 }
 
 auto ShmRingWriter::ConsumeReaderSleeps() -> bool
 {
-    return ConsumeFlag(_control->readerSleeps);
+    return std::exchange(_hasNews, false) && ConsumeFlag(_control->readerSleeps);
 }
 
-auto ShmRingWriter::ReaderSleeps() const -> bool
+auto ShmRingWriter::ReaderSleeps() -> bool
 {
-    return IsFlagSet(_control->readerSleeps);
+    // NB: a reader that is awake now sees the news before it sleeps
+    _hasNews = _hasNews && IsFlagSet(_control->readerSleeps);
+    return _hasNews;
 }
 
 auto ShmRingWriter::HasSpaceFor(uint32_t size) -> bool
@@ -223,18 +227,20 @@ auto ShmRingReader::PrepareToSleep() -> bool
 
 auto ShmRingReader::ConsumeWriterSleeps() -> bool
 {
-    return ConsumeFlag(_control->writerSleeps);
+    return std::exchange(_hasNews, false) && ConsumeFlag(_control->writerSleeps);
 }
 
-auto ShmRingReader::WriterSleeps() const -> bool
+auto ShmRingReader::WriterSleeps() -> bool
 {
-    return IsFlagSet(_control->writerSleeps);
+    _hasNews = _hasNews && IsFlagSet(_control->writerSleeps);
+    return _hasNews;
 }
 
 void ShmRingReader::Advance(uint32_t size)
 {
     _tail += size;
     _control->tail.value.store(_tail, std::memory_order_release);
+    _hasNews = true;
 }
 
 

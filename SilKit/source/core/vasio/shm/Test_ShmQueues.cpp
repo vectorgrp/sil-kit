@@ -164,6 +164,27 @@ TEST(Test_ShmQueues, reader_is_woken_up_only_if_it_sleeps)
     EXPECT_FALSE(ring.writer.ConsumeReaderSleeps()) << "one doorbell is enough";
 }
 
+TEST(Test_ShmQueues, nobody_is_woken_up_without_news)
+{
+    Ring ring{256};
+
+    EXPECT_TRUE(ring.reader.PrepareToSleep());
+    EXPECT_FALSE(ring.writer.ReaderSleeps());
+    EXPECT_FALSE(ring.writer.ConsumeReaderSleeps());
+
+    ASSERT_TRUE(ring.Write(1, MakeBytes(100, 0)));
+    EXPECT_TRUE(ring.writer.ReaderSleeps());
+    EXPECT_TRUE(ring.writer.ConsumeReaderSleeps());
+
+    ASSERT_TRUE(ring.Write(2, MakeBytes(100, 0)));
+    ASSERT_FALSE(ring.Write(3, MakeBytes(100, 0)));
+    EXPECT_FALSE(ring.reader.WriterSleeps());
+    EXPECT_FALSE(ring.reader.ConsumeWriterSleeps());
+    ring.Read(1);
+    EXPECT_TRUE(ring.reader.WriterSleeps());
+    EXPECT_TRUE(ring.reader.ConsumeWriterSleeps());
+}
+
 TEST(Test_ShmQueues, writer_is_woken_up_only_if_it_waits_for_space)
 {
     Ring ring{256};

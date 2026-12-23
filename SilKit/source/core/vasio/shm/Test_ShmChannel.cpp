@@ -323,6 +323,22 @@ TEST_F(Test_ShmChannel, sleeping_receiver_needs_a_doorbell)
     EXPECT_FALSE(a.channel->ConsumeNeedsDoorbell());
 }
 
+TEST_F(Test_ShmChannel, idle_sides_do_not_wake_up_each_other)
+{
+    ASSERT_TRUE(a.channel->PrepareToSleep());
+    ASSERT_TRUE(b.channel->PrepareToSleep());
+
+    EXPECT_FALSE(a.channel->NeedsDoorbell());
+    EXPECT_FALSE(b.channel->NeedsDoorbell());
+
+    // A receiver that was woken up and has nothing to say must not answer with a doorbell.
+    ASSERT_EQ(a.Send({1}), SendResult::Sent);
+    EXPECT_TRUE(a.channel->NeedsDoorbell());
+    EXPECT_TRUE(a.channel->ConsumeNeedsDoorbell());
+    ASSERT_TRUE(b.Receive().has_value());
+    EXPECT_FALSE(b.channel->NeedsDoorbell());
+}
+
 TEST_F(Test_ShmChannel, invalid_offers_are_rejected)
 {
     auto offer = a.channel->GetOffer();

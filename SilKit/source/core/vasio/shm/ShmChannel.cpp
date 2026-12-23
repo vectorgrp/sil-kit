@@ -300,7 +300,7 @@ auto ShmChannel::ConsumeNeedsDoorbell() -> bool
     return readerSleeps || writerSleeps;
 }
 
-auto ShmChannel::NeedsDoorbell() const -> bool
+auto ShmChannel::NeedsDoorbell() -> bool
 {
     return _writer.ReaderSleeps() || _reader.WriterSleeps();
 }

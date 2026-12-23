@@ -105,7 +105,7 @@ public: // sending
      */
     auto ConsumeNeedsDoorbell() -> bool;
     //! \brief Like ConsumeNeedsDoorbell, but the doorbell is still needed.
-    auto NeedsDoorbell() const -> bool;
+    auto NeedsDoorbell() -> bool;
 
     void ReleaseReturnedPayloads() override;
 

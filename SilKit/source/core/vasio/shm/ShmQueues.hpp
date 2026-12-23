@@ -85,7 +85,8 @@ constexpr auto RecordSize(uint32_t bodySize) -> uint32_t
 /*! \brief Writes records to a message ring. To be used by one thread at a time.
  *
  * The other process is notified with a doorbell, that is by other means than the ring, but only if it sleeps. Ask
- * ConsumeReaderSleeps after having written all available records.
+ * ConsumeReaderSleeps after having written all available records. Without new records there is no doorbell, otherwise two
+ * idle processes would wake up each other forever.
  */
 class ShmRingWriter
 {
@@ -108,7 +109,7 @@ public:
     //! \brief True if the reader has to be woken up. Then it is up to the caller to do that.
     auto ConsumeReaderSleeps() -> bool;
     //! \brief Like ConsumeReaderSleeps, but the reader still has to be woken up.
-    auto ReaderSleeps() const -> bool;
+    auto ReaderSleeps() -> bool;
 
 private:
     auto HasSpaceFor(uint32_t size) -> bool;
@@ -119,6 +120,7 @@ private:
     uint32_t _capacity;
     uint32_t _head{0};
     uint32_t _knownTail{0};
+    bool _hasNews{false}; //!< records the reader may not know about
 };
 
 //! \brief Reads records from a message ring. To be used by one thread at a time.
@@ -142,7 +144,7 @@ public:
     //! \brief True if the writer waits for space, and has to be woken up. Then it is up to the caller to do that.
     auto ConsumeWriterSleeps() -> bool;
     //! \brief Like ConsumeWriterSleeps, but the writer still has to be woken up.
-    auto WriterSleeps() const -> bool;
+    auto WriterSleeps() -> bool;
 
 private:
     void Advance(uint32_t size);
@@ -153,6 +155,7 @@ private:
     uint32_t _tail{0};
     uint32_t _knownHead{0};
     std::optional<ShmRecordInfo> _current;
+    bool _hasNews{false}; //!< space the writer may not know about
 };
 
 
