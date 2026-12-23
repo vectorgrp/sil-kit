@@ -65,6 +65,8 @@ add_library(O_SilKit_Core_VAsio OBJECT
 
     shm/SharedMemorySegment.hpp
     shm/SharedMemorySegment.cpp
+    shm/ShmChannel.hpp
+    shm/ShmChannel.cpp
     shm/ShmPayloadPool.hpp
     shm/ShmPayloadPool.cpp
     shm/ShmQueues.hpp
@@ -117,6 +119,7 @@ add_silkit_test_to_executable(SilKitUnitTests SOURCES io/Test_LocalSocketGuard.c
 add_silkit_test_to_executable(SilKitUnitTests SOURCES io/util/Test_TracingMacrosDetails.cpp LIBS S_SilKitImpl)
 
 add_silkit_test_to_executable(SilKitUnitTests SOURCES shm/Test_SharedMemorySegment.cpp LIBS S_SilKitImpl)
+add_silkit_test_to_executable(SilKitUnitTests SOURCES shm/Test_ShmChannel.cpp LIBS S_SilKitImpl)
 add_silkit_test_to_executable(SilKitUnitTests SOURCES shm/Test_ShmPayloadPool.cpp LIBS S_SilKitImpl)
 add_silkit_test_to_executable(SilKitUnitTests SOURCES shm/Test_ShmQueues.cpp LIBS S_SilKitImpl)
 

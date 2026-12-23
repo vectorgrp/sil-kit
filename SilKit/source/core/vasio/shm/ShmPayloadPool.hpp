@@ -14,6 +14,7 @@
 #include "silkit/util/Span.hpp"
 
 #include "core/internal/IPayloadAllocator.hpp"
+#include "core/internal/MessageBuffer.hpp"
 
 namespace VSilKit {
 
@@ -54,13 +55,22 @@ public:
     explicit ShmPayloadPool(size_t maximumSize);
     ~ShmPayloadPool() override;
 
+    //! Smaller payloads are allocated on the heap. They are copied into the message anyway.
+    static constexpr size_t MinimumSharedSize{SilKit::Core::OutOfLinePayloadThreshold};
+
     auto Allocate(size_t size) -> PayloadBuffer override;
+
+    //! \brief Allocate shared memory for a payload of any size, or return nothing if there is none left.
+    auto TryAllocate(size_t size) -> std::optional<PayloadBuffer>;
 
     //! \brief Tell where in shared memory the bytes are. Nothing is returned for memory that is not from this pool.
     auto Locate(SilKit::Util::Span<const uint8_t> bytes) const -> std::optional<ShmPayloadLocation>;
 
     //! \brief The segments that are currently used for new payloads.
     auto Segments() const -> std::vector<ShmSegmentInfo>;
+
+    //! \brief Changes whenever Segments changes.
+    auto Version() const -> uint64_t;
 
     /*! \brief Never use the segment for a new payload again.
      *
@@ -80,8 +90,6 @@ public:
 private:
     struct Segment;
     struct State;
-
-    auto TryAllocate(size_t size) -> std::optional<PayloadBuffer>;
 
     std::shared_ptr<State> _state;
     HeapPayloadAllocator _heap;

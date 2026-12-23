@@ -98,6 +98,8 @@ struct ShmPayloadPool::State
     //! Includes segments that are being created. Outlives the state, for segments that do.
     std::shared_ptr<std::atomic<size_t>> mappedSize{std::make_shared<std::atomic<size_t>>(0)};
     std::atomic<uint64_t> heapFallbackCount{0};
+    //! Starts at one, so that zero can stand for never having looked.
+    std::atomic<uint64_t> version{1};
 
     static auto TryUseFreeChunk(const std::shared_ptr<State>& self, size_t chunkSize,
                                 size_t size) -> std::optional<PayloadBuffer>;
@@ -196,6 +198,7 @@ auto ShmPayloadPool::State::CreateSegment(size_t chunkSize) -> bool
                 unusedSize += it->second->memory.Size();
                 unusedSegments.push_back(std::move(it->second));
                 it = segments.erase(it);
+                ++version;
             }
             else
             {
@@ -224,6 +227,7 @@ auto ShmPayloadPool::State::CreateSegment(size_t chunkSize) -> bool
 
         std::lock_guard<std::mutex> lock{mutex};
         segments.emplace(id, std::move(segment));
+        ++version;
         return true;
     }
     catch (const SilKit::SilKitError&)
@@ -253,6 +257,10 @@ ShmPayloadPool::~ShmPayloadPool()
 
 auto ShmPayloadPool::Allocate(size_t size) -> PayloadBuffer
 {
+    if (size < MinimumSharedSize)
+    {
+        return _heap.Allocate(size);
+    }
     if (auto buffer = TryAllocate(size))
     {
         return std::move(*buffer);
@@ -317,6 +325,11 @@ auto ShmPayloadPool::Segments() const -> std::vector<ShmSegmentInfo>
     return result;
 }
 
+auto ShmPayloadPool::Version() const -> uint64_t
+{
+    return _state->version;
+}
+
 void ShmPayloadPool::Retire(uint32_t segmentId)
 {
     std::shared_ptr<Segment> segment;
@@ -327,6 +340,7 @@ void ShmPayloadPool::Retire(uint32_t segmentId)
     {
         segment = std::move(it->second);
         _state->segments.erase(it);
+        ++_state->version;
     }
 }
 

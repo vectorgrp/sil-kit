@@ -75,7 +75,7 @@ TEST_F(Test_ShmPayloadPool, foreign_memory_has_no_location)
 {
     ShmPayloadPool pool{16 * MiB};
     ShmPayloadPool otherPool{16 * MiB};
-    const auto buffer = pool.Allocate(1);
+    const auto buffer = pool.Allocate(2000);
     const std::vector<uint8_t> heap(10);
 
     EXPECT_FALSE(pool.Locate(heap).has_value());
@@ -104,7 +104,7 @@ TEST_F(Test_ShmPayloadPool, payloads_do_not_overlap)
 {
     ShmPayloadPool pool{64 * MiB};
     std::vector<PayloadBuffer> buffers;
-    for (size_t size = 0; size < 200'000; size = size * 5 / 4 + 1)
+    for (size_t size = 1024; size < 200'000; size = size * 5 / 4 + 1)
     {
         for (int i = 0; i < 3; ++i)
         {
@@ -159,6 +159,16 @@ TEST_F(Test_ShmPayloadPool, pool_grows_up_to_its_limit_and_then_uses_the_heap)
     EXPECT_TRUE(IsShared(pool, pool.Allocate(MiB)));
 }
 
+TEST_F(Test_ShmPayloadPool, small_payload_is_on_the_heap)
+{
+    ShmPayloadPool pool{MiB};
+    const auto buffer = pool.Allocate(ShmPayloadPool::MinimumSharedSize - 1);
+
+    EXPECT_EQ(buffer.bytes.size(), ShmPayloadPool::MinimumSharedSize - 1);
+    EXPECT_FALSE(IsShared(pool, buffer));
+    EXPECT_EQ(pool.HeapFallbackCount(), 0u) << "this is intended";
+}
+
 TEST_F(Test_ShmPayloadPool, payload_larger_than_the_limit_is_on_the_heap)
 {
     ShmPayloadPool pool{MiB};
@@ -172,9 +182,9 @@ TEST_F(Test_ShmPayloadPool, payload_larger_than_the_limit_is_on_the_heap)
 TEST_F(Test_ShmPayloadPool, unused_segments_make_space_for_other_sizes)
 {
     ShmPayloadPool pool{4 * MiB};
-    EXPECT_TRUE(IsShared(pool, pool.Allocate(1000)));
+    EXPECT_TRUE(IsShared(pool, pool.Allocate(3000)));
     EXPECT_TRUE(IsShared(pool, pool.Allocate(2 * MiB)));
-    EXPECT_TRUE(IsShared(pool, pool.Allocate(1000)));
+    EXPECT_TRUE(IsShared(pool, pool.Allocate(3000)));
     EXPECT_LE(pool.MappedSize(), 4 * MiB);
 }
 
@@ -197,7 +207,9 @@ TEST_F(Test_ShmPayloadPool, retired_segment_is_not_reused)
     const auto location = pool.Locate(buffer.bytes);
     ASSERT_TRUE(location.has_value());
 
+    const auto version = pool.Version();
     pool.Retire(location->segmentId);
+    EXPECT_NE(pool.Version(), version);
     pool.Retire(location->segmentId);
 
     EXPECT_FALSE(IsShared(pool, buffer)) << "must not be sent as shared memory anymore";
@@ -258,7 +270,7 @@ TEST_F(Test_ShmPayloadPool, threads_never_share_a_payload)
                     ++errors;
                 }
                 buffer = {};
-                buffer = pool.Allocate(100 + (i % 5) * 1000);
+                buffer = pool.Allocate(1100 + (i % 5) * 1000);
                 std::memset(buffer.bytes.data(), id, buffer.bytes.size());
             }
         });
