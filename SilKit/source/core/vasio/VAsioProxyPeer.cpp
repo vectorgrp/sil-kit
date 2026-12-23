@@ -58,17 +58,20 @@ void VAsioProxyPeer::SendSilKitMsg(SerializedMessage buffer)
 
 void VAsioProxyPeer::SendSilKitMsg(const SharedSerializedMessage& msg, EndpointId remoteIdx)
 {
-    // NB: the ProxyMessage payload must be contiguous, so the shared body is copied.
+    // NB: the ProxyMessage payload must be contiguous, so the shared bytes are copied.
     std::vector<uint8_t> payload;
     payload.reserve(msg.TotalSize());
 
-    const auto header = msg.Header();
-    payload.insert(payload.end(), header.begin(), header.end());
-    SILKIT_ASSERT(msg.RemoteIndexOffset() + sizeof(EndpointId) <= payload.size());
-    std::memcpy(payload.data() + msg.RemoteIndexOffset(), &remoteIdx, sizeof(remoteIdx));
+    const auto metadata = msg.Metadata();
+    const auto shared = msg.Shared().AsSpan();
+    const auto sharedPos = metadata.begin() + msg.SharedPos();
+    payload.insert(payload.end(), metadata.begin(), sharedPos);
+    payload.insert(payload.end(), shared.begin(), shared.end());
+    payload.insert(payload.end(), sharedPos, metadata.end());
 
-    const auto body = msg.Body().AsSpan();
-    payload.insert(payload.end(), body.begin(), body.end());
+    // NB: the network header always precedes the shared bytes.
+    SILKIT_ASSERT(shared.empty() || msg.RemoteIndexOffset() + sizeof(EndpointId) <= msg.SharedPos());
+    std::memcpy(payload.data() + msg.RemoteIndexOffset(), &remoteIdx, sizeof(remoteIdx));
 
     ProxyMessage proxyMessage{};
     proxyMessage.source = _participantName;

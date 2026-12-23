@@ -16,32 +16,32 @@ namespace Core {
 /*! \brief A simulation message serialized once for delivery to any number of peers.
  *
  * Receivers differ only in the remote index of the network header, so each peer sends its own
- * patched copy of the header followed by the shared body. Relies on simulation message serdes
+ * patched copy of the metadata together with the shared bytes. Relies on simulation message serdes
  * being independent of the protocol version, see README-network-compatibility.md.
  */
 class SharedSerializedMessage
 {
 public:
+    //! Messages up to this size are not worth sharing, all of their bytes are metadata.
+    static constexpr size_t MaxUnsharedSize{128};
+
     template <typename MessageT>
     SharedSerializedMessage(const MessageT& message, EndpointAddress endpointAddress);
 
-    //! \brief The network header, carrying a placeholder remote index that the sender patches.
-    auto Header() const -> Util::Span<const uint8_t>;
-    //! \brief Everything after the network header, shared between all peers.
-    auto Body() const -> const Util::SharedSpan<uint8_t>&;
+    //! \brief The bytes each peer copies, carrying a placeholder remote index that the sender patches.
+    auto Metadata() const -> Util::Span<const uint8_t>;
+    //! \brief The bytes shared between all peers, which belong at SharedPos() of the metadata. May be empty.
+    auto Shared() const -> const Util::SharedSpan<uint8_t>&;
+    auto SharedPos() const -> size_t;
 
-    //! The whole serialized message, network header included.
-    auto Blob() const -> Util::Span<const uint8_t>;
-
-    auto HeaderSize() const -> size_t;
     auto RemoteIndexOffset() const -> size_t;
     auto TotalSize() const -> size_t;
     auto GetAggregationKind() const -> MessageAggregationKind;
 
 private:
-    Util::SharedSpan<uint8_t> _blob;
-    Util::SharedSpan<uint8_t> _body;
-    size_t _headerSize{0};
+    std::vector<uint8_t> _metadata;
+    Util::SharedSpan<uint8_t> _shared;
+    size_t _sharedPos{0};
     size_t _remoteIndexOffset{0};
     MessageAggregationKind _aggregationKind{MessageAggregationKind::Other};
 };
@@ -56,35 +56,40 @@ SharedSerializedMessage::SharedSerializedMessage(const MessageT& message, Endpoi
     // The remote index is patched per peer, so serialize with a placeholder.
     SerializedMessage serialized{message, endpointAddress, EndpointId{0}};
 
-    _headerSize = serialized.GetHeaderSize();
+    const auto headerSize = serialized.GetHeaderSize();
     _remoteIndexOffset = serialized.GetRemoteIndexOffset();
     _aggregationKind = serialized.GetAggregationKind();
 
-    auto blob = serialized.ReleaseStorage();
-    const auto blobSize = blob.size();
+    auto parts = serialized.ReleaseParts();
 
-    _blob = Util::SharedSpan<uint8_t>{std::move(blob)};
-    _body = _blob.Subspan(_headerSize, blobSize - _headerSize);
+    if (parts.payload.empty() && parts.metadata.size() > MaxUnsharedSize)
+    {
+        // without an out-of-line payload, share everything after the network header
+        _metadata.assign(parts.metadata.begin(), parts.metadata.begin() + static_cast<std::ptrdiff_t>(headerSize));
+        const auto bodySize = parts.metadata.size() - headerSize;
+        _shared = Util::SharedSpan<uint8_t>{std::move(parts.metadata)}.Subspan(headerSize, bodySize);
+        _sharedPos = headerSize;
+        return;
+    }
+
+    _metadata = std::move(parts.metadata);
+    _shared = std::move(parts.payload);
+    _sharedPos = parts.payloadPos;
 }
 
-inline auto SharedSerializedMessage::Header() const -> Util::Span<const uint8_t>
+inline auto SharedSerializedMessage::Metadata() const -> Util::Span<const uint8_t>
 {
-    return Util::Span<const uint8_t>{_blob.AsSpan().data(), _headerSize};
+    return Util::ToSpan(_metadata);
 }
 
-inline auto SharedSerializedMessage::Body() const -> const Util::SharedSpan<uint8_t>&
+inline auto SharedSerializedMessage::Shared() const -> const Util::SharedSpan<uint8_t>&
 {
-    return _body;
+    return _shared;
 }
 
-inline auto SharedSerializedMessage::Blob() const -> Util::Span<const uint8_t>
+inline auto SharedSerializedMessage::SharedPos() const -> size_t
 {
-    return _blob.AsSpan();
-}
-
-inline auto SharedSerializedMessage::HeaderSize() const -> size_t
-{
-    return _headerSize;
+    return _sharedPos;
 }
 
 inline auto SharedSerializedMessage::RemoteIndexOffset() const -> size_t
@@ -94,7 +99,7 @@ inline auto SharedSerializedMessage::RemoteIndexOffset() const -> size_t
 
 inline auto SharedSerializedMessage::TotalSize() const -> size_t
 {
-    return _blob.size();
+    return _metadata.size() + _shared.size();
 }
 
 inline auto SharedSerializedMessage::GetAggregationKind() const -> MessageAggregationKind

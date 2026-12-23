@@ -6,6 +6,7 @@
 
 #include <cstddef>
 
+#include "core/internal/MessageBuffer.hpp"
 #include "wire/can/WireCanMessages.hpp"
 #include "wire/ethernet/WireEthernetMessages.hpp"
 #include "wire/flexray/WireFlexrayMessages.hpp"
@@ -21,7 +22,7 @@ constexpr size_t SerializedSizeHintFixedOverhead{128};
 /*! \brief Capacity hint for the serialization buffer of a message.
  *
  * For payload carrying messages the hint must cover the payload, otherwise a field written after
- * it can trigger a reallocation that copies the payload.
+ * it can trigger a reallocation that copies the payload. Out-of-line payloads need no capacity.
  */
 template <typename MessageT>
 struct SerializedSizeHint
@@ -38,7 +39,8 @@ struct SerializedSizeHint
     { \
         static auto Of(const MessageType& message) -> size_t \
         { \
-            return SerializedSizeHintFixedOverhead + (PayloadExpression).size(); \
+            const auto payloadSize = (PayloadExpression).size(); \
+            return SerializedSizeHintFixedOverhead + (payloadSize < OutOfLinePayloadThreshold ? payloadSize : 0); \
         } \
     }
 

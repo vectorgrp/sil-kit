@@ -1,5 +1,11 @@
 # [5.0.10] - UNRELEASED
 
+## Changed
+
+- Payloads of 1 KiB and more are copied less often between participants: the sender writes them to the socket without
+  serializing them into an intermediate buffer first, and the receiver reads messages larger than 4 KiB directly into
+  their final buffer. The network format is unchanged.
+
 ## Fixed
 
 - `sil-kit-registry` exits with an error (exit code `-3`) if it cannot listen on its TCP port, e.g., because another

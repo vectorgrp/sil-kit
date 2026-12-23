@@ -50,6 +50,9 @@ add_subdirectory(source)
 if(SILKIT_BUILD_TESTS)
     add_subdirectory(IntegrationTests)
 endif()
+if(SILKIT_BUILD_BENCHMARKS)
+    add_subdirectory(Benchmarks)
+endif()
 
 set(_DEPLOY_CMAKE_DIR  ${INSTALL_LIB_DIR}/cmake/SilKit/)
 

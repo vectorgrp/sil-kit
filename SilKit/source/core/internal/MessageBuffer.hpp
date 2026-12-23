@@ -51,6 +51,12 @@ private:
 constexpr size_t SerializationBufferPoolSize{32};
 constexpr size_t SerializationBufferPoolMaxCapacity{64 * 1024};
 
+/*! \brief Payloads of at least this size are referenced instead of copied, see MessageBuffer::EnableOutOfLinePayload.
+ *
+ * Below it, copying is cheaper than the reference count traffic and the additional write buffers.
+ */
+constexpr size_t OutOfLinePayloadThreshold{1024};
+
 namespace Detail {
 //! Thread local free list of serialization buffers. See AcquireSerializationBuffer.
 inline auto SerializationBufferPool() -> std::vector<std::vector<uint8_t>>&
@@ -141,6 +147,15 @@ public:
     //! \brief Return the underlying data storage by std::move and reset pointers
     inline auto ReleaseStorage() -> std::vector<uint8_t>;
     inline auto RemainingBytesLeft() const noexcept -> size_t;
+
+    /*! \brief Reference the first large SharedSpan written to this buffer instead of copying it.
+     *
+     * The storage then holds only the bytes around the payload, and the payload belongs at OutOfLinePayloadPos().
+     * Positions in the buffer do not count the payload.
+     */
+    inline void EnableOutOfLinePayload();
+    inline auto OutOfLinePayload() const -> const Util::SharedSpan<uint8_t>&;
+    inline auto OutOfLinePayloadPos() const -> size_t;
 
 public:
     // ----------------------------------------
@@ -355,6 +370,11 @@ private:
     // Used instead of _storage when reading a shared blob, so that byte payloads can alias it.
     Util::SharedSpan<uint8_t> _sharedStorage;
     bool _readsFromSharedStorage{false};
+    // Written, but not part of _storage. Empty if there is none.
+    Util::SharedSpan<uint8_t> _outOfLinePayload;
+    std::size_t _outOfLinePayloadPos{0u};
+    bool _outOfLinePayloadEnabled{false};
+    bool _outOfLinePayloadWasRead{false};
     std::size_t _wPos{0u};
     std::size_t _rPos{0u};
 };
@@ -385,7 +405,23 @@ auto MessageBuffer::ReleaseStorage() -> std::vector<uint8_t>
 
 inline auto MessageBuffer::RemainingBytesLeft() const noexcept -> size_t
 {
-    return (_rPos > Size()) ? 0 : (Size() - _rPos);
+    const auto outOfLine = _outOfLinePayloadWasRead ? 0 : _outOfLinePayload.size();
+    return outOfLine + ((_rPos > Size()) ? 0 : (Size() - _rPos));
+}
+
+inline void MessageBuffer::EnableOutOfLinePayload()
+{
+    _outOfLinePayloadEnabled = true;
+}
+
+inline auto MessageBuffer::OutOfLinePayload() const -> const Util::SharedSpan<uint8_t>&
+{
+    return _outOfLinePayload;
+}
+
+inline auto MessageBuffer::OutOfLinePayloadPos() const -> size_t
+{
+    return _outOfLinePayloadPos;
 }
 
 // --------------------------------------------------------------------------------
@@ -517,6 +553,20 @@ inline MessageBuffer& MessageBuffer::operator<<(const Util::Span<ValueT>& span)
 inline MessageBuffer& MessageBuffer::operator<<(const Util::SharedSpan<uint8_t>& sharedData)
 {
     const auto span = sharedData.AsSpan();
+
+    if (_outOfLinePayloadEnabled && _outOfLinePayload.empty() && span.size() >= OutOfLinePayloadThreshold)
+    {
+        if (span.size() > std::numeric_limits<uint32_t>::max())
+        {
+            throw end_of_buffer{};
+        }
+
+        *this << static_cast<uint32_t>(span.size());
+        _outOfLinePayload = sharedData;
+        _outOfLinePayloadPos = _wPos;
+        return *this;
+    }
+
     return *this << span;
 }
 
@@ -524,6 +574,14 @@ inline MessageBuffer& MessageBuffer::operator>>(Util::SharedSpan<uint8_t>& share
 {
     uint32_t payloadSize{0u};
     *this >> payloadSize;
+
+    // NB: only when a written message is read back without having been sent.
+    if (!_outOfLinePayload.empty() && !_outOfLinePayloadWasRead && _rPos == _outOfLinePayloadPos)
+    {
+        sharedData = _outOfLinePayload;
+        _outOfLinePayloadWasRead = true;
+        return *this;
+    }
 
     if (_rPos + payloadSize > Size())
         throw end_of_buffer{};
@@ -782,6 +840,10 @@ inline auto MessageBuffer::WritePos() const -> size_t
 inline void MessageBuffer::SetReadPos(size_t newReadPos)
 {
     _rPos = newReadPos;
+    if (_rPos < _outOfLinePayloadPos)
+    {
+        _outOfLinePayloadWasRead = false;
+    }
 }
 
 
