@@ -114,18 +114,19 @@ auto ShmPayloadPool::State::TryUseFreeChunk(const std::shared_ptr<State>& self, 
     std::unique_lock<std::mutex> lock{self->mutex};
     for (const auto& entry : self->segments)
     {
-        const auto& segment = entry.second;
-        if (segment->chunkSize != chunkSize || segment->freeChunks.empty())
+        if (entry.second->chunkSize != chunkSize || entry.second->freeChunks.empty())
         {
             continue;
         }
 
+        // NB: not a reference, because the segment may be retired as soon as the lock is released
+        auto segment = entry.second;
         const auto chunk = segment->freeChunks.back();
         segment->freeChunks.pop_back();
         lock.unlock();
 
         const SilKit::Util::Span<uint8_t> bytes{segment->memory.Data() + chunk * chunkSize, size};
-        std::shared_ptr<const void> owner{bytes.data(), [self, segment = segment, chunk](const void*) {
+        std::shared_ptr<const void> owner{bytes.data(), [self, segment = std::move(segment), chunk](const void*) {
             std::lock_guard<std::mutex> releaseLock{self->mutex};
             segment->freeChunks.push_back(chunk);
         }};

@@ -282,4 +282,36 @@ TEST_F(Test_ShmPayloadPool, threads_never_share_a_payload)
     EXPECT_EQ(errors, 0u);
 }
 
+TEST_F(Test_ShmPayloadPool, segments_can_be_retired_while_other_threads_allocate)
+{
+    // happens if a participant leaves while this one sends
+    ShmPayloadPool sharedPool{16 * 1024 * 1024};
+    std::atomic<bool> stop{false};
+    std::vector<std::thread> threads;
+    for (int i = 0; i < 2; ++i)
+    {
+        threads.emplace_back([&] {
+            while (!stop)
+            {
+                auto buffer = sharedPool.Allocate(4096);
+                std::memset(buffer.bytes.data(), 1, buffer.bytes.size());
+            }
+        });
+    }
+
+    for (int i = 0; i < 300; ++i)
+    {
+        for (const auto& segment : sharedPool.Segments())
+        {
+            sharedPool.Retire(segment.id);
+        }
+        std::this_thread::yield();
+    }
+    stop = true;
+    for (auto& thread : threads)
+    {
+        thread.join();
+    }
+}
+
 } // namespace
