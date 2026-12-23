@@ -30,6 +30,8 @@ The following options are available:
 
  * - SILKIT_BUILD_TESTS
    - Build the test cases
+ * - SILKIT_BUILD_BENCHMARKS
+   - Build the end-to-end benchmarks, see ``SilKit/Benchmarks/README.md``. Off by default.
  * - SILKIT_BUILD_UTILITIES
    - Build the utility tools like the System Controller or Monitor.
  * - SILKIT_BUILD_DEMOS
