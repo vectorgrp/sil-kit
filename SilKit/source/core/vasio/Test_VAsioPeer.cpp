@@ -20,6 +20,7 @@
 #include "core/vasio/io/mock/MockTimer.hpp"
 #include "services/logging/MockLogger.hpp"
 #include "wire/pubsub/WireDataMessages.hpp"
+#include "wire/rpc/WireRpcMessages.hpp"
 
 #include "gtest/gtest.h"
 #include "gmock/gmock.h"
@@ -234,10 +235,10 @@ TEST(Test_VAsioPeer, small_message_is_written_as_one_inline_buffer)
     EXPECT_EQ(p.DrainWrites(), Reference(event, 42));
 }
 
-TEST(Test_VAsioPeer, large_unshared_message_is_written_as_one_owned_buffer)
+TEST(Test_VAsioPeer, medium_unshared_message_is_written_as_one_owned_buffer)
 {
     PeerUnderTest p;
-    const auto event = MakeEvent(1024, 2);
+    const auto event = MakeEvent(512, 2);
 
     p.Peer().SendSilKitMsg(SerializedMessage{event, From, EndpointId{42}});
 
@@ -259,19 +260,56 @@ TEST(Test_VAsioPeer, small_shared_message_is_inlined_with_the_peers_remote_index
     EXPECT_EQ(p.DrainWrites(), Reference(event, 77));
 }
 
-TEST(Test_VAsioPeer, large_shared_message_is_written_as_header_and_shared_body)
+TEST(Test_VAsioPeer, large_payload_is_written_without_copying_it)
+{
+    for (const bool isShared : {false, true})
+    {
+        PeerUnderTest p;
+        const auto event = MakeEvent(OutOfLinePayloadThreshold, 2);
+
+        if (isShared)
+        {
+            p.Peer().SendSilKitMsg(SharedSerializedMessage{event, From}, EndpointId{42});
+        }
+        else
+        {
+            p.Peer().SendSilKitMsg(SerializedMessage{event, From, EndpointId{42}});
+        }
+
+        ASSERT_EQ(p.WriteCount(), 1u);
+        ASSERT_EQ(p.LastWrite().size(), 3u);
+        EXPECT_EQ(p.LastWrite()[1].GetData(), event.data.AsSpan().data());
+        EXPECT_EQ(p.DrainWrites(), Reference(event, 42));
+    }
+}
+
+TEST(Test_VAsioPeer, fields_after_a_large_payload_are_written_behind_it)
 {
     PeerUnderTest p;
-    const auto event = MakeEvent(1024, 4);
+    const SilKit::Services::Rpc::FunctionCallResponse response{
+        std::chrono::nanoseconds{2}, SilKit::Util::Uuid{3, 4}, MakePayload(4096, 3),
+        SilKit::Services::Rpc::FunctionCallResponse::Status::Success};
+
+    p.Peer().SendSilKitMsg(SerializedMessage{response, From, EndpointId{42}});
+
+    ASSERT_EQ(p.LastWrite().size(), 3u);
+    EXPECT_EQ(p.LastWrite()[1].GetData(), response.data.AsSpan().data());
+    EXPECT_EQ(p.DrainWrites({1, 100, 4000, 90}), Reference(response, 42));
+}
+
+TEST(Test_VAsioPeer, medium_shared_message_is_written_as_header_and_shared_body)
+{
+    PeerUnderTest p;
+    const auto event = MakeEvent(512, 4);
     const SharedSerializedMessage shared{event, From};
 
     p.Peer().SendSilKitMsg(shared, EndpointId{77});
 
     ASSERT_EQ(p.WriteCount(), 1u);
     ASSERT_EQ(p.LastWrite().size(), 2u);
-    EXPECT_EQ(p.LastWrite()[0].GetSize(), shared.HeaderSize());
+    EXPECT_EQ(p.LastWrite()[0].GetSize(), shared.Metadata().size());
     // the body is written from the shared bytes, not from a copy
-    EXPECT_EQ(p.LastWrite()[1].GetData(), shared.Body().AsSpan().data());
+    EXPECT_EQ(p.LastWrite()[1].GetData(), shared.Shared().AsSpan().data());
     EXPECT_EQ(p.DrainWrites(), Reference(event, 77));
 }
 
@@ -285,8 +323,8 @@ TEST(Test_VAsioPeer, peers_share_the_body_but_write_their_own_remote_index)
     a.Peer().SendSilKitMsg(shared, EndpointId{5});
     b.Peer().SendSilKitMsg(shared, EndpointId{9});
 
-    ASSERT_EQ(a.LastWrite().size(), 2u);
-    ASSERT_EQ(b.LastWrite().size(), 2u);
+    ASSERT_EQ(a.LastWrite().size(), 3u);
+    ASSERT_EQ(b.LastWrite().size(), 3u);
     EXPECT_EQ(a.LastWrite()[1].GetData(), b.LastWrite()[1].GetData());
     EXPECT_EQ(a.DrainWrites(), Reference(event, 5));
     EXPECT_EQ(b.DrainWrites(), Reference(event, 9));
@@ -297,7 +335,7 @@ TEST(Test_VAsioPeer, partial_writes_resume_where_they_stopped)
     const auto event = MakeEvent(1024, 6);
     const SharedSerializedMessage shared{event, From};
     const auto expected = Reference(event, 77);
-    const auto header = shared.HeaderSize();
+    const auto header = shared.SharedPos();
     const auto total = shared.TotalSize();
 
     const std::vector<std::deque<size_t>> splits{
@@ -364,7 +402,8 @@ TEST(Test_VAsioPeer, queued_items_are_gathered_into_one_write)
     EXPECT_EQ(p.DrainWrites(), Concat({Reference(inFlight, 1), Reference(small, 2), Reference(owned, 3),
                                        Reference(sharedEvent, 4)}));
     EXPECT_EQ(p.WriteCount(), 2u);
-    EXPECT_EQ(p.LastWrite().size(), 4u);
+    // one for the small message, three around the payload of each of the others
+    EXPECT_EQ(p.LastWrite().size(), 7u);
 }
 
 TEST(Test_VAsioPeer, partial_writes_of_gathered_items_resume_where_they_stopped)
@@ -385,7 +424,7 @@ TEST(Test_VAsioPeer, partial_writes_of_gathered_items_resume_where_they_stopped)
         {smallSize},
         {smallSize + 1},
         {smallSize + ownedSize},
-        {smallSize + ownedSize + shared.HeaderSize() + 1},
+        {smallSize + ownedSize + shared.SharedPos() + 1},
         {1, 1, smallSize, 0, ownedSize},
     };
 
@@ -611,6 +650,40 @@ TEST_P(Test_VAsioPeerReceive, message_above_the_pool_limit)
     ASSERT_EQ(payloads.size(), 2u);
     EXPECT_EQ(payloads[0], ToStdVector(large.data.AsSpan()));
     EXPECT_EQ(payloads[1], ToStdVector(small.data.AsSpan()));
+}
+
+TEST_P(Test_VAsioPeerReceive, messages_above_the_ring_buffer_capacity_between_small_ones)
+{
+    std::vector<uint8_t> bytes;
+    std::vector<std::vector<uint8_t>> expected;
+    uint8_t seed{0};
+    for (const size_t size : {10, 5000, 20, 100000, 70000, 30, 4096, 4055, 4056, 40})
+    {
+        const auto event = MakeEvent(size, ++seed);
+        const auto reference = Reference(event, 3);
+        bytes.insert(bytes.end(), reference.begin(), reference.end());
+        expected.push_back(ToStdVector(event.data.AsSpan()));
+    }
+
+    for (const size_t chunk : {size_t{1}, size_t{3}, size_t{4096}, size_t{4097}, size_t{5000}, bytes.size()})
+    {
+        payloads.clear();
+        p.Feed(bytes, std::deque<size_t>(bytes.size() / chunk + 1, chunk));
+        EXPECT_TRUE(payloads == expected) << "chunk size " << chunk;
+    }
+}
+
+TEST_P(Test_VAsioPeerReceive, retained_large_payload_is_not_overwritten)
+{
+    const auto kept = MakeEvent(20000, 4);
+
+    retain = true;
+    p.Feed(Reference(kept, 3));
+    retain = false;
+    p.Feed(Reference(MakeEvent(20000, 5), 3));
+
+    ASSERT_EQ(retained.size(), 1u);
+    EXPECT_EQ(ToStdVector(retained[0].data.AsSpan()), ToStdVector(kept.data.AsSpan()));
 }
 
 TEST_P(Test_VAsioPeerReceive, byte_by_byte_delivery)

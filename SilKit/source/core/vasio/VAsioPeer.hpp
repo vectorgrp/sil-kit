@@ -95,31 +95,36 @@ public:
 private:
     // ----------------------------------------
     // Private Methods
-    //! \brief One queued write: inline bytes, followed by at most one of ownedBody or sharedBody.
+    //! \brief One queued write: metadata, with shared bytes inserted at one position of it.
     struct SendItem
     {
-        static constexpr size_t MaxHeaderSize{32};
+        //! Metadata up to this size is stored inline. Covers bus sized messages, CAN FD included.
+        static constexpr size_t MaxInlineSize{SharedSerializedMessage::MaxUnsharedSize};
 
-        //! Messages up to this size are inlined whole. Covers bus sized messages, CAN FD included.
-        static constexpr size_t MaxInlineSize{128};
-
-        //! Either the whole message, or just the network header when a body follows.
-        std::array<uint8_t, MaxInlineSize> inlineData{};
+        std::array<uint8_t, MaxInlineSize> inlineMetadata{};
         size_t inlineSize{0};
+        //! Used instead of inlineMetadata if larger.
+        std::vector<uint8_t> ownedMetadata;
 
-        std::vector<uint8_t> ownedBody;
-        //! Shared with the other peers this message was sent to.
-        SilKit::Util::SharedSpan<uint8_t> sharedBody;
+        //! The payload, or the part of the message shared with the other peers it is sent to. May be empty.
+        SilKit::Util::SharedSpan<uint8_t> shared;
+        size_t sharedPos{0};
+
+        void SetMetadata(SilKit::Util::Span<const uint8_t> metadata);
+        void SetMetadata(std::vector<uint8_t>&& metadata);
+        auto MutableMetadata() -> uint8_t*;
 
         auto Size() const -> size_t;
+        //! The bytes in the order in which they are written, some of the spans may be empty.
+        auto Segments() const -> std::array<SilKit::Util::Span<const uint8_t>, 3>;
     };
 
     void StartAsyncWrite();
     void WriteSomeAsync();
     void ReadSomeAsync();
     void DispatchBuffer();
+    void DispatchBlob(std::shared_ptr<std::vector<uint8_t>> blob, size_t size);
     void EnqueueSendItem(SendItem item);
-    static auto MakeSendItem(std::vector<uint8_t> blob) -> SendItem;
     void DispatchSendItem(SendItem item, MessageAggregationKind aggregationKind);
     void BuildCurrentSendingBuffers();
     void Aggregate(const SendItem& item);
@@ -152,11 +157,14 @@ private:
     RingBuffer _msgBuffer;
     std::vector<MutableBuffer> _currentReceivingBuffers;
     ReceiveBlobPool* _receiveBlobPool{nullptr};
+    // A message that does not fit the ring buffer is read directly into its blob. Null if there is none.
+    std::shared_ptr<std::vector<uint8_t>> _directBlob;
+    size_t _directBlobFilled{0};
 
     // sending
     mutable std::mutex _sendingQueueMutex;
     std::deque<SendItem> _sendingQueue;
-    // NB: _currentSendingBuffers points into _currentSendItems, including their inline arrays, so
+    // NB: _currentSendingBuffers points into _currentSendItems, including their inline metadata, so
     //     move all items into place before building the buffers.
     std::vector<SendItem> _currentSendItems;
     std::vector<ConstBuffer> _currentSendingBuffers;

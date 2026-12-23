@@ -109,7 +109,14 @@ void VAsioPeer::SendSilKitMsg(SerializedMessage buffer)
     _peerMetrics->TxBytes(buffer.GetStorageSize());
     _peerMetrics->TxPacket();
 
-    DispatchSendItem(MakeSendItem(buffer.ReleaseStorage()), aggregationKind);
+    auto parts = buffer.ReleaseParts();
+
+    SendItem item;
+    item.SetMetadata(std::move(parts.metadata));
+    item.shared = std::move(parts.payload);
+    item.sharedPos = parts.payloadPos;
+
+    DispatchSendItem(std::move(item), aggregationKind);
 }
 
 void VAsioPeer::SendSilKitMsg(const SharedSerializedMessage& msg, EndpointId remoteIdx)
@@ -117,26 +124,15 @@ void VAsioPeer::SendSilKitMsg(const SharedSerializedMessage& msg, EndpointId rem
     _peerMetrics->TxBytes(msg.TotalSize());
     _peerMetrics->TxPacket();
 
-    SILKIT_ASSERT(msg.HeaderSize() <= SendItem::MaxHeaderSize);
-    SILKIT_ASSERT(msg.RemoteIndexOffset() + sizeof(EndpointId) <= msg.HeaderSize());
+    SILKIT_ASSERT(msg.RemoteIndexOffset() + sizeof(EndpointId) <= msg.Metadata().size());
 
     SendItem item;
-
-    if (msg.TotalSize() <= SendItem::MaxInlineSize)
-    {
-        // NB: one memcpy is cheaper than the reference count traffic and the split write.
-        item.inlineSize = msg.TotalSize();
-        std::memcpy(item.inlineData.data(), msg.Blob().data(), item.inlineSize);
-    }
-    else
-    {
-        item.inlineSize = msg.HeaderSize();
-        std::memcpy(item.inlineData.data(), msg.Header().data(), item.inlineSize);
-        item.sharedBody = msg.Body();
-    }
+    item.SetMetadata(msg.Metadata());
+    item.shared = msg.Shared();
+    item.sharedPos = msg.SharedPos();
 
     // NB: same encoding as MessageBuffer uses for an EndpointId.
-    std::memcpy(item.inlineData.data() + msg.RemoteIndexOffset(), &remoteIdx, sizeof(remoteIdx));
+    std::memcpy(item.MutableMetadata() + msg.RemoteIndexOffset(), &remoteIdx, sizeof(remoteIdx));
 
     DispatchSendItem(std::move(item), msg.GetAggregationKind());
 }
@@ -163,23 +159,48 @@ void VAsioPeer::DispatchSendItem(SendItem item, MessageAggregationKind aggregati
     }
 }
 
-auto VAsioPeer::MakeSendItem(std::vector<uint8_t> blob) -> SendItem
+void VAsioPeer::SendItem::SetMetadata(SilKit::Util::Span<const uint8_t> metadata)
 {
-    SendItem item;
-
-    if (blob.size() <= SendItem::MaxInlineSize)
+    if (metadata.size() > MaxInlineSize)
     {
-        item.inlineSize = blob.size();
-        std::memcpy(item.inlineData.data(), blob.data(), item.inlineSize);
-        RecycleSerializationBuffer(std::move(blob));
-    }
-    else
-    {
-        // NB: nothing shares these bytes, so a SharedSpan would only add an allocation.
-        item.ownedBody = std::move(blob);
+        ownedMetadata.assign(metadata.begin(), metadata.end());
+        return;
     }
 
-    return item;
+    inlineSize = metadata.size();
+    std::copy(metadata.begin(), metadata.end(), inlineMetadata.begin());
+}
+
+void VAsioPeer::SendItem::SetMetadata(std::vector<uint8_t>&& metadata)
+{
+    if (metadata.size() > MaxInlineSize)
+    {
+        ownedMetadata = std::move(metadata);
+        return;
+    }
+
+    SetMetadata(SilKit::Util::ToSpan(metadata));
+    RecycleSerializationBuffer(std::move(metadata));
+}
+
+auto VAsioPeer::SendItem::MutableMetadata() -> uint8_t*
+{
+    return ownedMetadata.empty() ? inlineMetadata.data() : ownedMetadata.data();
+}
+
+auto VAsioPeer::SendItem::Segments() const -> std::array<SilKit::Util::Span<const uint8_t>, 3>
+{
+    using ByteSpan = SilKit::Util::Span<const uint8_t>;
+
+    const auto metadata = ownedMetadata.empty() ? ByteSpan{inlineMetadata.data(), inlineSize}
+                                                : ByteSpan{ownedMetadata.data(), ownedMetadata.size()};
+    if (shared.empty())
+    {
+        return {metadata, ByteSpan{}, ByteSpan{}};
+    }
+
+    return {ByteSpan{metadata.data(), sharedPos}, shared.AsSpan(),
+            ByteSpan{metadata.data() + sharedPos, metadata.size() - sharedPos}};
 }
 
 void VAsioPeer::EnqueueSendItem(SendItem item)
@@ -201,7 +222,7 @@ void VAsioPeer::EnqueueSendItem(SendItem item)
 
 auto VAsioPeer::SendItem::Size() const -> size_t
 {
-    return inlineSize + ownedBody.size() + sharedBody.size();
+    return inlineSize + ownedMetadata.size() + shared.size();
 }
 
 void VAsioPeer::BuildCurrentSendingBuffers()
@@ -210,21 +231,11 @@ void VAsioPeer::BuildCurrentSendingBuffers()
 
     for (const auto& item : _currentSendItems)
     {
-        if (item.inlineSize > 0)
+        for (const auto& segment : item.Segments())
         {
-            _currentSendingBuffers.emplace_back(item.inlineData.data(), item.inlineSize);
-        }
-
-        if (!item.ownedBody.empty())
-        {
-            _currentSendingBuffers.emplace_back(item.ownedBody.data(), item.ownedBody.size());
-        }
-        else
-        {
-            const auto body = item.sharedBody.AsSpan();
-            if (!body.empty())
+            if (!segment.empty())
             {
-                _currentSendingBuffers.emplace_back(body.data(), body.size());
+                _currentSendingBuffers.emplace_back(segment.data(), segment.size());
             }
         }
     }
@@ -240,20 +251,9 @@ void VAsioPeer::Aggregate(const SendItem& item)
         _initialTimerStarted = true;
     }
 
-    if (item.inlineSize > 0)
+    for (const auto& segment : item.Segments())
     {
-        _aggregatedMessages.insert(_aggregatedMessages.end(), item.inlineData.begin(),
-                                   item.inlineData.begin() + static_cast<std::ptrdiff_t>(item.inlineSize));
-    }
-
-    if (!item.ownedBody.empty())
-    {
-        _aggregatedMessages.insert(_aggregatedMessages.end(), item.ownedBody.begin(), item.ownedBody.end());
-    }
-    else
-    {
-        const auto body = item.sharedBody.AsSpan();
-        _aggregatedMessages.insert(_aggregatedMessages.end(), body.begin(), body.end());
+        _aggregatedMessages.insert(_aggregatedMessages.end(), segment.begin(), segment.end());
     }
 
     // ensure that the aggregation buffer does not exceed a certain size
@@ -272,7 +272,10 @@ void VAsioPeer::Flush()
 {
     decltype(_aggregatedMessages) blob;
     blob.swap(_aggregatedMessages);
-    EnqueueSendItem(MakeSendItem(std::move(blob)));
+
+    SendItem item;
+    item.SetMetadata(std::move(blob));
+    EnqueueSendItem(std::move(item));
 
     // reset timer when flush is triggered
     _flushTimer->AsyncWaitFor(_flushTimeout);
@@ -331,6 +334,12 @@ void VAsioPeer::ReadSomeAsync()
     SILKIT_ASSERT(_msgBuffer.Capacity() - _msgBuffer.Size() > 0);
 
     _currentReceivingBuffers.clear();
+    if (_directBlob != nullptr)
+    {
+        _currentReceivingBuffers.emplace_back(_directBlob->data() + _directBlobFilled,
+                                              _currentMsgSize - _directBlobFilled);
+    }
+    // NB: also behind a direct blob, so that the start of the following messages needs no extra read.
     _msgBuffer.GetWritingBuffers(_currentReceivingBuffers);
 
     _socket->AsyncReadSome(MutableBufferSequence{_currentReceivingBuffers.data(), _currentReceivingBuffers.size()});
@@ -379,10 +388,15 @@ void VAsioPeer::DispatchBuffer()
 
         if (_msgBuffer.Size() < _currentMsgSize)
         {
-            // Make the buffer large enough and wait until we have more data.
             if (_msgBuffer.Capacity() < _currentMsgSize)
             {
-                _msgBuffer.Reserve(_currentMsgSize);
+                // Continue in the blob of the message, which saves copying the rest of it out of the ring buffer.
+                _directBlob = _receiveBlobPool->Acquire(_currentMsgSize);
+                _directBlobFilled = _msgBuffer.Size();
+                if (!_msgBuffer.Read(SilKit::Util::Span<uint8_t>{_directBlob->data(), _directBlobFilled}))
+                {
+                    throw SilKitError("Reading data from ring buffer failed.");
+                }
             }
 
             ReadSomeAsync();
@@ -400,17 +414,22 @@ void VAsioPeer::DispatchBuffer()
             {
                 throw SilKitError("Reading data from ring buffer failed.");
             }
-            SerializedMessage message{SilKit::Util::SharedSpan<uint8_t>{std::move(currentMsg)}.Subspan(0, blobSize)};
-            message.SetProtocolVersion(GetProtocolVersion());
-
-            _peerMetrics->RxBytes(message.GetStorageSize());
-            _peerMetrics->RxPacket();
-
-            _listener->OnSocketData(this, message);
-
-            _currentMsgSize = 0u;
+            DispatchBlob(std::move(currentMsg), blobSize);
         }
     }
+}
+
+void VAsioPeer::DispatchBlob(std::shared_ptr<std::vector<uint8_t>> blob, size_t size)
+{
+    SerializedMessage message{SilKit::Util::SharedSpan<uint8_t>{std::move(blob)}.Subspan(0, size)};
+    message.SetProtocolVersion(GetProtocolVersion());
+
+    _peerMetrics->RxBytes(message.GetStorageSize());
+    _peerMetrics->RxPacket();
+
+    _listener->OnSocketData(this, message);
+
+    _currentMsgSize = 0u;
 }
 
 
@@ -422,7 +441,26 @@ void VAsioPeer::OnAsyncReadSomeDone(IRawByteStream& stream, size_t bytesTransfer
     SILKIT_UNUSED_ARG(stream);
     SILKIT_TRACE_METHOD_(_logger, "({}, {})", static_cast<const void*>(&stream), bytesTransferred);
 
-    _msgBuffer.AdvanceWPos(bytesTransferred);
+    if (_directBlob != nullptr)
+    {
+        const auto direct = (std::min)(bytesTransferred, _currentMsgSize - _directBlobFilled);
+        _directBlobFilled += direct;
+        _msgBuffer.AdvanceWPos(bytesTransferred - direct);
+
+        if (_directBlobFilled < _currentMsgSize)
+        {
+            ReadSomeAsync();
+            return;
+        }
+
+        // NB: moved, so that the blob returns to the pool once the message has been handled.
+        DispatchBlob(std::move(_directBlob), _directBlobFilled);
+    }
+    else
+    {
+        _msgBuffer.AdvanceWPos(bytesTransferred);
+    }
+
     DispatchBuffer();
 }
 

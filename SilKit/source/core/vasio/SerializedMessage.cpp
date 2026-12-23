@@ -22,14 +22,39 @@ SerializedMessage::SerializedMessage(Util::SharedSpan<uint8_t> blob)
 
 auto SerializedMessage::ReleaseStorage() -> std::vector<uint8_t>
 {
-    auto buffer = _buffer.ReleaseStorage();
-    if (buffer.size() > std::numeric_limits<uint32_t>::max())
+    auto parts = ReleaseParts();
+    if (parts.payload.empty())
+    {
+        return std::move(parts.metadata);
+    }
+
+    const auto payload = parts.payload.AsSpan();
+    const auto payloadPos = parts.metadata.begin() + static_cast<std::ptrdiff_t>(parts.payloadPos);
+
+    std::vector<uint8_t> buffer;
+    buffer.reserve(parts.metadata.size() + payload.size());
+    buffer.insert(buffer.end(), parts.metadata.begin(), payloadPos);
+    buffer.insert(buffer.end(), payload.begin(), payload.end());
+    buffer.insert(buffer.end(), payloadPos, parts.metadata.end());
+    RecycleSerializationBuffer(std::move(parts.metadata));
+    return buffer;
+}
+
+auto SerializedMessage::ReleaseParts() -> Parts
+{
+    const auto messageSize = GetStorageSize();
+    if (messageSize > std::numeric_limits<uint32_t>::max())
         throw SilKitError{"SerializedMessage::Serialize: message buffer is too large"};
 
-    // emplace the buffer size as the first element in the byte stream
-    const auto bufferSize = static_cast<uint32_t>(buffer.size());
-    memcpy(buffer.data(), &bufferSize, sizeof(uint32_t));
-    return buffer;
+    Parts parts;
+    parts.payload = _buffer.OutOfLinePayload();
+    parts.payloadPos = _buffer.OutOfLinePayloadPos();
+    parts.metadata = _buffer.ReleaseStorage();
+
+    // emplace the message size as the first element in the byte stream
+    const auto wireSize = static_cast<uint32_t>(messageSize);
+    memcpy(parts.metadata.data(), &wireSize, sizeof(uint32_t));
+    return parts;
 }
 
 auto SerializedMessage::GetMessageKind() const -> VAsioMsgKind

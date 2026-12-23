@@ -401,3 +401,98 @@ TEST(Test_SerializedMessage, truncated_payload_throws_end_of_buffer)
 
     EXPECT_THROW(receiving.Deserialize<SilKit::Services::Rpc::FunctionCall>(), end_of_buffer);
 }
+
+// ================================================================================
+//  Out-of-line payloads
+// ================================================================================
+
+namespace {
+
+//! The bytes written with and without an out-of-line payload must be the same.
+template <typename MsgT, typename PayloadOf>
+void ExpectOutOfLinePayloadKeepsTheWireFormat(MsgT msg, PayloadOf payloadOf)
+{
+    const EndpointAddress from{0x1122, 0x3344};
+    const EndpointId remoteIndex{0x5566};
+
+    for (const size_t payloadSize :
+         {size_t{1}, OutOfLinePayloadThreshold - 1, OutOfLinePayloadThreshold, size_t{100000}})
+    {
+        const auto payload = MakeTestPayload(payloadSize);
+        payloadOf(msg) = payload;
+
+        // NB: a plain MessageBuffer never keeps the payload out of line.
+        MessageBuffer body;
+        Serialize(body, msg);
+        const auto bodyBytes = body.ReleaseStorage();
+
+        std::vector<uint8_t> expected;
+        AppendRaw(expected, static_cast<uint32_t>(4 + 1 + 3 * 8 + bodyBytes.size()));
+        AppendRaw(expected, static_cast<uint8_t>(VAsioMsgKind::SilKitMwMsg));
+        AppendRaw(expected, remoteIndex);
+        AppendRaw(expected, from.participant);
+        AppendRaw(expected, from.endpoint);
+        expected.insert(expected.end(), bodyBytes.begin(), bodyBytes.end());
+
+        SerializedMessage sending{msg, from, remoteIndex};
+        EXPECT_EQ(sending.GetStorageSize(), expected.size());
+
+        auto forParts = sending;
+        const auto parts = forParts.ReleaseParts();
+        EXPECT_EQ(parts.payload.empty(), payloadSize < OutOfLinePayloadThreshold);
+        EXPECT_EQ(parts.metadata.size() + parts.payload.size(), expected.size());
+        if (!parts.payload.empty())
+        {
+            EXPECT_EQ(parts.payload.AsSpan().data(), payloadOf(msg).AsSpan().data());
+        }
+
+        // a written message can be read back, e.g. by mocks
+        const auto readBack = static_cast<const SerializedMessage&>(sending).Deserialize<MsgT>();
+        auto readBackCopy = readBack;
+        EXPECT_TRUE(SilKit::Util::ItemsAreEqual(payloadOf(readBackCopy).AsSpan(), SilKit::Util::ToSpan(payload)));
+        MessageBuffer again;
+        Serialize(again, readBack);
+        EXPECT_TRUE(again.ReleaseStorage() == bodyBytes);
+
+        EXPECT_TRUE(sending.ReleaseStorage() == expected) << "payload size " << payloadSize;
+    }
+}
+
+} // namespace
+
+TEST(Test_SerializedMessage, out_of_line_payload_keeps_the_wire_format)
+{
+    using namespace SilKit::Services;
+
+    PubSub::WireDataMessageEvent data{};
+    data.timestamp = std::chrono::nanoseconds{1};
+    ExpectOutOfLinePayloadKeepsTheWireFormat(data, [](auto& msg) -> auto& { return msg.data; });
+
+    Rpc::FunctionCall call{};
+    call.callUuid = SilKit::Util::Uuid{1, 2};
+    ExpectOutOfLinePayloadKeepsTheWireFormat(call, [](auto& msg) -> auto& { return msg.data; });
+
+    Rpc::FunctionCallResponse response{};
+    response.callUuid = SilKit::Util::Uuid{3, 4};
+    response.status = Rpc::FunctionCallResponse::Status::InternalError;
+    ExpectOutOfLinePayloadKeepsTheWireFormat(response, [](auto& msg) -> auto& { return msg.data; });
+
+    Can::WireCanFrameEvent can{};
+    can.frame.canId = 0x123;
+    ExpectOutOfLinePayloadKeepsTheWireFormat(can, [](auto& msg) -> auto& { return msg.frame.dataField; });
+
+    Ethernet::WireEthernetFrameEvent ethernet{};
+    ExpectOutOfLinePayloadKeepsTheWireFormat(ethernet, [](auto& msg) -> auto& { return msg.frame.raw; });
+
+    Flexray::WireFlexrayFrameEvent flexrayFrame{};
+    flexrayFrame.channel = Flexray::FlexrayChannel::A;
+    ExpectOutOfLinePayloadKeepsTheWireFormat(flexrayFrame, [](auto& msg) -> auto& { return msg.frame.payload; });
+
+    Flexray::WireFlexrayFrameTransmitEvent flexrayTransmit{};
+    flexrayTransmit.channel = Flexray::FlexrayChannel::B;
+    ExpectOutOfLinePayloadKeepsTheWireFormat(flexrayTransmit, [](auto& msg) -> auto& { return msg.frame.payload; });
+
+    Flexray::WireFlexrayTxBufferUpdate flexrayUpdate{};
+    flexrayUpdate.txBufferIndex = 3;
+    ExpectOutOfLinePayloadKeepsTheWireFormat(flexrayUpdate, [](auto& msg) -> auto& { return msg.payload; });
+}

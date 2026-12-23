@@ -53,7 +53,19 @@ public: // Sending a SerializedMessage: from T to binary blob
     template <typename MessageT>
     explicit SerializedMessage(ProtocolVersion version, const MessageT& message);
 
+    //! \brief The message as one contiguous buffer. Copies an out-of-line payload.
     auto ReleaseStorage() -> std::vector<uint8_t>;
+
+    //! \brief The bytes of a message, with a large payload kept out of line.
+    struct Parts
+    {
+        //! Everything but the payload.
+        std::vector<uint8_t> metadata;
+        //! Belongs at payloadPos of the metadata. Empty if the metadata is the whole message.
+        Util::SharedSpan<uint8_t> payload;
+        size_t payloadPos{0};
+    };
+    auto ReleaseParts() -> Parts;
 
 public: // Receiving a SerializedMessage: from binary blob to SilKitMessage<T>
     explicit SerializedMessage(std::vector<uint8_t>&& blob);
@@ -78,7 +90,7 @@ public: // Receiving a SerializedMessage: from binary blob to SilKitMessage<T>
 
     auto GetStorageSize() const -> size_t
     {
-        return _buffer.PeekData().size();
+        return _buffer.PeekData().size() + _buffer.OutOfLinePayload().size();
     }
 
     auto GetHeaderSize() const -> size_t
@@ -153,6 +165,7 @@ SerializedMessage::SerializedMessage(const MessageT& message, EndpointAddress en
 
     _remoteIndex = remoteIndex;
     _endpointAddress = endpointAddress;
+    _buffer.EnableOutOfLinePayload();
     _messageKind = messageKind<MessageT>();
     _registryKind = registryMessageKind<MessageT>();
     _aggregationKind = aggregationKind<MessageT>();

@@ -45,8 +45,8 @@ struct MockServiceEndpoint : IServiceEndpoint
 struct Observation
 {
     const void* messageIdentity{nullptr};
-    const void* bodyData{nullptr};
-    size_t bodySize{0};
+    const void* sharedData{nullptr};
+    size_t sharedSize{0};
     EndpointId remoteIdx{0};
 };
 
@@ -54,13 +54,13 @@ auto Observe(const SharedSerializedMessage& msg, EndpointId remoteIdx) -> Observ
 {
     Observation observation;
     observation.messageIdentity = &msg;
-    observation.bodyData = msg.Body().AsSpan().data();
-    observation.bodySize = msg.Body().size();
+    observation.sharedData = msg.Shared().AsSpan().data();
+    observation.sharedSize = msg.Shared().size();
     observation.remoteIdx = remoteIdx;
     return observation;
 }
 
-TEST(Test_VAsioTransmitter, serializes_once_and_shares_the_body_across_peers)
+TEST(Test_VAsioTransmitter, serializes_once_and_shares_the_bytes_across_peers)
 {
     NiceMock<SilKit::Services::Logging::MockLogger> logger;
     VAsioTransmitter<WireDataMessageEvent> transmitter{&logger};
@@ -112,13 +112,13 @@ TEST(Test_VAsioTransmitter, serializes_once_and_shares_the_body_across_peers)
     {
         // one serialized message object was handed to every peer
         EXPECT_EQ(observations[i].messageIdentity, observations[0].messageIdentity);
-        // and every peer views the very same body bytes, so the payload was not copied per peer
-        EXPECT_EQ(observations[i].bodyData, observations[0].bodyData);
-        EXPECT_EQ(observations[i].bodySize, observations[0].bodySize);
+        // and every peer views the very same bytes, so the payload was not copied per peer
+        EXPECT_EQ(observations[i].sharedData, observations[0].sharedData);
+        EXPECT_EQ(observations[i].sharedSize, observations[0].sharedSize);
     }
 
-    // the payload is actually in the shared body
-    EXPECT_GE(observations[0].bodySize, payload.size());
+    // the payload is actually in the shared bytes
+    EXPECT_GE(observations[0].sharedSize, payload.size());
 
     for (size_t i = 0; i < numPeers; ++i)
     {
@@ -163,20 +163,39 @@ TEST(Test_VAsioTransmitter, a_single_receiver_is_sent_one_contiguous_message)
     EXPECT_EQ(observedRemoteIndex, EndpointId{42});
 }
 
-TEST(Test_VAsioTransmitter, header_and_body_partition_the_message)
+TEST(Test_VAsioTransmitter, metadata_and_shared_bytes_partition_the_message)
 {
-    const std::vector<uint8_t> payload(256, 0x33);
-    WireDataMessageEvent event{std::chrono::nanoseconds{7}, payload};
+    const EndpointAddress from{1, 2};
 
-    const SharedSerializedMessage shared{event, EndpointAddress{1, 2}};
+    for (const size_t payloadSize : {size_t{3}, size_t{256}, OutOfLinePayloadThreshold, 4 * OutOfLinePayloadThreshold})
+    {
+        const std::vector<uint8_t> payload(payloadSize, 0x33);
+        const WireDataMessageEvent event{std::chrono::nanoseconds{7}, payload};
 
-    EXPECT_EQ(shared.HeaderSize() + shared.Body().size(), shared.TotalSize());
-    EXPECT_EQ(shared.Body().AsSpan().data(), shared.Header().data() + shared.HeaderSize());
-    EXPECT_LE(shared.RemoteIndexOffset() + sizeof(EndpointId), shared.HeaderSize());
+        const SharedSerializedMessage msg{event, from};
 
-    // copying the body handle shares the bytes rather than copying them
-    auto bodyCopy = shared.Body();
-    EXPECT_EQ(bodyCopy.AsSpan().data(), shared.Body().AsSpan().data());
+        const auto metadata = msg.Metadata();
+        const auto shared = msg.Shared().AsSpan();
+        ASSERT_LE(msg.SharedPos(), metadata.size());
+
+        std::vector<uint8_t> bytes{metadata.begin(), metadata.begin() + msg.SharedPos()};
+        bytes.insert(bytes.end(), shared.begin(), shared.end());
+        bytes.insert(bytes.end(), metadata.begin() + msg.SharedPos(), metadata.end());
+
+        EXPECT_EQ(bytes, SerializedMessage(event, from, EndpointId{0}).ReleaseStorage()) << payloadSize;
+        EXPECT_EQ(bytes.size(), msg.TotalSize());
+        EXPECT_LE(msg.RemoteIndexOffset() + sizeof(EndpointId), shared.empty() ? metadata.size() : msg.SharedPos());
+    }
+}
+
+TEST(Test_VAsioTransmitter, a_large_payload_is_shared_without_copying_it)
+{
+    const WireDataMessageEvent event{std::chrono::nanoseconds{7},
+                                     std::vector<uint8_t>(OutOfLinePayloadThreshold, 0x33)};
+
+    const SharedSerializedMessage msg{event, EndpointAddress{1, 2}};
+
+    EXPECT_EQ(msg.Shared().AsSpan().data(), event.data.AsSpan().data());
 }
 
 TEST(Test_VAsioTransmitter, does_not_serialize_without_remote_receivers)
