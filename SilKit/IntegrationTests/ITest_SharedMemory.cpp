@@ -43,7 +43,7 @@ using SilKit::Services::PubSub::IDataPublisher;
 using SilKit::Services::PubSub::IDataSubscriber;
 using SilKit::Services::PubSub::PubSubSpec;
 
-const std::string Off{"{}"};
+const std::string Off{R"({"Middleware": {"SharedMemory": {"Enabled": false}}})"};
 const std::string On{R"({"Middleware": {"SharedMemory": {"Enabled": true}}})"};
 const std::string OnWithTcp{R"({"Middleware": {"EnableDomainSockets": false, "SharedMemory": {"Enabled": true}}})"};
 const std::string OnWithSpinning{R"({"Middleware": {"SharedMemory": {"Enabled": true, "SpinMicroseconds": 100}}})"};
@@ -206,59 +206,71 @@ protected:
         }
     }
 
+    void ExpectMessagesInOrderBetween(const std::string& senderConfiguration, const std::string& receiverConfiguration,
+                                      bool isShared)
+    {
+        // both directions, because the connection is set up by the one that joins last
+        for (const auto senderJoinsFirst : {true, false})
+        {
+            std::unique_ptr<SilKit::IParticipant> sender;
+            std::unique_ptr<SilKit::IParticipant> receiver;
+            if (senderJoinsFirst)
+            {
+                sender = Join("Sender", senderConfiguration);
+            }
+            receiver = Join("Receiver", receiverConfiguration);
+            if (!senderJoinsFirst)
+            {
+                sender = Join("Sender", senderConfiguration);
+            }
+
+            Inbox inbox;
+            inbox.Subscribe(receiver.get());
+            auto* publisher = CreatePublisher(sender.get());
+            EXPECT_EQ(BecomesShared(publisher, inbox), isShared);
+
+            ExpectAllSizesInOrder(publisher, inbox);
+        }
+    }
+
     std::unique_ptr<SilKit::Vendor::Vector::ISilKitRegistry> _registry;
     std::string _registryUri;
 };
 
-struct Combination
+TEST_F(ITest_SharedMemory, all_messages_arrive_in_order_both_on)
 {
-    std::string name;
-    std::string sender;
-    std::string receiver;
-    bool isShared;
-};
-
-class ITest_SharedMemoryCombinations
-    : public ITest_SharedMemory
-    , public testing::WithParamInterface<Combination>
-{
-};
-
-TEST_P(ITest_SharedMemoryCombinations, all_messages_arrive_in_order)
-{
-    // both directions, because the connection is set up by the one that joins last
-    for (const auto senderJoinsFirst : {true, false})
-    {
-        std::unique_ptr<SilKit::IParticipant> sender;
-        std::unique_ptr<SilKit::IParticipant> receiver;
-        if (senderJoinsFirst)
-        {
-            sender = Join("Sender", GetParam().sender);
-        }
-        receiver = Join("Receiver", GetParam().receiver);
-        if (!senderJoinsFirst)
-        {
-            sender = Join("Sender", GetParam().sender);
-        }
-
-        Inbox inbox;
-        inbox.Subscribe(receiver.get());
-        auto* publisher = CreatePublisher(sender.get());
-        EXPECT_EQ(BecomesShared(publisher, inbox), GetParam().isShared);
-
-        ExpectAllSizesInOrder(publisher, inbox);
-    }
+    ExpectMessagesInOrderBetween(On, On, true);
 }
 
-INSTANTIATE_TEST_SUITE_P(Configurations, ITest_SharedMemoryCombinations,
-                         testing::Values(Combination{"BothOn", On, On, true}, //
-                                         Combination{"Tcp", OnWithTcp, OnWithTcp, true},
-                                         Combination{"Spinning", OnWithSpinning, OnWithSpinning, true},
-                                         Combination{"SmallPool", OnWithSmallPool, On, true},
-                                         Combination{"NoPool", OnWithoutPool, On, false},
-                                         Combination{"OnlySender", On, Off, false},
-                                         Combination{"OnlyReceiver", Off, On, false}),
-                         [](const auto& info) { return info.param.name; });
+TEST_F(ITest_SharedMemory, all_messages_arrive_in_order_over_tcp)
+{
+    ExpectMessagesInOrderBetween(OnWithTcp, OnWithTcp, true);
+}
+
+TEST_F(ITest_SharedMemory, all_messages_arrive_in_order_with_spinning)
+{
+    ExpectMessagesInOrderBetween(OnWithSpinning, OnWithSpinning, true);
+}
+
+TEST_F(ITest_SharedMemory, all_messages_arrive_in_order_with_small_pool)
+{
+    ExpectMessagesInOrderBetween(OnWithSmallPool, On, true);
+}
+
+TEST_F(ITest_SharedMemory, all_messages_arrive_in_order_without_pool)
+{
+    ExpectMessagesInOrderBetween(OnWithoutPool, On, false);
+}
+
+TEST_F(ITest_SharedMemory, all_messages_arrive_in_order_only_sender_on)
+{
+    ExpectMessagesInOrderBetween(On, Off, false);
+}
+
+TEST_F(ITest_SharedMemory, all_messages_arrive_in_order_only_receiver_on)
+{
+    ExpectMessagesInOrderBetween(Off, On, false);
+}
 
 TEST_F(ITest_SharedMemory, first_messages_are_in_order_while_the_connection_switches)
 {

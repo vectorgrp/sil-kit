@@ -551,7 +551,8 @@ TEST_F(Test_ShmChannel, payloads_stay_intact_under_load)
     releasing.join();
 
     EXPECT_EQ(errors, 0u);
-    EXPECT_GT(receivedByReference, count / 2);
+    // NB: how many depends on the load of the machine, the others were sent through the socket
+    EXPECT_GT(receivedByReference, 0u);
 }
 
 } // namespace
