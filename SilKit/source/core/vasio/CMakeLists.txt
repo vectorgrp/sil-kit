@@ -63,6 +63,13 @@ add_library(O_SilKit_Core_VAsio OBJECT
     ReceiveBlobPool.hpp
     ReceiveBlobPool.cpp
 
+    shm/SharedMemorySegment.hpp
+    shm/SharedMemorySegment.cpp
+    shm/ShmPayloadPool.hpp
+    shm/ShmPayloadPool.cpp
+    shm/ShmQueues.hpp
+    shm/ShmQueues.cpp
+
     IPeerMetrics.hpp
     PeerMetrics.hpp
     PeerMetrics.cpp
@@ -84,6 +91,11 @@ if(MINGW)
     target_link_libraries(O_SilKit_Core_VAsio PUBLIC -lwsock32 -lws2_32) #windows socket/ wsa
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # shm_open, part of libc since glibc 2.34
+    target_link_libraries(O_SilKit_Core_VAsio PUBLIC rt)
+endif()
+
 
 add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_VAsioConnection.cpp LIBS S_SilKitImpl I_SilKit)
 add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_VAsioRegistry.cpp LIBS S_SilKitImpl)
@@ -103,6 +115,10 @@ add_silkit_test_to_executable(SilKitUnitTests SOURCES io/Test_IoContext.cpp LIBS
 add_silkit_test_to_executable(SilKitUnitTests SOURCES io/Test_AsioIoContext.cpp LIBS S_SilKitImpl)
 add_silkit_test_to_executable(SilKitUnitTests SOURCES io/Test_LocalSocketGuard.cpp LIBS S_SilKitImpl)
 add_silkit_test_to_executable(SilKitUnitTests SOURCES io/util/Test_TracingMacrosDetails.cpp LIBS S_SilKitImpl)
+
+add_silkit_test_to_executable(SilKitUnitTests SOURCES shm/Test_SharedMemorySegment.cpp LIBS S_SilKitImpl)
+add_silkit_test_to_executable(SilKitUnitTests SOURCES shm/Test_ShmPayloadPool.cpp LIBS S_SilKitImpl)
+add_silkit_test_to_executable(SilKitUnitTests SOURCES shm/Test_ShmQueues.cpp LIBS S_SilKitImpl)
 
 add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_ConnectPeer.cpp LIBS S_SilKitImpl I_SilKit)
 add_silkit_test_to_executable(SilKitUnitTests SOURCES Test_ConnectKnownParticipants.cpp LIBS S_SilKitImpl I_SilKit)
