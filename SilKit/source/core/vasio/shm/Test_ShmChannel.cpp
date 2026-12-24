@@ -554,6 +554,85 @@ TEST_F(Test_ShmChannelMalicious, invalid_records_are_rejected)
     }
 }
 
+TEST_F(Test_ShmChannelMalicious, random_data_never_leads_outside_of_the_shared_memory)
+{
+    // NB: the errors that this may cause are mostly found by the address sanitizer
+    std::mt19937 random{4711};
+    size_t protocolErrors{0};
+    for (int round = 0; round < 300; ++round)
+    {
+        SetUp();
+        OfferSegment();
+        std::vector<ShmChannel::IncomingMessage> held;
+        size_t sum{0};
+        try
+        {
+            for (int step = 0; step < 100; ++step)
+            {
+                switch (random() % 8)
+                {
+                case 0:
+                {
+                    Bytes body(random() % 60);
+                    std::generate(body.begin(), body.end(), [&] { return static_cast<uint8_t>(random()); });
+                    writer->TryWrite(random() % 9, {SilKit::Util::Span<const uint8_t>{body}});
+                    break;
+                }
+                case 1:
+                case 2:
+                    writer->TryWrite(
+                        2, {SilKit::Util::Span<const uint8_t>{
+                               Reference(random() % (size + 10), random() % 5000, 0, random() % 4100, random() % 6)}});
+                    break;
+                case 3:
+                {
+                    // anywhere, but often in the positions and flags at the start
+                    const auto end = memory.Size() - sizeof(uint32_t);
+                    const auto offset = 64 + random() % (random() % 2 == 0 ? 384 : end - 64);
+                    const auto value = static_cast<uint32_t>(random() % 2 == 0 ? random() : random() % 100);
+                    if (random() % 10 == 0)
+                    {
+                        std::memcpy(memory.Data() + offset, &value, sizeof(value));
+                    }
+                    break;
+                }
+                case 4:
+                case 5:
+                    if (auto message = victim->TryReceive(b.blobPool))
+                    {
+                        if (message->isInSocket)
+                        {
+                            victim->CountMessageFromSocket();
+                        }
+                        for (const auto bytes : {message->metadata.AsSpan(), message->payload.AsSpan()})
+                        {
+                            sum = std::accumulate(bytes.begin(), bytes.end(), sum);
+                        }
+                        ASSERT_LE(message->payloadPos, message->metadata.size());
+                        held.push_back(std::move(*message));
+                    }
+                    break;
+                case 6:
+                    victim->TrySend({Bytes(4), b.Allocate(Bytes(2000)), 4, true});
+                    victim->ReleaseReturnedPayloads();
+                    break;
+                case 7:
+                    held.clear();
+                    victim->SendPendingNotices();
+                    victim->PrepareToSleep();
+                    victim->ConsumeNeedsDoorbell();
+                    break;
+                }
+            }
+        }
+        catch (const ShmProtocolError&)
+        {
+            ++protocolErrors;
+        }
+    }
+    EXPECT_GT(protocolErrors, 100u);
+}
+
 TEST_F(Test_ShmChannelMalicious, segment_that_cannot_be_opened_is_no_error)
 {
     Bytes body(16);

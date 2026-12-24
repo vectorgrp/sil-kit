@@ -226,6 +226,8 @@ protected:
         // both directions, because the connection is set up by the one that joins last
         for (const auto senderJoinsFirst : {true, false})
         {
+            // NB: before the participants, which may call the handlers until they are destroyed
+            Inbox inbox;
             std::unique_ptr<SilKit::IParticipant> sender;
             std::unique_ptr<SilKit::IParticipant> receiver;
             if (senderJoinsFirst)
@@ -238,7 +240,6 @@ protected:
                 sender = Join("Sender", senderConfiguration);
             }
 
-            Inbox inbox;
             inbox.Subscribe(receiver.get());
             auto* publisher = CreatePublisher(sender.get());
             EXPECT_EQ(BecomesShared(publisher, inbox), isShared);
@@ -332,18 +333,19 @@ TEST_F(ITest_SharedMemory, answers_and_bursts_stay_in_order)
     // Single messages that are answered take a different path than bursts, change between them all the time.
     for (const auto& configuration : {On, OnWithSpinning})
     {
+        // NB: before the participants, which may call the handlers until they are destroyed
+        std::atomic<uint32_t> errors{0};
+        Inbox inbox;
         auto pinging = Join("Pinging", configuration);
         auto echoing = Join("Echoing", configuration);
 
         auto* echo = echoing->CreateDataPublisher("Publisher", PubSubSpec{"Echo", {}}, 1);
-        std::atomic<uint32_t> errors{0};
         echoing->CreateDataSubscriber("Subscriber", PubSubSpec{"Topic", {}},
                                       [&, expected = 0u](IDataSubscriber*, const DataMessageEvent& event) mutable {
             errors += IsIntact(event.data, expected++) ? 0 : 1;
             echo->Publish(event.data);
         });
 
-        Inbox inbox;
         inbox.Subscribe(pinging.get(), 0us, "Echo");
         auto* publisher = CreatePublisher(pinging.get());
 
@@ -372,9 +374,9 @@ TEST_F(ITest_SharedMemory, answers_and_bursts_stay_in_order)
 
 TEST_F(ITest_SharedMemory, slow_receiver_gets_all_messages)
 {
+    Inbox inbox;
     auto sender = Join("Sender", OnWithSmallPool);
     auto receiver = Join("Receiver", On);
-    Inbox inbox;
     inbox.Subscribe(receiver.get(), 1ms);
     auto* publisher = CreatePublisher(sender.get());
     ASSERT_TRUE(BecomesShared(publisher, inbox));
@@ -395,16 +397,16 @@ TEST_F(ITest_SharedMemory, slow_receiver_gets_all_messages)
 
 TEST_F(ITest_SharedMemory, last_messages_of_a_leaving_participant_arrive)
 {
-    auto receiver = Join("Receiver", On);
     Inbox inbox;
+    auto receiver = Join("Receiver", On);
     inbox.Subscribe(receiver.get());
 
     for (int round = 0; round < 20; ++round)
     {
-        auto sender = Join("Sender", On);
-        // Confirms that everything before it is in the ring. The messages are small and few enough to fit into it:
-        // what still waits for the socket or for space is lost when a participant leaves, with and without shared memory.
         std::promise<void> answered;
+        auto sender = Join("Sender", On);
+        // The answer confirms that everything before it is in the ring. The messages are small and few enough to fit into it:
+        // what still waits for the socket or for space is lost when a participant leaves, with and without shared memory.
         sender->CreateDataSubscriber("Confirmation", PubSubSpec{"Topic", {}},
                                      [&, done = false](IDataSubscriber*, const DataMessageEvent& event) mutable {
             if (event.data.size() == 5 && !done)
@@ -430,11 +432,11 @@ TEST_F(ITest_SharedMemory, last_messages_of_a_leaving_participant_arrive)
 
 TEST_F(ITest_SharedMemory, participants_can_join_and_leave_during_traffic)
 {
+    std::atomic<uint32_t> receivedByPermanent{0};
+    std::atomic<uint32_t> errors{0};
     auto sender = Join("Sender", OnWithSpinning);
     auto* publisher = CreatePublisher(sender.get());
     auto permanent = Join("Permanent", On);
-    std::atomic<uint32_t> receivedByPermanent{0};
-    std::atomic<uint32_t> errors{0};
     permanent->CreateDataSubscriber("Subscriber", PubSubSpec{"Topic", {}},
                                     [&](IDataSubscriber*, const DataMessageEvent& event) {
         uint32_t number{0};
@@ -569,6 +571,13 @@ TEST_F(ITest_SharedMemory, data_arrives_before_the_next_simulation_step)
 TEST_F(ITest_SharedMemory, rpc_works_in_both_directions)
 {
     using namespace SilKit::Services::Rpc;
+    std::mutex mutex;
+    std::condition_variable changed;
+    uint32_t answers{0};
+    uint32_t unavailable{0};
+    uint32_t errors{0};
+    size_t expectedSize{0};
+
     auto clientParticipant = Join("Client", On);
     auto serverParticipant = Join("Server", On);
     serverParticipant->CreateRpcServer("Server", RpcSpec{"Function", {}},
@@ -581,12 +590,6 @@ TEST_F(ITest_SharedMemory, rpc_works_in_both_directions)
         server->SubmitResult(event.callHandle, result);
     });
 
-    std::mutex mutex;
-    std::condition_variable changed;
-    uint32_t answers{0};
-    uint32_t unavailable{0};
-    uint32_t errors{0};
-    size_t expectedSize{0};
     auto* client = clientParticipant->CreateRpcClient("Client", RpcSpec{"Function", {}},
                                                       [&](IRpcClient*, const RpcCallResultEvent& event) {
         std::lock_guard<std::mutex> lock{mutex};

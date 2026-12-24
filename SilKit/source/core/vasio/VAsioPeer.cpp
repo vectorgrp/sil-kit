@@ -644,7 +644,17 @@ void VAsioPeer::DispatchBlob(SilKit::Util::SharedSpan<uint8_t> blob)
     }
     else if (message.GetMessageKind() == VAsioMsgKind::SilKitSharedMemoryControl)
     {
-        HandleSharedMemoryControl(message.Deserialize<SharedMemoryControl>());
+        SharedMemoryControl control;
+        try
+        {
+            control = message.Deserialize<SharedMemoryControl>();
+        }
+        catch (const std::exception&)
+        {
+            // Stays invalid, which disconnects the other participant.
+            control = {};
+        }
+        HandleSharedMemoryControl(control);
     }
     else if (_receivesFromSharedMemory)
     {

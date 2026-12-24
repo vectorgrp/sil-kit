@@ -17,6 +17,8 @@
 #include "core/vasio/ReceiveBlobPool.hpp"
 #include "core/vasio/SharedSerializedMessage.hpp"
 #include "core/vasio/io/mock/MockIoContext.hpp"
+#include "core/vasio/shm/SharedMemorySegment.hpp"
+#include "core/vasio/shm/ShmPayloadPool.hpp"
 #include "core/vasio/io/mock/MockRawByteStream.hpp"
 #include "core/vasio/io/mock/MockTimer.hpp"
 #include "services/logging/MockLogger.hpp"
@@ -87,30 +89,36 @@ struct TestPeerListener : IVAsioPeerListener
 class PeerUnderTest
 {
 public:
-    explicit PeerUnderTest(bool useReceiveBlobPool = true)
+    explicit PeerUnderTest(bool useReceiveBlobPool = true, VAsioPeer::SharedMemoryOptions sharedMemoryOptions = {})
         : _pool{useReceiveBlobPool}
     {
         ON_CALL(_ioContext, Dispatch(_)).WillByDefault([](std::function<void()> function) { function(); });
-        ON_CALL(_ioContext, Post(_)).WillByDefault([](std::function<void()> function) { function(); });
+        ON_CALL(_ioContext, Post(_)).WillByDefault([this](std::function<void()> function) {
+            _posted.push_back(std::move(function));
+        });
         ON_CALL(_ioContext, MakeTimer()).WillByDefault([]() -> std::unique_ptr<VSilKit::ITimer> {
             return std::make_unique<NiceMock<VSilKit::MockTimer>>();
         });
 
         auto stream = std::make_unique<NiceMock<VSilKit::MockRawByteStream>>();
         _stream = stream.get();
+        _stream->localEndpoint = "local:///test";
+        _stream->remoteEndpoint = "local:///test";
         ON_CALL(*_stream, SetListener(_)).WillByDefault([this](VSilKit::IRawByteStreamListener& listener) {
             _streamListener = &listener;
         });
         ON_CALL(*_stream, AsyncWriteSome(_)).WillByDefault([this](VSilKit::ConstBufferSequence sequence) {
             _writes.emplace_back(sequence.begin(), sequence.end());
         });
+        ON_CALL(*_stream, Shutdown()).WillByDefault([this] { _isShutDown = true; });
         ON_CALL(*_stream, AsyncReadSome(_)).WillByDefault([this](VSilKit::MutableBufferSequence sequence) {
             _reads.emplace_back(sequence.begin(), sequence.end());
             ++_readCount;
         });
 
-        _peer = std::make_unique<VAsioPeer>(&_listener, &_ioContext, std::move(stream), &_logger,
-                                            std::make_unique<VSilKit::NoMetrics>(), &_pool);
+        _peer =
+            std::make_unique<VAsioPeer>(&_listener, &_ioContext, std::move(stream), &_logger,
+                                        std::make_unique<VSilKit::NoMetrics>(), &_pool, std::move(sharedMemoryOptions));
     }
 
     auto Peer() -> VAsioPeer&
@@ -121,6 +129,23 @@ public:
     auto Listener() -> TestPeerListener&
     {
         return _listener;
+    }
+
+    //! Run what the peer has posted to its io context. Returns false if there was nothing.
+    auto RunPosted() -> bool
+    {
+        auto posted = std::move(_posted);
+        _posted.clear();
+        for (const auto& function : posted)
+        {
+            function();
+        }
+        return !posted.empty();
+    }
+
+    auto IsShutDown() const -> bool
+    {
+        return _isShutDown;
     }
 
     auto WriteCount() const -> size_t
@@ -192,6 +217,10 @@ public:
         size_t offset{0};
         while (offset < bytes.size())
         {
+            if (_isShutDown)
+            {
+                return;
+            }
             ASSERT_FALSE(_reads.empty()) << "the peer did not request a read";
             const auto buffers = _reads.back();
             _reads.clear();
@@ -233,6 +262,8 @@ private:
     std::vector<std::vector<VSilKit::ConstBuffer>> _writes;
     size_t _completedWrites{0};
     size_t _readCount{0};
+    std::vector<std::function<void()>> _posted;
+    bool _isShutDown{false};
     std::vector<std::vector<VSilKit::MutableBuffer>> _reads;
 
     std::unique_ptr<VAsioPeer> _peer;
@@ -803,5 +834,220 @@ INSTANTIATE_TEST_SUITE_P(ReceiveBlobPool, Test_VAsioPeerReceive, testing::Values
                          [](const testing::TestParamInfo<bool>& info) {
     return std::string{info.param ? "Enabled" : "Disabled"};
 });
+
+// ================================================================================
+//  Shared memory
+// ================================================================================
+
+class Test_VAsioPeerSharedMemory : public testing::Test
+{
+protected:
+    struct Side
+    {
+        explicit Side(std::chrono::microseconds spinDuration = {})
+            : pool{std::make_shared<VSilKit::ShmPayloadPool>(4 * 1024 * 1024)}
+            , peer{true, VAsioPeer::SharedMemoryOptions{pool, spinDuration}}
+        {
+            peer.Listener().onData = [this](SerializedMessage& message) {
+                const auto event = message.Deserialize<WireDataMessageEvent>();
+                received.emplace_back(event.timestamp.count(), ToStdVector(event.data.AsSpan()));
+            };
+            peer.Peer().StartAsyncRead();
+        }
+
+        void Send(size_t size)
+        {
+            WireDataMessageEvent event{std::chrono::nanoseconds{sentSizes.size()},
+                                       MakePayload(size, static_cast<uint8_t>(sentSizes.size()))};
+            sentSizes.push_back(size);
+            peer.Peer().SendSilKitMsg(SerializedMessage{event, From, EndpointId{42}});
+        }
+
+        void SendControl(SharedMemoryControlKind kind, size_t truncatedBy = 0)
+        {
+            SharedMemoryControl control;
+            control.kind = kind;
+            control.segmentName = "silkit_00000000000000000000";
+            auto bytes = SerializedMessage{control}.ReleaseStorage();
+            bytes.resize(bytes.size() - truncatedBy);
+            const auto size = static_cast<uint32_t>(bytes.size());
+            std::memcpy(bytes.data(), &size, sizeof(size));
+            peer.Feed(bytes);
+        }
+
+        std::shared_ptr<VSilKit::ShmPayloadPool> pool;
+        std::vector<std::pair<int64_t, std::vector<uint8_t>>> received;
+        std::vector<size_t> sentSizes;
+        PeerUnderTest peer;
+    };
+
+    void SetUp() override
+    {
+        if (!VSilKit::SharedMemorySegment::IsSupported())
+        {
+            GTEST_SKIP() << "shared memory is not supported on this platform";
+        }
+    }
+
+    static auto Transfer(Side& from, Side& to) -> bool
+    {
+        const auto bytes = from.peer.DrainWrites();
+        socketBytes += bytes.size();
+        if (to.peer.IsShutDown())
+        {
+            return false;
+        }
+        to.peer.Feed(bytes);
+        return !bytes.empty();
+    }
+
+    static void RunUntilIdle(Side& a, Side& b)
+    {
+        for (size_t i = 0; i < 1'000'000; ++i)
+        {
+            const auto wasBusy = {a.peer.RunPosted(), b.peer.RunPosted(), Transfer(a, b), Transfer(b, a)};
+            if (std::none_of(wasBusy.begin(), wasBusy.end(), [](bool isBusy) { return isBusy; }))
+            {
+                return;
+            }
+        }
+        FAIL() << "the peers do not become idle";
+    }
+
+    static void ExpectEverythingReceived(const Side& from, const Side& to)
+    {
+        ASSERT_EQ(to.received.size(), from.sentSizes.size());
+        for (size_t i = 0; i < to.received.size(); ++i)
+        {
+            ASSERT_EQ(to.received[i].first, static_cast<int64_t>(i));
+            ASSERT_EQ(to.received[i].second, MakePayload(from.sentSizes[i], static_cast<uint8_t>(i))) << i;
+        }
+    }
+
+    static size_t socketBytes;
+};
+size_t Test_VAsioPeerSharedMemory::socketBytes{0};
+
+TEST_F(Test_VAsioPeerSharedMemory, large_payloads_do_not_pass_through_the_socket)
+{
+    Side a;
+    Side b;
+    a.peer.Peer().OfferSharedMemory();
+    RunUntilIdle(a, b);
+    // The first message creates the segment, and the second one offers it.
+    for (int i = 0; i < 2; ++i)
+    {
+        a.Send(100'000);
+        RunUntilIdle(a, b);
+    }
+
+    socketBytes = 0;
+    for (int i = 0; i < 10; ++i)
+    {
+        a.Send(100'000);
+        b.Send(10'000);
+        RunUntilIdle(a, b);
+    }
+
+    EXPECT_LT(socketBytes, 5'000u);
+    ExpectEverythingReceived(a, b);
+    ExpectEverythingReceived(b, a);
+}
+
+TEST_F(Test_VAsioPeerSharedMemory, any_interleaving_keeps_the_order)
+{
+    std::mt19937 random{4711};
+    for (int round = 0; round < 60; ++round)
+    {
+        SCOPED_TRACE(round);
+        Side a{std::chrono::microseconds{round % 3 == 0 ? 20 : 0}};
+        Side b;
+        const size_t sizes[]{0, 10, 10, 10, 1500, 3000, 20'000, 100'000, 1'500'000};
+        for (int step = 0; step < 400; ++step)
+        {
+            auto& side = random() % 2 == 0 ? a : b;
+            auto& other = &side == &a ? b : a;
+            switch (random() % 5)
+            {
+            case 0:
+                side.Send(sizes[random() % (random() % 4 == 0 ? 9 : 6)]);
+                break;
+            case 1:
+                side.peer.RunPosted();
+                break;
+            case 2:
+            case 3:
+                Transfer(side, other);
+                break;
+            case 4:
+                if (step > round && random() % 10 == 0)
+                {
+                    a.peer.Peer().OfferSharedMemory();
+                }
+                break;
+            }
+        }
+        RunUntilIdle(a, b);
+        ExpectEverythingReceived(a, b);
+        ExpectEverythingReceived(b, a);
+        ASSERT_FALSE(a.peer.IsShutDown() || b.peer.IsShutDown());
+    }
+}
+
+TEST_F(Test_VAsioPeerSharedMemory, unexpected_control_messages_disconnect_the_peer)
+{
+    using Kind = SharedMemoryControlKind;
+    for (const auto kind : {Kind::Invalid, Kind::Accept, Kind::Reject, Kind::Switch, static_cast<Kind>(77)})
+    {
+        Side side;
+        side.SendControl(kind);
+        EXPECT_TRUE(side.peer.IsShutDown()) << static_cast<int>(kind);
+    }
+
+    for (const size_t truncatedBy : {1, 16, 20, 40})
+    {
+        Side side;
+        side.SendControl(Kind::Offer, truncatedBy);
+        EXPECT_TRUE(side.peer.IsShutDown()) << truncatedBy;
+    }
+}
+
+TEST_F(Test_VAsioPeerSharedMemory, offer_that_cannot_be_opened_is_rejected)
+{
+    Side side;
+    side.SendControl(SharedMemoryControlKind::Offer);
+
+    EXPECT_FALSE(side.peer.IsShutDown());
+    EXPECT_FALSE(side.peer.DrainWrites().empty());
+    side.Send(10);
+    EXPECT_EQ(side.peer.DrainWrites().empty(), false) << "must continue with the socket";
+}
+
+TEST_F(Test_VAsioPeerSharedMemory, any_sequence_of_control_messages_is_handled)
+{
+    std::mt19937 random{4711};
+    for (int round = 0; round < 500; ++round)
+    {
+        SCOPED_TRACE(round);
+        Side a;
+        Side b;
+        if (round % 2 == 0)
+        {
+            a.peer.Peer().OfferSharedMemory();
+        }
+        for (int i = 0; i < 10 && !a.peer.IsShutDown() && !b.peer.IsShutDown(); ++i)
+        {
+            if (random() % 2 == 0)
+            {
+                RunUntilIdle(a, b);
+            }
+            else
+            {
+                (random() % 2 == 0 ? a : b).SendControl(static_cast<SharedMemoryControlKind>(random() % 7));
+                a.Send(random() % 3000);
+            }
+        }
+    }
+}
 
 } // namespace
