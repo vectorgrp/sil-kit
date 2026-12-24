@@ -60,6 +60,13 @@ inline constexpr auto messageKind<ProxyMessage>() -> VAsioMsgKind
     return VAsioMsgKind::SilKitProxyMessage;
 }
 
+// Shared memory
+template <>
+inline constexpr auto messageKind<SharedMemoryControl>() -> VAsioMsgKind
+{
+    return VAsioMsgKind::SilKitSharedMemoryControl;
+}
+
 template <typename MessageT>
 inline constexpr auto registryMessageKind() -> RegistryMessageKind
 {

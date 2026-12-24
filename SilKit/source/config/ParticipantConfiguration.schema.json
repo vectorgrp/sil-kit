@@ -1098,6 +1098,32 @@
           "description": "By default, requesting connection of other participants, and honoring these requests by other participants is enabled",
           "default": true,
           "examples": [true]
+        },
+        "SharedMemory": {
+          "type": "object",
+          "description": "Exchange messages with participants on the same computer through shared memory. Both participants have to enable it, otherwise sockets are used",
+          "properties": {
+            "Enabled": {
+              "type": "boolean",
+              "default": false,
+              "examples": [true]
+            },
+            "MaxPoolSizeMiB": {
+              "type": "integer",
+              "description": "Limits the memory for payloads that this participant sends. Further payloads are sent through sockets",
+              "minimum": 0,
+              "default": 256,
+              "examples": [256]
+            },
+            "SpinMicroseconds": {
+              "type": "integer",
+              "description": "How long to poll for further messages before sleeping, which reduces the latency at the cost of CPU time",
+              "minimum": 0,
+              "default": 0,
+              "examples": [0, 50]
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

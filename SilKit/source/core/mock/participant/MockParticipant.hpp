@@ -644,6 +644,13 @@ public:
     {
         return &mockServiceDiscovery;
     }
+    auto GetPayloadAllocator() -> VSilKit::IPayloadAllocator& override
+    {
+        return payloadAllocator;
+    }
+
+    VSilKit::HeapPayloadAllocator payloadAllocator;
+
     auto GetRequestReplyService() -> RequestReply::IRequestReplyService* override
     {
         return &mockRequestReplyService;

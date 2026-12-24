@@ -51,7 +51,7 @@ public: // Methods
     void ReplayMessage(const SilKit::IReplayMessage* message) override;
 
 private: // Methods
-    void PublishInternal(Util::Span<const uint8_t> data);
+    void PublishInternal(Util::SharedSpan<uint8_t> data);
 
 private: // Member
     std::string _topic;

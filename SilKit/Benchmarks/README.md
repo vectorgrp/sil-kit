@@ -32,6 +32,8 @@ python SilKit/Benchmarks/RunBenchmarks.py compare results.json base new
 
 - `--suite full` runs all sizes, transports and receiver counts, and takes long. `--filter`, `--seconds` and
   `--repetitions` shorten a run; `--list` prints the cases.
+- Append `,shm` or `,shm-spin` to the directory of a build to measure it with shared memory, without and with
+  spinning, e.g. `--build shm=_build/release/Release,shm`.
 - Do not use the machine otherwise. Compile before measuring, not meanwhile.
 - `compare` prints the ratio of the medians with a bootstrapped 95% interval. Changes within the interval or the
   threshold are reported as `no change`. Compare a build with a copy of itself to see the noise of a machine.

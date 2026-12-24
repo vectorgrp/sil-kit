@@ -38,6 +38,7 @@ void Serialize(MessageBuffer& buffer, const SubscriptionAcknowledge& msg);
 void Serialize(MessageBuffer& buffer, const KnownParticipants& msg);
 void Serialize(MessageBuffer& buffer, const ProxyMessage& msg);
 void Serialize(MessageBuffer& buffer, const RemoteParticipantConnectRequest& msg);
+void Serialize(MessageBuffer& buffer, const SharedMemoryControl& msg);
 
 void Deserialize(MessageBuffer& buffer, ParticipantAnnouncement& out);
 void Deserialize(MessageBuffer& buffer, ParticipantAnnouncementReply& out);
@@ -46,6 +47,7 @@ void Deserialize(MessageBuffer&, SubscriptionAcknowledge&);
 void Deserialize(MessageBuffer& buffer, KnownParticipants& out);
 void Deserialize(MessageBuffer& buffer, ProxyMessage& out);
 void Deserialize(MessageBuffer& buffer, RemoteParticipantConnectRequest& out);
+void Deserialize(MessageBuffer& buffer, SharedMemoryControl& out);
 
 } // namespace Core
 } // namespace SilKit

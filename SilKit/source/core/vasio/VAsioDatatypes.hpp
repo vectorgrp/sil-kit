@@ -130,6 +130,32 @@ struct ProxyMessage
     std::vector<uint8_t> payload;
 };
 
+enum class SharedMemoryControlKind : uint8_t
+{
+    Invalid = 0,
+    //! The connecting side has created shared memory.
+    Offer = 1,
+    //! The accepting side has mapped it. All further messages from this side are sent through shared memory.
+    Accept = 2,
+    //! The accepting side cannot use it, both sides stay on the socket.
+    Reject = 3,
+    //! All further messages from the connecting side are sent through shared memory.
+    Switch = 4,
+    //! There is something to do in shared memory: messages to read, or space to write.
+    Doorbell = 5,
+};
+
+//! Controls the use of shared memory for the connection on which it is sent.
+struct SharedMemoryControl
+{
+    SharedMemoryControlKind kind{SharedMemoryControlKind::Invalid};
+
+    // Only for SharedMemoryControlKind::Offer, see VSilKit::ShmChannelOffer
+    uint32_t layoutVersion{0};
+    std::string segmentName;
+    std::array<uint8_t, 16> nonce{};
+};
+
 enum class MessageAggregationKind : uint8_t
 {
     UserDataMessage = 0,

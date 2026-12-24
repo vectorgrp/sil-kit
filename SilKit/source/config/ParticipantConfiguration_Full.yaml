@@ -194,6 +194,10 @@ Middleware:
   RegistryAsFallbackProxy: false
   ConnectTimeoutSeconds: 1.234
   ExperimentalRemoteParticipantConnection: false
+  SharedMemory:
+    Enabled: true
+    MaxPoolSizeMiB: 64
+    SpinMicroseconds: 50
 Experimental:
   TimeSynchronization:
     AnimationFactor: 1.5

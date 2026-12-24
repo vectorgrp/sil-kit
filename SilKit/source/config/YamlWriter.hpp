@@ -71,6 +71,7 @@ public:
     void Write(const SilKit::Config::TraceSource& obj);
     void Write(const SilKit::Config::TraceSource::Type& obj);
     void Write(const SilKit::Config::Extensions& obj);
+    void Write(const SilKit::Config::SharedMemory& obj);
     void Write(const SilKit::Config::Middleware& obj);
     void Write(const SilKit::Config::Includes& obj);
     void Write(const SilKit::Config::Aggregation& obj);

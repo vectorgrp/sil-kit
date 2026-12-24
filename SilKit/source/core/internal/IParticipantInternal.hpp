@@ -13,6 +13,7 @@
 #include "config/ParticipantConfiguration.hpp"
 
 #include "core/internal/internal_fwd.hpp"
+#include "core/internal/IPayloadAllocator.hpp"
 #include "core/internal/IServiceEndpoint.hpp"
 #include "core/service/ServiceDatatypes.hpp"
 #include "core/requests/RequestReplyDatatypes.hpp"
@@ -270,6 +271,9 @@ public:
     // Request replay service for internal RPC and barriers
     virtual auto GetRequestReplyService() -> RequestReply::IRequestReplyService* = 0;
     virtual auto GetParticipantRepliesProcedure() -> RequestReply::IParticipantReplies* = 0;
+
+    //! \brief Provides the memory into which payloads are copied for sending. Valid for the lifetime of the participant.
+    virtual auto GetPayloadAllocator() -> VSilKit::IPayloadAllocator& = 0;
 
     // Internal DataSubscriber that is only created on a matching data connection
     virtual auto CreateDataSubscriberInternal(

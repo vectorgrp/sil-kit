@@ -31,6 +31,9 @@ TEST_F(Test_YamlValidator, validate_without_warnings)
     cfg.middleware.tcpQuickAck = true;
     cfg.middleware.tcpReceiveBufferSize = 1234;
     cfg.middleware.tcpSendBufferSize = 1234;
+    cfg.middleware.sharedMemory.enabled = true;
+    cfg.middleware.sharedMemory.maxPoolSizeMiB = 1234;
+    cfg.middleware.sharedMemory.spinMicroseconds = 1234;
 
     std::stringstream stream;
     auto jsonString = SerializeAsJson(cfg);

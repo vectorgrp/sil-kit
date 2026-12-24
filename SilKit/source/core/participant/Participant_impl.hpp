@@ -943,6 +943,12 @@ auto Participant<SilKitConnectionT>::GetServiceDiscovery() -> Discovery::IServic
 
 
 template <class SilKitConnectionT>
+auto Participant<SilKitConnectionT>::GetPayloadAllocator() -> VSilKit::IPayloadAllocator&
+{
+    return _connection.GetPayloadAllocator();
+}
+
+template <class SilKitConnectionT>
 auto Participant<SilKitConnectionT>::GetRequestReplyService() -> RequestReply::IRequestReplyService*
 {
     auto* controller =

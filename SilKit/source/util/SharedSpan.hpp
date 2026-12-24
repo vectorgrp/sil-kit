@@ -48,6 +48,9 @@ public:
     //! \brief Views all of a vector, sharing its ownership instead of copying, e.g. a pooled receive blob.
     explicit SharedSpan(std::shared_ptr<const std::vector<T>> owner);
 
+    //! \brief Views memory that stays valid for as long as the owner is referenced.
+    SharedSpan(std::shared_ptr<const void> owner, Span<const T> view);
+
     // NB: & -qualified so that a span cannot be taken from a temporary SharedSpan, which would
     //     drop the last reference to the owner and leave the span dangling.
     auto AsSpan() const& -> Span<const T>;
@@ -116,6 +119,13 @@ SharedSpan<T>::SharedSpan(std::shared_ptr<const std::vector<T>> owner)
         _view = Span<const T>{owner->data(), owner->size()};
         _owner = std::move(owner);
     }
+}
+
+template <typename T>
+SharedSpan<T>::SharedSpan(std::shared_ptr<const void> owner, Span<const T> view)
+    : _owner{std::move(owner)}
+    , _view{view}
+{
 }
 
 template <typename T>

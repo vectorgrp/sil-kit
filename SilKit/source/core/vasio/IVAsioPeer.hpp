@@ -51,6 +51,9 @@ public:
 
     virtual void EnableAggregation() = 0;
 
+    //! \brief Try to continue the connection through shared memory. The other side must have the capability.
+    virtual void OfferSharedMemory() {}
+
     virtual void InitializeMetrics(VSilKit::IMetricsManager*) = 0;
 };
 

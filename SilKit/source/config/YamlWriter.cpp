@@ -537,6 +537,15 @@ void YamlWriter::Write(const SilKit::Config::Extensions& obj)
 }
 
 
+void YamlWriter::Write(const SilKit::Config::SharedMemory& obj)
+{
+    static const SilKit::Config::SharedMemory defaultObj;
+    MakeMap();
+    NonDefaultWrite(obj.enabled, "Enabled", defaultObj.enabled);
+    NonDefaultWrite(obj.maxPoolSizeMiB, "MaxPoolSizeMiB", defaultObj.maxPoolSizeMiB);
+    NonDefaultWrite(obj.spinMicroseconds, "SpinMicroseconds", defaultObj.spinMicroseconds);
+}
+
 void YamlWriter::Write(const SilKit::Config::Middleware& obj)
 {
     static const SilKit::Config::Middleware defaultObj;
@@ -553,6 +562,7 @@ void YamlWriter::Write(const SilKit::Config::Middleware& obj)
     NonDefaultWrite(obj.experimentalRemoteParticipantConnection, "ExperimentalRemoteParticipantConnection",
                     defaultObj.experimentalRemoteParticipantConnection);
     NonDefaultWrite(obj.connectTimeoutSeconds, "ConnectTimeoutSeconds", defaultObj.connectTimeoutSeconds);
+    NonDefaultWrite(obj.sharedMemory, "SharedMemory", defaultObj.sharedMemory);
 }
 
 

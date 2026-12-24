@@ -1,5 +1,11 @@
 # [5.0.10] - UNRELEASED
 
+## Added
+
+- Participants on the same host can exchange messages through shared memory instead of sockets, which is faster above all
+  for payloads of several KiB and more, and for many receivers. It is off by default and used between participants that
+  both set `Middleware/SharedMemory/Enabled`; all others continue to use sockets. Applications need no changes.
+
 ## Changed
 
 - Payloads of 1 KiB and more are copied less often between participants: the sender writes them to the socket without

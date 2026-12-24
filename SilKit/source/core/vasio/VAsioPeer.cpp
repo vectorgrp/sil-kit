@@ -37,6 +37,19 @@ namespace Core {
 VAsioPeer::VAsioPeer(IVAsioPeerListener* listener, IIoContext* ioContext, std::unique_ptr<IRawByteStream> stream,
                      Services::Logging::ILoggerInternal* logger, std::unique_ptr<VSilKit::IPeerMetrics> peerMetrics,
                      ReceiveBlobPool* receiveBlobPool)
+    : VAsioPeer{listener,
+                ioContext,
+                std::move(stream),
+                logger,
+                std::move(peerMetrics),
+                receiveBlobPool,
+                SharedMemoryOptions{}}
+{
+}
+
+VAsioPeer::VAsioPeer(IVAsioPeerListener* listener, IIoContext* ioContext, std::unique_ptr<IRawByteStream> stream,
+                     Services::Logging::ILoggerInternal* logger, std::unique_ptr<VSilKit::IPeerMetrics> peerMetrics,
+                     ReceiveBlobPool* receiveBlobPool, SharedMemoryOptions sharedMemoryOptions)
     : _listener{listener}
     , _ioContext{ioContext}
     , _socket{std::move(stream)}
@@ -44,6 +57,7 @@ VAsioPeer::VAsioPeer(IVAsioPeerListener* listener, IIoContext* ioContext, std::u
     , _msgBuffer{4096}
     , _receiveBlobPool{receiveBlobPool}
     , _peerMetrics{std::move(peerMetrics)}
+    , _sharedMemoryOptions{std::move(sharedMemoryOptions)}
 {
     _socket->SetListener(*this);
 
@@ -65,6 +79,7 @@ void VAsioPeer::Shutdown()
     {
         std::unique_lock<decltype(_sendingQueueMutex)> lock{_sendingQueueMutex};
         _sendingQueue.clear();
+        _sharedMemorySendingQueue.clear();
     }
 
     _socket->Shutdown();
@@ -117,6 +132,7 @@ void VAsioPeer::SendSilKitMsg(SerializedMessage buffer)
     item.SetMetadata(std::move(parts.metadata));
     item.shared = std::move(parts.payload);
     item.sharedPos = parts.payloadPos;
+    item.sharedIsPayload = !item.shared.empty();
 
     DispatchSendItem(std::move(item), aggregationKind);
 }
@@ -132,6 +148,7 @@ void VAsioPeer::SendSilKitMsg(const SharedSerializedMessage& msg, EndpointId rem
     item.SetMetadata(msg.Metadata());
     item.shared = msg.Shared();
     item.sharedPos = msg.SharedPos();
+    item.sharedIsPayload = msg.SharedIsPayload();
 
     // NB: same encoding as MessageBuffer uses for an EndpointId.
     std::memcpy(item.MutableMetadata() + msg.RemoteIndexOffset(), &remoteIdx, sizeof(remoteIdx));
@@ -141,7 +158,12 @@ void VAsioPeer::SendSilKitMsg(const SharedSerializedMessage& msg, EndpointId rem
 
 void VAsioPeer::DispatchSendItem(SendItem item, MessageAggregationKind aggregationKind)
 {
-    if (_useAggregation && aggregationKind == MessageAggregationKind::UserDataMessage)
+    if (_sendsThroughSharedMemory)
+    {
+        // aggregation would only delay the messages
+        EnqueueSendItem(std::move(item));
+    }
+    else if (_useAggregation && aggregationKind == MessageAggregationKind::UserDataMessage)
     {
         Aggregate(item);
     }
@@ -190,12 +212,18 @@ auto VAsioPeer::SendItem::MutableMetadata() -> uint8_t*
     return ownedMetadata.empty() ? inlineMetadata.data() : ownedMetadata.data();
 }
 
+auto VAsioPeer::SendItem::Metadata() const -> SilKit::Util::Span<const uint8_t>
+{
+    using ByteSpan = SilKit::Util::Span<const uint8_t>;
+    return ownedMetadata.empty() ? ByteSpan{inlineMetadata.data(), inlineSize}
+                                 : ByteSpan{ownedMetadata.data(), ownedMetadata.size()};
+}
+
 auto VAsioPeer::SendItem::Segments() const -> std::array<SilKit::Util::Span<const uint8_t>, 3>
 {
     using ByteSpan = SilKit::Util::Span<const uint8_t>;
 
-    const auto metadata = ownedMetadata.empty() ? ByteSpan{inlineMetadata.data(), inlineSize}
-                                                : ByteSpan{ownedMetadata.data(), ownedMetadata.size()};
+    const auto metadata = Metadata();
     if (shared.empty())
     {
         return {metadata, ByteSpan{}, ByteSpan{}};
@@ -211,6 +239,18 @@ void VAsioPeer::EnqueueSendItem(SendItem item)
     if (!_isShuttingDown && _socket != nullptr)
     {
         std::unique_lock<std::mutex> lock{_sendingQueueMutex};
+
+        if (_sendsThroughSharedMemory)
+        {
+            _sharedMemorySendingQueue.emplace_back(std::move(item));
+
+            _peerMetrics->TxQueueSize(_sharedMemorySendingQueue.size());
+
+            lock.unlock();
+
+            _ioContext->Dispatch([this] { SendThroughSharedMemory(); });
+            return;
+        }
 
         _sendingQueue.emplace_back(std::move(item));
 
@@ -575,15 +615,55 @@ void VAsioPeer::DispatchReadAhead(size_t bytesTransferred)
     DispatchBuffer();
 }
 
+//! The doorbell is the most frequent control message and always the same, so it is serialized only once.
+static auto GetDoorbellMessage() -> const std::vector<uint8_t>&
+{
+    static const auto message = [] {
+        SharedMemoryControl control;
+        control.kind = SharedMemoryControlKind::Doorbell;
+        return SerializedMessage{control}.ReleaseStorage();
+    }();
+    return message;
+}
+
 void VAsioPeer::DispatchBlob(SilKit::Util::SharedSpan<uint8_t> blob)
 {
+    const auto& doorbell = GetDoorbellMessage();
+    const auto isDoorbell = blob.size() == doorbell.size()
+                            && std::memcmp(blob.AsSpan().data(), doorbell.data(), doorbell.size()) == 0;
+
     SerializedMessage message{std::move(blob)};
     message.SetProtocolVersion(GetProtocolVersion());
 
     _peerMetrics->RxBytes(message.GetStorageSize());
     _peerMetrics->RxPacket();
 
-    _listener->OnSocketData(this, message);
+    if (isDoorbell && _sharedMemory != nullptr)
+    {
+        UseSharedMemory([this] { HandleDoorbell(); });
+    }
+    else if (message.GetMessageKind() == VAsioMsgKind::SilKitSharedMemoryControl)
+    {
+        SharedMemoryControl control;
+        try
+        {
+            control = message.Deserialize<SharedMemoryControl>();
+        }
+        catch (const std::exception&)
+        {
+            // Stays invalid, which disconnects the other participant.
+            control = {};
+        }
+        HandleSharedMemoryControl(control);
+    }
+    else if (_receivesFromSharedMemory)
+    {
+        DeliverInOrder(message);
+    }
+    else
+    {
+        _listener->OnSocketData(this, message);
+    }
 
     _currentMsgSize = 0u;
 }
@@ -674,6 +754,8 @@ void VAsioPeer::OnShutdown(IRawByteStream& stream)
     SILKIT_UNUSED_ARG(stream);
     SILKIT_TRACE_METHOD_(_logger, "({})", static_cast<const void*>(&stream));
 
+    ReceiveRemainingFromSharedMemory();
+
     _listener->OnPeerShutdown(this);
 }
 
@@ -692,6 +774,512 @@ void VAsioPeer::OnTimerExpired(ITimer& timer)
             .Dispatch();
         Flush();
     }
+}
+
+
+// ================================================================================
+//  Shared memory
+// ================================================================================
+
+template <typename FunctionT>
+void VAsioPeer::UseSharedMemory(FunctionT&& function)
+{
+    try
+    {
+        function();
+    }
+    catch (const VSilKit::ShmProtocolError& error)
+    {
+        _logger->MakeMessage(Services::Logging::Level::Error, TopicOf(*this))
+            .SetMessage("Disconnecting from participant '{}', it does not use the shared memory correctly: {}",
+                        _info.participantName, error.what())
+            .Dispatch();
+        _receivesFromSharedMemory = false;
+        Shutdown();
+    }
+}
+
+void VAsioPeer::Post(void (VAsioPeer::*function)())
+{
+    _ioContext->Post([self = std::weak_ptr<VAsioPeer*>{_self}, function] {
+        // NB: the peer is also destroyed on the io thread
+        if (const auto peer = self.lock())
+        {
+            ((*peer)->*function)();
+        }
+    });
+}
+
+auto VAsioPeer::IsPeerOnThisHost() const -> bool
+{
+    try
+    {
+        const Uri remote{GetRemoteAddress()};
+        return remote.Type() == Uri::UriType::Local || remote.Host() == Uri{GetLocalAddress()}.Host();
+    }
+    catch (const std::exception&)
+    {
+        // already disconnected
+        return false;
+    }
+}
+
+void VAsioPeer::OfferSharedMemory()
+{
+    if (_sharedMemoryOptions.payloadPool == nullptr || _sharedMemory != nullptr || !IsPeerOnThisHost())
+    {
+        return;
+    }
+
+    try
+    {
+        _sharedMemory = VSilKit::ShmChannel::Create(_sharedMemoryOptions.payloadPool);
+    }
+    catch (const SilKitError& error)
+    {
+        _logger->MakeMessage(Services::Logging::Level::Warn, TopicOf(*this))
+            .SetMessage("Cannot use shared memory with participant '{}', continuing with the socket: {}",
+                        _info.participantName, error.what())
+            .Dispatch();
+        return;
+    }
+
+    SendSharedMemoryControl(SharedMemoryControlKind::Offer);
+}
+
+void VAsioPeer::HandleSharedMemoryControl(const SharedMemoryControl& control)
+{
+    UseSharedMemory([&] {
+        const auto isWaitingForReply =
+            _sharedMemory != nullptr && !_sendsThroughSharedMemory && !_receivesFromSharedMemory;
+        const auto hasAccepted = _sharedMemory != nullptr && _sendsThroughSharedMemory && !_receivesFromSharedMemory;
+
+        switch (control.kind)
+        {
+        case SharedMemoryControlKind::Offer:
+            AcceptSharedMemory(control);
+            return;
+        case SharedMemoryControlKind::Accept:
+            if (!isWaitingForReply)
+            {
+                break;
+            }
+            _sharedMemory->Unlink();
+            SwitchSendingToSharedMemory(SharedMemoryControlKind::Switch);
+            SwitchReceivingToSharedMemory();
+            return;
+        case SharedMemoryControlKind::Reject:
+            if (!isWaitingForReply)
+            {
+                break;
+            }
+            _sharedMemory.reset();
+            _logger->MakeMessage(Services::Logging::Level::Info, TopicOf(*this))
+                .SetMessage("Participant '{}' cannot use shared memory with this participant, continuing with the "
+                            "socket",
+                            _info.participantName)
+                .Dispatch();
+            return;
+        case SharedMemoryControlKind::Switch:
+            if (!hasAccepted)
+            {
+                break;
+            }
+            SwitchReceivingToSharedMemory();
+            return;
+        case SharedMemoryControlKind::Doorbell:
+            HandleDoorbell();
+            return;
+        case SharedMemoryControlKind::Invalid:
+            break;
+        }
+        throw VSilKit::ShmProtocolError{"unexpected control message"};
+    });
+}
+
+void VAsioPeer::HandleDoorbell()
+{
+    // NB: may arrive before the other side has switched, if it was sent because of messages from this side
+    if (_sendsThroughSharedMemory && HasMessagesForSharedMemory())
+    {
+        SendThroughSharedMemory();
+    }
+    ReceiveFromSharedMemory();
+}
+
+auto VAsioPeer::HasMessagesForSharedMemory() -> bool
+{
+    std::unique_lock<std::mutex> lock{_sendingQueueMutex};
+    return !_sharedMemorySendingQueue.empty();
+}
+
+void VAsioPeer::AcceptSharedMemory(const SharedMemoryControl& offer)
+{
+    if (_sharedMemoryOptions.payloadPool == nullptr || _sharedMemory != nullptr)
+    {
+        SendSharedMemoryControl(SharedMemoryControlKind::Reject);
+        return;
+    }
+
+    try
+    {
+        _sharedMemory = VSilKit::ShmChannel::Open({offer.layoutVersion, offer.segmentName, offer.nonce},
+                                                  _sharedMemoryOptions.payloadPool);
+    }
+    catch (const SilKitError& error)
+    {
+        _logger->MakeMessage(Services::Logging::Level::Info, TopicOf(*this))
+            .SetMessage("Cannot use shared memory with participant '{}', continuing with the socket: {}",
+                        _info.participantName, error.what())
+            .Dispatch();
+        SendSharedMemoryControl(SharedMemoryControlKind::Reject);
+        return;
+    }
+
+    SwitchSendingToSharedMemory(SharedMemoryControlKind::Accept);
+}
+
+void VAsioPeer::SendSharedMemoryControl(SharedMemoryControlKind kind)
+{
+    SharedMemoryControl control;
+    control.kind = kind;
+    if (kind == SharedMemoryControlKind::Offer)
+    {
+        const auto& offer = _sharedMemory->GetOffer();
+        control.layoutVersion = offer.layoutVersion;
+        control.segmentName = offer.segmentName;
+        control.nonce = offer.nonce;
+    }
+
+    SendItem item;
+    item.SetMetadata(SerializedMessage{control}.ReleaseStorage());
+    QueueForSocket(std::move(item));
+}
+
+void VAsioPeer::QueueForSocket(SendItem item)
+{
+    if (_isShuttingDown)
+    {
+        return;
+    }
+
+    {
+        std::unique_lock<std::mutex> lock{_sendingQueueMutex};
+        _sendingQueue.emplace_back(std::move(item));
+    }
+    StartAsyncWrite();
+}
+
+void VAsioPeer::SwitchSendingToSharedMemory(SharedMemoryControlKind kind)
+{
+    if (!_aggregatedMessages.empty())
+    {
+        Flush();
+    }
+
+    SharedMemoryControl control;
+    control.kind = kind;
+    SendItem item;
+    item.SetMetadata(SerializedMessage{control}.ReleaseStorage());
+
+    {
+        // NB: no other message may get between the control message and the switch
+        std::unique_lock<std::mutex> lock{_sendingQueueMutex};
+        _sendingQueue.emplace_back(std::move(item));
+        _sendsThroughSharedMemory = true;
+    }
+    StartAsyncWrite();
+}
+
+void VAsioPeer::SwitchReceivingToSharedMemory()
+{
+    _receivesFromSharedMemory = true;
+
+    _logger->MakeMessage(Services::Logging::Level::Debug, TopicOf(*this))
+        .SetMessage("Using shared memory with participant '{}'", _info.participantName)
+        .Dispatch();
+
+    ReceiveFromSharedMemory();
+}
+
+void VAsioPeer::SendThroughSharedMemory()
+{
+    UseSharedMemory([this] {
+        while (!_isShuttingDown)
+        {
+            SendItem* item{nullptr};
+            {
+                std::unique_lock<std::mutex> lock{_sendingQueueMutex};
+                if (!_sharedMemorySendingQueue.empty())
+                {
+                    // NB: stays valid, because items are only removed here, and only appended elsewhere
+                    item = &_sharedMemorySendingQueue.front();
+                }
+            }
+            if (item == nullptr)
+            {
+                _sharedMemory->SendPendingNotices();
+                break;
+            }
+
+            // If the participants take turns in sending single messages, the message itself wakes up the other side.
+            const auto result =
+                IsTakingTurns() && _sharedMemory->TrySendDirectly(item->Size())
+                    ? VSilKit::ShmChannel::SendResult::UseSocket
+                    : _sharedMemory->TrySend({item->Metadata(), item->shared, item->sharedPos, item->sharedIsPayload});
+            if (result == VSilKit::ShmChannel::SendResult::Full)
+            {
+                // continues with a doorbell
+                break;
+            }
+            if (result == VSilKit::ShmChannel::SendResult::UseSocket)
+            {
+                QueueForSocket(std::move(*item));
+            }
+
+            ++_messagesSinceDoorbell;
+            ++_messagesSentInThisTurn;
+            _hasSentSinceLastReceive = true;
+
+            std::unique_lock<std::mutex> lock{_sendingQueueMutex};
+            _sharedMemorySendingQueue.pop_front();
+        }
+        ScheduleDoorbell();
+    });
+}
+
+void VAsioPeer::ScheduleDoorbell()
+{
+    // NB: Not immediately, but when everything has been written that is ready to be sent, also to other peers. Writing
+    //     to the socket takes longer than sending many messages through shared memory.
+    if (!_doorbellIsScheduled && _sharedMemory->NeedsDoorbell())
+    {
+        if (_lastDoorbellWasForOneMessage && _messagesSinceDoorbell <= 1)
+        {
+            // The participants take turns in sending single messages, so there is nothing to wait for.
+            RingDoorbell();
+            return;
+        }
+        _doorbellIsScheduled = true;
+        Post(&VAsioPeer::RingDoorbell);
+    }
+}
+
+void VAsioPeer::RingDoorbell()
+{
+    _doorbellIsScheduled = false;
+    if (!_isShuttingDown && _sharedMemory->ConsumeNeedsDoorbell())
+    {
+        _lastDoorbellWasForOneMessage = _messagesSinceDoorbell <= 1;
+        _messagesSinceDoorbell = 0;
+
+        SendItem item;
+        item.SetMetadata(SilKit::Util::ToSpan(GetDoorbellMessage()));
+        QueueForSocket(std::move(item));
+    }
+}
+
+void VAsioPeer::ScheduleReceiveFromSharedMemory()
+{
+    if (!_receiveIsScheduled)
+    {
+        _receiveIsScheduled = true;
+        Post(&VAsioPeer::ReceiveScheduledFromSharedMemory);
+    }
+}
+
+void VAsioPeer::ReceiveScheduledFromSharedMemory()
+{
+    _receiveIsScheduled = false;
+    ReceiveFromSharedMemory();
+}
+
+void VAsioPeer::ReceiveFromSharedMemory()
+{
+    if (!_receivesFromSharedMemory || _waitsForMessageFromSocket)
+    {
+        return;
+    }
+
+    UseSharedMemory([this] {
+        size_t count{0};
+        try
+        {
+            while (count < MaxSharedMemoryMessagesPerTurn && !_isShuttingDown)
+            {
+                auto message = _sharedMemory->TryReceive(*_receiveBlobPool);
+                if (!message.has_value())
+                {
+                    break;
+                }
+                if (message->isInSocket)
+                {
+                    _waitsForMessageFromSocket = true;
+                    break;
+                }
+                ++count;
+                DeliverFromSharedMemory(std::move(*message));
+            }
+        }
+        catch (const VSilKit::ShmProtocolError&)
+        {
+            throw;
+        }
+        catch (...)
+        {
+            // An error in the handler of one message must not stop the following ones.
+            ScheduleReceiveFromSharedMemory();
+            throw;
+        }
+
+        if (_isShuttingDown)
+        {
+            return;
+        }
+
+        _sharedMemory->SendPendingNotices();
+        ScheduleDoorbell();
+
+        if (_waitsForMessageFromSocket)
+        {
+            return;
+        }
+        if (count == MaxSharedMemoryMessagesPerTurn)
+        {
+            ScheduleReceiveFromSharedMemory();
+            return;
+        }
+        if (_sharedMemoryOptions.spinDuration > 0us)
+        {
+            const auto now = std::chrono::steady_clock::now();
+            if (count > 0)
+            {
+                _lastReceivedFromSharedMemory = now;
+                _bothSidesSend = _hasSentSinceLastReceive;
+                _hasSentSinceLastReceive = false;
+            }
+            if (_bothSidesSend && now - _lastReceivedFromSharedMemory < _sharedMemoryOptions.spinDuration)
+            {
+                ScheduleReceiveFromSharedMemory();
+                return;
+            }
+        }
+        if (!_sharedMemory->PrepareToSleep())
+        {
+            ScheduleReceiveFromSharedMemory();
+        }
+    });
+}
+
+void VAsioPeer::EndTurn()
+{
+    if (_messagesSentInThisTurn > 0)
+    {
+        _hasSentOneMessageInLastTurn = _messagesSentInThisTurn == 1;
+        _messagesSentInThisTurn = 0;
+    }
+}
+
+auto VAsioPeer::IsTakingTurns() const -> bool
+{
+    return _hasSentOneMessageInLastTurn && _messagesSentInThisTurn == 0;
+}
+
+void VAsioPeer::DeliverFromSharedMemory(VSilKit::ShmChannel::IncomingMessage incoming)
+{
+    EndTurn();
+
+    SerializedMessage message{std::move(incoming.metadata), std::move(incoming.payload), incoming.payloadPos};
+    message.SetProtocolVersion(GetProtocolVersion());
+
+    _peerMetrics->RxBytes(message.GetStorageSize());
+    _peerMetrics->RxPacket();
+
+    _listener->OnSocketData(this, message);
+}
+
+void VAsioPeer::DeliverInOrder(SerializedMessage& messageFromSocket)
+{
+    UseSharedMemory([&] {
+        // Everything in front of the mark of this message comes first. If there is no mark yet, the other side has sent
+        // it instead of a doorbell, and nothing in the ring is older.
+        auto continuesWithRing = _waitsForMessageFromSocket;
+        while (!_waitsForMessageFromSocket)
+        {
+            auto message = _sharedMemory->TryReceive(*_receiveBlobPool);
+            if (!message.has_value())
+            {
+                break;
+            }
+            continuesWithRing = true;
+            if (message->isInSocket)
+            {
+                break;
+            }
+            DeliverFromSharedMemory(std::move(*message));
+            if (_isShuttingDown)
+            {
+                return;
+            }
+        }
+        _waitsForMessageFromSocket = false;
+        _sharedMemory->CountMessageFromSocket();
+
+        if (_sharedMemoryOptions.spinDuration > 0us)
+        {
+            _lastReceivedFromSharedMemory = std::chrono::steady_clock::now();
+            _bothSidesSend = _hasSentSinceLastReceive;
+            _hasSentSinceLastReceive = false;
+            if (_bothSidesSend)
+            {
+                _sharedMemory->StayAwake();
+                continuesWithRing = true;
+            }
+        }
+        if (continuesWithRing)
+        {
+            // NB: before the message is handled, because the handler may throw
+            ScheduleReceiveFromSharedMemory();
+        }
+
+        EndTurn();
+        _listener->OnSocketData(this, messageFromSocket);
+    });
+}
+
+void VAsioPeer::ReceiveRemainingFromSharedMemory()
+{
+    if (!_receivesFromSharedMemory || _isShuttingDown || _waitsForMessageFromSocket)
+    {
+        return;
+    }
+
+    // The other side has written these messages before it disconnected. NB: Limited, because the memory is still shared.
+    constexpr size_t maximumCount{100'000};
+    for (size_t count = 0; count < maximumCount; ++count)
+    {
+        try
+        {
+            auto message = _sharedMemory->TryReceive(*_receiveBlobPool);
+            if (!message.has_value() || message->isInSocket)
+            {
+                break;
+            }
+            DeliverFromSharedMemory(std::move(*message));
+        }
+        catch (const VSilKit::ShmProtocolError&)
+        {
+            break;
+        }
+        catch (const std::exception& error)
+        {
+            _logger->MakeMessage(Services::Logging::Level::Error, TopicOf(*this))
+                .SetMessage("Error while receiving the last messages of participant '{}': {}", _info.participantName,
+                            error.what())
+                .Dispatch();
+        }
+    }
+    _receivesFromSharedMemory = false;
 }
 
 void VAsioPeer::EnableAggregation()

@@ -71,6 +71,7 @@ public:
     void Read(SilKit::Config::TraceSource& obj);
     void Read(SilKit::Config::TraceSource::Type& obj);
     void Read(SilKit::Config::Extensions& obj);
+    void Read(SilKit::Config::SharedMemory& obj);
     void Read(SilKit::Config::Middleware& obj);
     void Read(SilKit::Config::Includes& obj);
     void Read(SilKit::Config::Aggregation& obj);

@@ -115,6 +115,8 @@ public:
     inline MessageBuffer(std::vector<uint8_t> data);
     //! \brief Read from a shared blob without copying it. The buffer is read-only in this state.
     inline explicit MessageBuffer(Util::SharedSpan<uint8_t> blob);
+    //! \brief Read a message whose payload was kept out of line, see EnableOutOfLinePayload.
+    inline MessageBuffer(Util::SharedSpan<uint8_t> blob, Util::SharedSpan<uint8_t> payload, size_t payloadPos);
 
     MessageBuffer(const MessageBuffer& other) = default;
     MessageBuffer(MessageBuffer&& other) = default;
@@ -395,6 +397,15 @@ inline MessageBuffer::MessageBuffer(Util::SharedSpan<uint8_t> blob)
 {
 }
 
+inline MessageBuffer::MessageBuffer(Util::SharedSpan<uint8_t> blob, Util::SharedSpan<uint8_t> payload,
+                                    size_t payloadPos)
+    : _sharedStorage{std::move(blob)}
+    , _readsFromSharedStorage{true}
+    , _outOfLinePayload{std::move(payload)}
+    , _outOfLinePayloadPos{payloadPos}
+{
+}
+
 auto MessageBuffer::ReleaseStorage() -> std::vector<uint8_t>
 {
     AssertWritable();
@@ -575,7 +586,7 @@ inline MessageBuffer& MessageBuffer::operator>>(Util::SharedSpan<uint8_t>& share
     uint32_t payloadSize{0u};
     *this >> payloadSize;
 
-    // NB: only when a written message is read back without having been sent.
+    // NB: only for messages from shared memory, and written messages that are read back without having been sent.
     if (!_outOfLinePayload.empty() && !_outOfLinePayloadWasRead && _rPos == _outOfLinePayloadPos)
     {
         sharedData = _outOfLinePayload;

@@ -147,6 +147,7 @@ public:
     auto GetRequestReplyService() -> RequestReply::IRequestReplyService* override;
     auto GetParticipantRepliesProcedure() -> RequestReply::IParticipantReplies* override;
     auto GetMetricsManager() -> IMetricsManager* override;
+    auto GetPayloadAllocator() -> VSilKit::IPayloadAllocator& override;
 
     auto GetLogger() -> Services::Logging::ILogger* override;
     auto CreateLifecycleService(Services::Orchestration::LifecycleConfiguration startConfiguration)

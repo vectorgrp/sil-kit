@@ -23,6 +23,8 @@
 #include "core/vasio/VAsioConstants.hpp"
 #include "core/vasio/VAsioPeer.hpp"
 #include "core/vasio/VAsioProxyPeer.hpp"
+#include "core/vasio/shm/SharedMemorySegment.hpp"
+#include "core/vasio/shm/ShmPayloadPool.hpp"
 #include "util/SetThreadName.hpp"
 #include "util/Uri.hpp"
 #include "util/Assert.hpp"
@@ -175,6 +177,11 @@ auto MakeCapabilitiesFromConfiguration(const SilKit::Config::ParticipantConfigur
         capabilities.AddCapability(SilKit::Core::Capabilities::RequestParticipantConnection);
     }
 
+    if (participantConfiguration.middleware.sharedMemory.enabled && VSilKit::SharedMemorySegment::IsSupported())
+    {
+        capabilities.AddCapability(SilKit::Core::Capabilities::SharedMemory);
+    }
+
     return capabilities;
 }
 
@@ -198,6 +205,29 @@ auto MakeAsioSocketOptionsFromConfiguration(const SilKit::Config::ParticipantCon
     return socketOptions;
 }
 
+
+auto MakeSharedMemoryOptionsFromConfiguration(const SilKit::Config::ParticipantConfiguration& participantConfiguration)
+    -> SilKit::Core::VAsioPeer::SharedMemoryOptions
+{
+    const auto& config = participantConfiguration.middleware.sharedMemory;
+    if (!config.enabled || !VSilKit::SharedMemorySegment::IsSupported())
+    {
+        return {};
+    }
+
+    // in case that a previous participant has crashed
+    VSilKit::SharedMemorySegment::RemoveStaleSegments();
+
+    // NB: the address space of a 32-bit process is small, and its peers map their payloads into it as well
+    constexpr uint64_t maximumPoolSize = sizeof(void*) == 4 ? 128 * 1024 * 1024 : SIZE_MAX;
+    const auto poolSize = static_cast<uint64_t>(config.maxPoolSizeMiB) * 1024 * 1024;
+
+    SilKit::Core::VAsioPeer::SharedMemoryOptions options;
+    options.payloadPool =
+        std::make_shared<VSilKit::ShmPayloadPool>(static_cast<size_t>((std::min)(poolSize, maximumPoolSize)));
+    options.spinDuration = std::chrono::microseconds{config.spinMicroseconds};
+    return options;
+}
 
 auto GetConnectTimeoutSeconds(const SilKit::Config::ParticipantConfiguration& config) -> std::chrono::milliseconds
 {
@@ -254,6 +284,7 @@ VAsioConnection::VAsioConnection(IParticipantInternal* participant, IMetricsMana
                                  ProtocolVersion version)
     : _config{std::move(config)}
     , _receiveBlobPool{_config.experimental.useReceiveBufferPool}
+    , _sharedMemoryOptions{MakeSharedMemoryOptionsFromConfiguration(_config)}
     , _participantName{std::move(participantName)}
     , _participantId{participantId}
     , _timeProvider{timeProvider}
@@ -914,6 +945,13 @@ void VAsioConnection::ReceiveParticipantAnnouncementReply(IVAsioPeer* from, Seri
     {
         _connectKnownParticipants.HandlePeerEvent(from->GetInfo().participantName,
                                                   ConnectKnownParticipants::PeerEvent::PARTICIPANT_ANNOUNCEMENT_REPLY);
+
+        // NB: only the connecting side receives a reply, so there is only one offer
+        if (_capabilities.HasCapability(Capabilities::SharedMemory)
+            && VAsioCapabilities{from->GetInfo().capabilities}.HasCapability(Capabilities::SharedMemory))
+        {
+            from->OfferSharedMemory();
+        }
     }
 
     if (const auto proxyPeer = dynamic_cast<VAsioProxyPeer*>(from); proxyPeer != nullptr)
@@ -1534,6 +1572,12 @@ void VAsioConnection::OnSocketData(IVAsioPeer* from, SerializedMessage& buffer)
         return ReceiveRegistryMessage(from, buffer);
     case VAsioMsgKind::SilKitProxyMessage:
         return ReceiveProxyMessage(from, buffer);
+    case VAsioMsgKind::SilKitSharedMemoryControl:
+        // NB: handled by the peer, and meaningless if it was sent through a proxy
+        _logger->MakeMessage(Log::Level::Warn, TopicOf(*this))
+            .SetMessage("Ignoring unexpected message with VAsioMsgKind::SilKitSharedMemoryControl")
+            .Dispatch();
+        break;
     }
 }
 
@@ -2003,6 +2047,15 @@ bool VAsioConnection::ParticipantHasCapability(const std::string& participantNam
 }
 
 
+auto VAsioConnection::GetPayloadAllocator() -> VSilKit::IPayloadAllocator&
+{
+    if (_sharedMemoryOptions.payloadPool != nullptr)
+    {
+        return *_sharedMemoryOptions.payloadPool;
+    }
+    return _heapPayloadAllocator;
+}
+
 auto VAsioConnection::GetIoContext() -> IIoContext*
 {
     return _ioContext.get();
@@ -2064,12 +2117,14 @@ auto VAsioConnection::MakeVAsioPeer(std::unique_ptr<IRawByteStream> stream) -> s
     if (_config.experimental.metrics.sinks.empty())
     {
         return std::make_unique<VAsioPeer>(this, _ioContext.get(), std::move(stream), _logger,
-                                           std::make_unique<VSilKit::NoMetrics>(), &_receiveBlobPool);
+                                           std::make_unique<VSilKit::NoMetrics>(), &_receiveBlobPool,
+                                           _sharedMemoryOptions);
     }
     else
     {
         return std::make_unique<VAsioPeer>(this, _ioContext.get(), std::move(stream), _logger,
-                                           std::make_unique<VSilKit::PeerMetrics>(), &_receiveBlobPool);
+                                           std::make_unique<VSilKit::PeerMetrics>(), &_receiveBlobPool,
+                                           _sharedMemoryOptions);
     }
 }
 

@@ -6,6 +6,7 @@
 
 
 #include <array>
+#include <chrono>
 #include <deque>
 #include <vector>
 #include <queue>
@@ -27,6 +28,8 @@
 #include "core/vasio/io/ITimer.hpp"
 
 #include "core/vasio/PeerMetrics.hpp"
+#include "core/vasio/shm/ShmChannel.hpp"
+#include "core/vasio/shm/ShmPayloadPool.hpp"
 
 namespace SilKit {
 namespace Core {
@@ -44,6 +47,17 @@ public:
     static constexpr size_t MaxItemsPerWrite{16};
     static constexpr size_t MaxBytesPerWrite{64 * 1024};
 
+    //! Messages to receive from shared memory before other work of the io thread gets its turn.
+    static constexpr size_t MaxSharedMemoryMessagesPerTurn{256};
+
+    struct SharedMemoryOptions
+    {
+        //! Null if shared memory must not be used.
+        std::shared_ptr<VSilKit::ShmPayloadPool> payloadPool;
+        //! How long to poll for further messages before waiting for a doorbell.
+        std::chrono::microseconds spinDuration{0};
+    };
+
 public:
     // ----------------------------------------
     // Constructors and Destructor
@@ -55,6 +69,9 @@ public:
     VAsioPeer& operator=(VAsioPeer&& other) = delete; //implicitly deleted because of mutex
 
     //! receiveBlobPool must outlive the peer and is only used on the io thread.
+    VAsioPeer(IVAsioPeerListener* listener, IIoContext* ioContext, std::unique_ptr<IRawByteStream> stream,
+              Services::Logging::ILoggerInternal* logger, std::unique_ptr<VSilKit::IPeerMetrics> metrics,
+              ReceiveBlobPool* receiveBlobPool, SharedMemoryOptions sharedMemoryOptions);
     VAsioPeer(IVAsioPeerListener* listener, IIoContext* ioContext, std::unique_ptr<IRawByteStream> stream,
               Services::Logging::ILoggerInternal* logger, std::unique_ptr<VSilKit::IPeerMetrics> metrics,
               ReceiveBlobPool* receiveBlobPool);
@@ -90,6 +107,8 @@ public:
 
     void EnableAggregation() override;
 
+    void OfferSharedMemory() override;
+
     void InitializeMetrics(VSilKit::IMetricsManager* manager) override;
 
 private:
@@ -109,10 +128,12 @@ private:
         //! The payload, or the part of the message shared with the other peers it is sent to. May be empty.
         SilKit::Util::SharedSpan<uint8_t> shared;
         size_t sharedPos{0};
+        bool sharedIsPayload{false};
 
         void SetMetadata(SilKit::Util::Span<const uint8_t> metadata);
         void SetMetadata(std::vector<uint8_t>&& metadata);
         auto MutableMetadata() -> uint8_t*;
+        auto Metadata() const -> SilKit::Util::Span<const uint8_t>;
 
         auto Size() const -> size_t;
         //! The bytes in the order in which they are written, some of the spans may be empty.
@@ -136,6 +157,40 @@ private:
     void BuildCurrentSendingBuffers();
     void Aggregate(const SendItem& item);
     void Flush();
+    void QueueForSocket(SendItem item);
+
+private: // Shared memory
+    // Both sides start on the socket. After the handshake (see SharedMemoryControl), each direction continues in shared
+    // memory at a defined position. The socket is then used for doorbells, and for messages that do not fit into shared
+    // memory. All functions are called on the io thread.
+    auto IsPeerOnThisHost() const -> bool;
+    void HandleSharedMemoryControl(const SharedMemoryControl& control);
+    void AcceptSharedMemory(const SharedMemoryControl& offer);
+    void SendSharedMemoryControl(SharedMemoryControlKind kind);
+    //! Send the control message as the last ordinary message through the socket.
+    void SwitchSendingToSharedMemory(SharedMemoryControlKind kind);
+    void SwitchReceivingToSharedMemory();
+
+    void SendThroughSharedMemory();
+    void ReceiveFromSharedMemory();
+    void ReceiveRemainingFromSharedMemory();
+    //! Deliver a message from the socket at its place among the messages in shared memory.
+    void DeliverInOrder(SerializedMessage& messageFromSocket);
+    void DeliverFromSharedMemory(VSilKit::ShmChannel::IncomingMessage message);
+    void ScheduleReceiveFromSharedMemory();
+    void ScheduleDoorbell();
+
+    //! Call a function that uses the channel. Disconnect if the other side violates the protocol.
+    template <typename FunctionT>
+    void UseSharedMemory(FunctionT&& function);
+    //! Call a member function later on the io thread, unless the peer is destroyed until then.
+    void Post(void (VAsioPeer::*function)());
+    void RingDoorbell();
+    void HandleDoorbell();
+    void EndTurn();
+    auto IsTakingTurns() const -> bool;
+    auto HasMessagesForSharedMemory() -> bool;
+    void ReceiveScheduledFromSharedMemory();
 
 private: // IRawByteStreamListener
     void OnAsyncReadSomeDone(IRawByteStream& stream, size_t bytesTransferred) override;
@@ -197,6 +252,31 @@ private:
     const std::chrono::milliseconds _flushTimeout{50};
     bool _initialTimerStarted{false};
     std::unique_ptr<VSilKit::IPeerMetrics> _peerMetrics;
+
+    // shared memory
+    SharedMemoryOptions _sharedMemoryOptions;
+    //! Null until the handshake starts. Used on the io thread only.
+    std::shared_ptr<VSilKit::ShmChannel> _sharedMemory;
+    //! Written on the io thread, with _sendingQueueMutex.
+    std::atomic_bool _sendsThroughSharedMemory{false};
+    bool _receivesFromSharedMemory{false};
+    //! Messages that are waiting for space in shared memory. Protected by _sendingQueueMutex.
+    std::deque<SendItem> _sharedMemorySendingQueue;
+    //! The next message arrives through the socket.
+    bool _waitsForMessageFromSocket{false};
+    bool _receiveIsScheduled{false};
+    bool _doorbellIsScheduled{false};
+    // Busy-waiting is only worth its CPU time if both sides send, not for the receiver of a stream.
+    bool _hasSentSinceLastReceive{false};
+    bool _bothSidesSend{false};
+    // A turn ends when a message is received.
+    size_t _messagesSentInThisTurn{0};
+    bool _hasSentOneMessageInLastTurn{false};
+    bool _lastDoorbellWasForOneMessage{false};
+    size_t _messagesSinceDoorbell{0};
+    std::chrono::steady_clock::time_point _lastReceivedFromSharedMemory{};
+    //! Expires with the peer.
+    std::shared_ptr<VAsioPeer*> _self{std::make_shared<VAsioPeer*>(this)};
 };
 
 // ================================================================================
